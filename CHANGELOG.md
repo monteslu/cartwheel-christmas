@@ -2,6 +2,17 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.9.0
+
+- **Sled Dash**: the hill dressed for Christmas: candy-striped kerbs and runner tracks down the lane, lamp posts and
+  candy canes with strings of bulbs along the berms, bunting, piles of presents, cheering kids and snowmen, arches over
+  the lane and more presents and candy-cane gates to chase. The chase camera sits closer and higher, swings out on
+  turns and lets the kid climb the frame off a jump; kids grin back over a shoulder after a present, gate, trick or
+  pass. New Blender-built props (snowman, gingerbread house, log cabin, arches, lamp post, trophy, saucer, snow tube).
+  Pop-up words swell in and out instead of fading. Three-player games show a map of the hill in the spare corner.
+  Podium award pills and medal numbers now read clearly. Four views on High stay under 15.5 ms at the 95th percentile.
+  New gates for jumps, missing programs on both renderers and text contrast.
+
 ## 0.8.0
 
 - **Snowpal Scramble**: a child playing alone gets three computer snowmen (CPU Easy seats on the join screen, which
