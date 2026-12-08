@@ -197,6 +197,20 @@ static void lane_module(cw_node parent, float x0, bool ours, t3_material *lane_m
     t3_retain(kick_m);
     piece(parent, "Kickbacks", gb_geometry(&b), kick_m, true, true);
   }
+  /* our lane's low kickback on the camera's side carries a clear guard up to the far one's height, so an elf that
+   * bounces off it in the air is seen to meet something (sim.c's wall is there either way); its top edge catches the
+   * light faintly */
+  if (ours) {
+    float cx = x0 - (CAP_X + CAP_W * 0.5f), y0 = KICK_NEAR_H, y1 = KICK_H;
+    gb g = { 0 }, e = { 0 };
+    gb_box(&g, VW(cx), VW((y0 + y1) * 0.5f), VW((KICK_Z0 + PIT_Z1) * 0.5f), VW(2), VW((y1 - y0) * 0.5f), VW((PIT_Z1 - KICK_Z0) * 0.5f), 0);
+    gb_box(&e, VW(cx), VW(y1 - 2), VW((KICK_Z0 + PIT_Z1) * 0.5f), VW(3), VW(2), VW((PIT_Z1 - KICK_Z0) * 0.5f), 0);
+    t3_material *gm = standard(0.85f, 0.95f, 1.0f, 0.05f, 0), *em = standard(1, 1, 1, 0.2f, 0);
+    gm->transparent = true, gm->opacity = 0.10f, gm->depth_write = false;
+    em->transparent = true, em->opacity = 0.35f, em->depth_write = false;
+    piece(parent, "KickGuard", gb_geometry(&g), gm, false, false);
+    piece(parent, "KickGuardEdge", gb_geometry(&e), em, false, false);
+  }
   /* the pit: its floor, the deck's end face, the gutters' ends, and the curtain at the back */
   {
     gb b = { 0 };
@@ -492,11 +506,15 @@ void view_celebrate(int kind) {
  *   chase   the ball's run: the camera rides behind it, and from half way down closes in on the rack
  *   rack    the rack close up from in front and to the bowler's left, low enough that a standing elf reads as standing
  *           and a falling one as falling: the turn's hello, the crash and the count
+ *   crash   the moment the ball reaches the rack: the rack shot pulled back and up a touch, so the elves the ball throws
+ *           into the air stay in the frame as they fly, bounce off the kickbacks and drop into the pit (it eases there,
+ *           never shakes; the pad rumbles instead)
  *   party   the results: the rack from in front, the elves cheering under the winner's ornament */
 typedef struct { float ex, ey, ez, tx, ty, tz, fov; } shot;
 
 static shot aim_shot(float stance) { return (shot){ stance * 0.35f, 972, -3400, stance * 0.18f, -129, 3000, 8.9f }; }
 static const shot RACK_SHOT = { -235, 285, 2990, -10, 62, 3900, 30 };
+static const shot CRASH_SHOT = { -300, 380, 2760, -10, 150, 3960, 33 };
 static const shot PARTY_SHOT = { 60, 260, 2700, 180, 230, 3800, 30 };
 
 static shot chase_shot(float bx, float bz) {
@@ -543,8 +561,9 @@ void view_camera_update(cw_node camera, const bw_sim *s, float dt) {
     float u = (bz - BW_FOUL_Z) / (BW_PIN_ROW_Z - BW_FOUL_Z);
     u = u < 0.45f ? 0 : u > 0.92f ? 1 : (u - 0.45f) / 0.47f;
     want = mix(chase_shot(bx, cz), RACK_SHOT, u * u * (3 - 2 * u));
-    CAM.hold = 1.6f; /* the count, and the elves hopping back up while the pinsetter sweeps */
     rate = 4.5f;
+    if (s->hit_rack) want = CRASH_SHOT, rate = 2.6f; /* the crash: ease back to hold the scatter */
+    CAM.hold = 1.6f; /* the count, and the elves hopping back up while the pinsetter sweeps */
   } else if (CAM.rack_t > 0) {
     /* a turn begins: a look at the elves waving, then back to the ball */
     CAM.rack_t -= dt;

@@ -21,6 +21,68 @@
 static cw_font font;
 static float T;
 
+/* THE TEXT AUDIT (tests/elfbowl-contrast.mjs): with the test switch ELFBOWL_CONTRAST_AUDIT=1 every text the HUD and
+ * the title's page draw is noted with its box (a share of the canvas), its colour and outline, its size at 1080 lines
+ * and the line that drew it, as JSON in the debug field eb.contrast, rewritten after each pass; a test screenshots the
+ * frame and reads the field without stepping, and the frame's pixels say what each text sits on. Off, a flag test. */
+#define AUDIT_MAX 96
+static struct {
+  bool registered, on;
+  uint64_t frame;
+  int n;
+  struct { float x0, y0, x1, y1, px; cw_color c, o; float ow; char t[33]; int line; } e[AUDIT_MAX];
+  char json[AUDIT_MAX * 300 + 64];
+} AU;
+static void audit_note(const char *s, float x, float y, float w, float h, float size, cw_color c, cw_color o, float ow, int line) {
+  uint64_t f = cw_frame_index();
+  if (f != AU.frame) {
+    AU.frame = f, AU.n = 0;
+    const char *v = cw_test_env("ELFBOWL_CONTRAST_AUDIT");
+    AU.on = v && v[0] == '1';
+  }
+  if (!AU.on || !s || !*s || AU.n == AUDIT_MAX) return;
+  cw_vec2 cv = cw_r2d_canvas_size();
+  if (cv.x <= 0 || cv.y <= 0) return;
+  typeof(AU.e[0]) *e = &AU.e[AU.n++];
+  e->x0 = x / cv.x, e->y0 = y / cv.y, e->x1 = (x + w) / cv.x, e->y1 = (y + h) / cv.y;
+  e->px = cw_text_drawn_size(font, size) / cv.y * 1080.0f, e->c = c, e->o = o, e->ow = ow, e->line = line;
+  int k = 0;
+  for (; s[k] && k < 32; k++) e->t[k] = s[k] == '"' || s[k] == '\\' || (unsigned char)s[k] < 0x20 ? ' ' : s[k];
+  while (k > 0 && ((unsigned char)e->t[k - 1] & 0xc0) == 0x80) k--;
+  if (k > 0 && ((unsigned char)e->t[k - 1] & 0x80)) k--;
+  e->t[k] = 0;
+}
+static void audit_publish(void) {
+  if (!AU.registered || !AU.on) return;
+  char *w = AU.json, *end = AU.json + sizeof AU.json;
+  w += snprintf(w, (size_t)(end - w), "{\"frame\":%llu,\"texts\":[", (unsigned long long)AU.frame);
+  for (int i = 0; i < AU.n && w < end - 320; i++)
+    w += snprintf(w, (size_t)(end - w), "%s{\"box\":[%.5f,%.5f,%.5f,%.5f],\"px\":%.2f,\"c\":[%.4f,%.4f,%.4f,%.4f],\"o\":[%.4f,%.4f,%.4f,%.4f],"
+                  "\"ow\":%.4f,\"t\":\"%s\",\"at\":\"hud.c:%d\"}", i ? "," : "", (double)AU.e[i].x0, (double)AU.e[i].y0, (double)AU.e[i].x1,
+                  (double)AU.e[i].y1, (double)AU.e[i].px, (double)AU.e[i].c.r, (double)AU.e[i].c.g, (double)AU.e[i].c.b, (double)AU.e[i].c.a,
+                  (double)AU.e[i].o.r, (double)AU.e[i].o.g, (double)AU.e[i].o.b, (double)AU.e[i].o.a, (double)AU.e[i].ow, AU.e[i].t, AU.e[i].line);
+  snprintf(w, (size_t)(end - w), "]}");
+}
+/* a text drawn, noted for the audit (the style's outline as the engine draws it: black when unset) */
+static void audit_style(const char *s, cw_vec2 p, const cw_text_style *st, cw_text_metrics m, int line) {
+  cw_color o = { 0, 0, 0, 0 };
+  float ow = 0;
+  if (st->outline_width > 0) {
+    o = st->outline_color;
+    if (o.r == 0 && o.g == 0 && o.b == 0 && o.a == 0) o = (cw_color){ 0, 0, 0, 1 };
+    ow = st->outline_width / st->size;
+  }
+  audit_note(s, p.x, p.y, m.width, m.height, st->size, st->color, o, ow, line);
+}
+#define AUDIT_TEXT(s, p, st) do { cw_text_metrics am_ = cw_r2d_text(font, (s), (p), (st)); audit_style((s), (p), (st), am_, __LINE__); } while (0)
+/* a prompt line: the engine draws it with an outline of 0.07 of its size in near black (src/ui/prompt.c) */
+static cw_vec2 audit_prompt(const char *s, int player, cw_vec2 pos, float size, cw_color c, cw_text_align al, int line) {
+  cw_vec2 sz = cw_prompt_text(font, s, player, pos, size, c, al);
+  float x = al == CW_ALIGN_CENTER ? pos.x - sz.x * 0.5f : al == CW_ALIGN_RIGHT ? pos.x - sz.x : pos.x;
+  audit_note(s, x, pos.y, sz.x, sz.y, size, c, (cw_color){ 0.03f, 0.03f, 0.06f, 0.85f * c.a }, 0.07f, line);
+  return sz;
+}
+
 /* the prompts drawn this frame, for the newcomer gate (hud.prompt); ELFBOWL_NO_PROMPTS (its control) draws none */
 char hud_prompt_text[240];
 static cw_vec2 prompt(const char *text_, int player, cw_vec2 pos, float size, cw_color c, cw_text_align al) {
@@ -28,7 +90,7 @@ static cw_vec2 prompt(const char *text_, int player, cw_vec2 pos, float size, cw
   if (np && atoi(np)) return cw_v2(0, 0);
   size_t n = strlen(hud_prompt_text);
   snprintf(hud_prompt_text + n, sizeof hud_prompt_text - n, "%s%s", n ? " | " : "", text_);
-  return cw_prompt_text(font, text_, player, pos, size, c, al);
+  return audit_prompt(text_, player, pos, size, c, al, __LINE__);
 }
 
 static cw_color rgba(float r, float g, float b, float a) { return (cw_color){ r, g, b, a }; }
@@ -38,9 +100,12 @@ static const cw_color PANEL = { 0.03f, 0.05f, 0.09f, 0.88f };
  * bright workshop rather than a dark overlay */
 static const cw_color CARD = { 0.995f, 0.975f, 0.93f, 0.96f }, CARD_INK = { 0.17f, 0.10f, 0.09f, 1 }, CARD_SOFT = { 0.47f, 0.38f, 0.34f, 1 };
 static const cw_color CARD_LINE = { 0.80f, 0.72f, 0.60f, 1 }, CARD_BOX = { 0.93f, 0.89f, 0.81f, 1 }, CARD_LIVE = { 0.84f, 0.95f, 0.84f, 1 };
-static const cw_color MARK_X = { 0.84f, 0.10f, 0.12f, 1 }, MARK_SPARE = { 0.12f, 0.38f, 0.86f, 1 };
+static const cw_color MARK_X = { 0.76f, 0.09f, 0.11f, 1 }, MARK_SPARE = { 0.09f, 0.30f, 0.74f, 1 };
 
-void hud_init(cw_font f) { font = f; }
+void hud_init(cw_font f) {
+  font = f;
+  AU.registered = true, AU.json[0] = 0, cw_debug_bytes("eb.contrast", AU.json, (int)sizeof AU.json); /* the field from the start */
+}
 
 cw_vec2 to_screen(float x, float y, float z) { return bw_project(G.camera, (t3_vec3){ VW(x), VW(y), VW(z) }); }
 
@@ -57,22 +122,31 @@ static float text(const char *s, float x, float y, float size, cw_color c, cw_te
   cw_text_metrics m = cw_font_measure(font, s, &st);
   if (al == CW_ALIGN_CENTER) x -= m.width * 0.5f;
   else if (al == CW_ALIGN_RIGHT) x -= m.width;
-  cw_r2d_text(font, s, cw_v2(x, y), &st);
+  AUDIT_TEXT(s, cw_v2(x, y), &st);
   return m.width;
 }
-/* text on the cream cards: ink, no drop shadow */
+/* text on the cream cards: ink, no drop shadow. ELFBOWL_CONTRAST_CONTROL=1 (the contrast check's control) inks
+ * the cards in a pale tan that the cream does not hold */
 static float ink_text(const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
+  const char *ctl = cw_test_env("ELFBOWL_CONTRAST_CONTROL");
+  if (ctl && ctl[0] == '1') c = rgba(0.86f, 0.80f, 0.70f, c.a);
   cw_text_style st = { .size = size, .color = c };
   cw_text_metrics m = cw_font_measure(font, s, &st);
   if (al == CW_ALIGN_CENTER) x -= m.width * 0.5f;
   else if (al == CW_ALIGN_RIGHT) x -= m.width;
-  cw_r2d_text(font, s, cw_v2(x, y), &st);
+  AUDIT_TEXT(s, cw_v2(x, y), &st);
   return m.width;
 }
-/* a seat's colour deep enough to read as ink on the cream cards */
+/* a seat's colour deep enough to read as ink on the cream cards: darkened until it holds 4.6:1 on the darkest cream
+ * (CARD_BOX, the score boxes), so even its small letters read (tests/elfbowl-contrast.mjs) */
+static float lin1(float v) { return v <= 0.04045f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f); }
+static float lum(cw_color c) { return 0.2126f * lin1(c.r) + 0.7152f * lin1(c.g) + 0.0722f * lin1(c.b); }
 static cw_color deep(int seat) {
   cw_color c = seat_color(seat);
-  return seat % 4 == 3 ? rgba(0.72f, 0.46f, 0.0f, 1) : rgba(c.r * 0.82f, c.g * 0.82f, c.b * 0.82f, 1);
+  if (seat % 4 == 3) c = rgba(0.72f, 0.46f, 0.0f, 1);
+  const float ground = lum(CARD_BOX);
+  for (int i = 0; i < 40 && (ground + 0.05f) / (lum(c) + 0.05f) < 4.6f; i++) c.r *= 0.96f, c.g *= 0.96f, c.b *= 0.96f;
+  return c;
 }
 /* a cream card with a soft shadow under it */
 static void card(cw_rect r, float radius, float a) {
@@ -84,7 +158,7 @@ static void text_over(const char *s, float x, float y, float size, cw_color c) {
   cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.08f, .outline_color = rgba(0.05f, 0.03f, 0.06f, 0.95f * c.a),
                        .shadow_color = rgba(0, 0, 0, 0.6f * c.a), .shadow_offset = cw_v2(0, size * 0.06f), .shadow_softness = size * 0.12f };
   cw_text_metrics m = cw_font_measure(font, s, &st);
-  cw_r2d_text(font, s, cw_v2(x - m.width * 0.5f, y), &st);
+  AUDIT_TEXT(s, cw_v2(x - m.width * 0.5f, y), &st);
 }
 
 /* a five-pointed star */
@@ -564,6 +638,22 @@ void hud_burst(int kind) {
     f->c = f->kind == 2 ? GOLD : CONF[i % 5];
   }
 }
+void hud_puff(float x, float y, float z, float power) {
+  /* a little puff, a few snowflakes and a sparkle or two flung out from the hit, the harder the more */
+  cw_vec2 o = to_screen(x, y, z);
+  int n = 3 + (int)(power * 6);
+  for (int i = 0; i < n && G.nfx < NFX; i++) {
+    fx *f = &G.fx[G.nfx++];
+    float a = rnd() * 6.2831853f, sp = (110 + 240 * power) * (0.4f + rnd());
+    f->x = o.x + cosf(a) * 6, f->y = o.y + sinf(a) * 6;
+    f->vx = cosf(a) * sp, f->vy = sinf(a) * sp - 120;
+    f->life = 0.55f + 0.4f * rnd(), f->age = 0;
+    f->kind = i % 3 == 2 ? 2 : 0;
+    f->size = f->kind == 0 ? 6 + 6 * rnd() : 6 + 4 * rnd();
+    f->rot = rnd() * 6.28f, f->spin = (rnd() - 0.5f) * 10;
+    f->c = f->kind == 2 ? GOLD : (cw_color){ 1, 1, 1, 0.9f };
+  }
+}
 void hud_tick(float dt) {
   T += dt;
   /* the results: confetti falls from the top of the screen the whole time, a few pieces a frame */
@@ -631,6 +721,7 @@ void hud_draw(void) {
   memset(hud_prompt_text, 0, sizeof hud_prompt_text);
   if (G.state == ST_SETUP) {
     setup_card();
+    audit_publish();
     return;
   }
   dizzy();
@@ -652,6 +743,7 @@ void hud_draw(void) {
     c.a = a * in;
     text_over(G.msg, 960, 470 - size * 0.5f, size, c);
   } else if (G.state == ST_DONE) results();
+  audit_publish();
 }
 
 /* the title's page: how to play, in pictures and few words */
@@ -659,7 +751,7 @@ void hud_page(cw_vec2 canvas) {
   float s = canvas.y / 1080.0f, x = canvas.x * 0.5f, y = 150 * s;
   cw_text_style st = { .size = 64 * s, .color = GOLD };
   cw_text_metrics m = cw_font_measure(font, "HOW TO PLAY", &st);
-  cw_r2d_text(font, "HOW TO PLAY", cw_v2(x - m.width * 0.5f, y), &st);
+  AUDIT_TEXT("HOW TO PLAY", cw_v2(x - m.width * 0.5f, y), &st);
   y += 120 * s;
   static const char *const L[] = {
     "{aim_left|aim_right}: aim at the elves. {throw}: roll!",
@@ -670,8 +762,9 @@ void hud_page(cw_vec2 canvas) {
     "All ten in one ball: a STRIKE! In two: a SPARE!",
   };
   for (int i = 0; i < 6; i++) {
-    cw_prompt_text(font, L[i], -1, cw_v2(x, y), 40 * s, QUIET, CW_ALIGN_CENTER);
+    audit_prompt(L[i], -1, cw_v2(x, y), 40 * s, QUIET, CW_ALIGN_CENTER, __LINE__);
     y += (i == 2 ? 62 : 86) * s;
   }
   star_shape(x - 520 * s, 690 * s, 22 * s, 0, GOLD);
+  audit_publish();
 }

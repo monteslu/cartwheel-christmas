@@ -57,7 +57,8 @@ static cw_action UI_UP, UI_DOWN, UI_LEFT, UI_RIGHT, UI_OK, UI_BACK;
 static struct {
   int32_t state, up, players, nframes, frame, ball, done, standing, throws, cpu_throws, pad_throws, touch_throws, strikes, spares, gutters,
       bumper_hits, stars[4], totals[4], helper[4], kind[4], cursor, bumpers_up, cycling, playing, rumbles, moods[10], cheers, voices, star,
-      power_x100, aim_mrad, spin_x100, meter, power_set, balls, games, rolls[4][BW_MAX_ROLLS], nrolls[4], snd[SND_COUNT], turns, fx, ff_balls, ff;
+      power_x100, aim_mrad, spin_x100, meter, power_set, balls, games, rolls[4][BW_MAX_ROLLS], nrolls[4], snd[SND_COUNT], turns, fx, ff_balls, ff,
+      pops, scatter_rumbles, hats_off, peak_lift, airborne;
   float ball_x, ball_y, ball_z, stance, bumper_rise;
   int32_t ground_n, ground_worst_x1000;
   float bases[30];
@@ -203,6 +204,15 @@ static void start(int players, void *u) {
   if (f && *f) G.nframes = atoi(f) == 10 ? 10 : 5;
   if (h && *h)
     for (int p = 0; p < 4; p++) G.seat[p].helper = atoi(h) != 0;
+  /* the scatter check's control: the pin action the game first shipped (a world built again before anything is thrown) */
+  const char *old = cw_test_env("ELFBOWL_OLD_PIN_ACTION");
+  bool want_old = old && atoi(old);
+  if (want_old != G.sim.old_pins) {
+    bool bumpers = G.sim.bumpers_up;
+    bw_sim_destroy(&G.sim);
+    bw_sim_build(&G.sim, want_old);
+    bw_sim_set_bumpers(&G.sim, bumpers);
+  }
   G.in_match = true;
   cpu_seed(0x5eedu + (unsigned)G.players * 77u);
   bw_sim_reset_rack(&G.sim);
@@ -367,6 +377,7 @@ static void throw_ball(int how) {
   if (!bw_shot_launch(&G.shot, &vx, &vz)) return;
   bw_sim_throw(&G.sim, vx, vz, G.shot.spin);
   elves_ball();
+  G.scatter_rumbled = false, D.peak_lift = 0;
   G.state = ST_ROLL, G.state_t = 0;
   float sp = sqrtf(vx * vx + vz * vz);
   bw_sound_play(SND_ROLL, 0.55f, 0.88f + sp / BW_MAX_SPEED * 0.22f);
@@ -488,6 +499,7 @@ static void aim_tick(float dt) {
   }
 }
 
+#define BIG_SCATTER 6 /* pops in one ball that make it a big scatter (a solid strike makes ten or more) */
 static void roll_tick(void) {
   bw_sim *s = &G.sim;
   if (s->ev_gutter && G.rolling_sound) {
@@ -509,6 +521,19 @@ static void roll_tick(void) {
     rumble(G.match.up, 0.25f + 0.45f * power, 0.3f + 0.5f * power, 160 + (int)(200 * power));
   }
   if (s->ev_pins_fell > 0) bw_sound_play(SND_PINCLACK, 0.4f, 0.86f + (float)(bw_sim_standing(s) % 5) * 0.07f);
+  /* THE POP (sim.h): each tossed elf flails and whees, a puff of snow and sparkles where it was hit, a clack off a
+   * kickback; once the rack is really flying the pad rumbles with it */
+  for (int k = 0; k < s->ev_npop; k++) {
+    const bw_pop *p = &s->ev_pop[k];
+    elves_pop(p->pin, p->power);
+    if (!fx_off("puff")) hud_puff(p->x, p->y, p->z, p->power);
+    if (p->what == BW_POP_WALL) bw_sound_play(SND_PINCLACK, 0.25f + 0.25f * p->power, 1.15f + 0.1f * (float)(p->pin % 3));
+    D.pops++;
+  }
+  if (s->pops >= BIG_SCATTER && !G.scatter_rumbled) {
+    G.scatter_rumbled = true, D.scatter_rumbles++;
+    rumble(G.match.up, 0.6f, 0.8f, 520);
+  }
   if (G.rolling_sound && bw_sim_ball_speed(s) < 120) bw_sound_stop(SND_ROLL), G.rolling_sound = false;
 }
 
@@ -571,6 +596,17 @@ static void publish(void) {
   D.star = G.star, D.ff = G.ff;
   for (int i = 0; i < 10; i++) D.moods[i] = elves_mood(i);
   D.cheers = elves_cheers(), D.voices = elves_voices(), D.fx = G.nfx;
+  /* the scatter as it flies: elves up off the deck now (their middles over 80 px, over the deck), and the highest
+   * any has been this ball (px its middle rose) */
+  D.hats_off = elves_hats_off(), D.airborne = 0;
+  for (int i = 0; i < 10; i++) {
+    if (G.sim.pins[i].parked) continue;
+    cw_xform3 x = bw_sim_pin_xform(&G.sim, i);
+    float y = x.p.y * BW_PPM, z = x.p.z * BW_PPM;
+    if (z > BW_DECK_END_Z) continue;
+    if (y > 80) D.airborne++;
+    if (G.state == ST_ROLL && y - BW_PIN_H * 0.5f > D.peak_lift) D.peak_lift = (int32_t)(y - BW_PIN_H * 0.5f);
+  }
   D.stance = G.seat[G.match.up].stance;
   bw_sim_ball_pos(&G.sim, &D.ball_x, &D.ball_y, &D.ball_z);
   {
@@ -740,7 +776,7 @@ static void init(void *u) {
   cw_quality_full_resolution(true);
   bw_sound_init();
   hud_init(G.font);
-  bw_sim_build(&G.sim);
+  bw_sim_build(&G.sim, false);
   G.sim_built = true;
   bw_match_new(&G.match, 1, 5);
   bw_shot_reset(&G.shot);
@@ -757,6 +793,8 @@ static void init(void *u) {
     { "fx.rumbles", &D.rumbles, 1 }, { "fx.particles", &D.fx, 1 }, { "elves.moods", D.moods, 10 }, { "elves.cheers", &D.cheers, 1 },
     { "elves.voices", &D.voices, 1 }, { "elves.star", &D.star, 1 }, { "game.ff_balls", &D.ff_balls, 1 }, { "game.ff", &D.ff, 1 }, { "shot.power_x100", &D.power_x100, 1 }, { "shot.spin_x100", &D.spin_x100, 1 },
     { "shot.aim_mrad", &D.aim_mrad, 1 }, { "shot.meter_x100", &D.meter, 1 }, { "shot.power_set", &D.power_set, 1 }, { "snd.count", D.snd, SND_COUNT },
+    { "elves.pops", &D.pops, 1 }, { "fx.scatter_rumbles", &D.scatter_rumbles, 1 }, { "elves.hats_off", &D.hats_off, 1 },
+    { "elves.peak_lift", &D.peak_lift, 1 }, { "elves.airborne", &D.airborne, 1 },
   };
   for (int i = 0; i < (int)(sizeof F / sizeof F[0]); i++) cw_debug_field(F[i].n, F[i].p, CW_DBG_I32, F[i].count);
   cw_debug_f32("ball.x", &D.ball_x);

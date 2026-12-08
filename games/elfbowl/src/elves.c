@@ -24,15 +24,30 @@ static void spring_step(spring *s, float target, float k, float damp, float dt) 
   s->v += a * dt, s->x += s->v * dt;
 }
 
+/* a hat knocked off a tossed elf: it flies off the head, flutters down like a leaf, lies on the deck, and pops back on
+ * its elf's head as the elf hops up */
+enum { HAT_ON, HAT_FLYING, HAT_DOWN, HAT_BACK };
+typedef struct hat {
+  cw_node node;
+  t3_object *inst, *star, *parts[4];
+  int state;
+  t3_vec3 p, v, from;  /* render units */
+  float yaw, spin, tilt, t, ground;
+} hat;
+
 typedef struct elf {
   cw_node node;
-  t3_object *inst, *arm[2], *tip, *brows, *eyes[EYES_N], *shine, *wide_shine, *mouth[MOUTH_N], *star, *hat_parts[3];
+  t3_object *inst, *arm[2], *leg[2], *tip, *hat_on[4], *hair_top, *brows, *eyes[EYES_N], *shine, *wide_shine, *mouth[MOUTH_N], *star, *hat_parts[3];
   t3_material *hat_m, *hat_gold;
   float yaw, seed;
   int mode, eyes_now, mouth_now;
   float mode_t, blink_t, wave_t, wave_delay, say_cool;
   float star_pop;  /* the star hat just landed on it: a little hop */
-  spring arm_up[2], arm_fwd[2], tip_x, tip_z, squash, brow;
+  spring arm_up[2], arm_fwd[2], leg_fwd[2], leg_out[2], tip_x, tip_z, squash, brow;
+  hat hat;
+  float toss;      /* the last pop's power (0..1), fading: how wildly it flails */
+  float pop;       /* a pop this frame (elves_pop), handled at the next sync */
+  bool is_star;
   t3_vec3 prev_pos, prev_vel;
   bool said_whee, said_giggle, was_down, shown;
   float appear;               /* 0..1: popping in when a fresh rack is set */
@@ -135,14 +150,18 @@ static void build_elf(elf *e, cw_node parent, const char *name, int look_i, floa
   set_material(part(e, "SleeveR"), tunic, "SleeveR");
   set_material(part(e, "Skin"), skin, "Skin");
   set_material(part(e, "Hair"), hair, "Hair");
+  set_material(e->hair_top = part(e, "HairTop"), hair, "HairTop");
+  e->hair_top->visible = false; /* under the hat */
   set_material(part(e, "BrowsMesh"), hair, "BrowsMesh");
   t3_release(tunic), t3_release(hat), t3_release(collar), t3_release(mitten), t3_release(skin), t3_release(hair);
   set_material(part(e, "Brim"), E.fur, "Brim");
   set_material(part(e, "CuffL"), E.fur, "CuffL");
   set_material(part(e, "CuffR"), E.fur, "CuffR");
-  set_material(part(e, "Boots"), E.leather, "Boots");
+  set_material(part(e, "BootL"), E.leather, "BootL");
+  set_material(part(e, "BootR"), E.leather, "BootR");
   set_material(part(e, "Belt"), E.leather, "Belt");
-  set_material(part(e, "Legs"), E.tights, "Legs");
+  set_material(part(e, "StockingL"), E.tights, "StockingL");
+  set_material(part(e, "StockingR"), E.tights, "StockingR");
   set_material(part(e, "Buckle"), E.gold, "Buckle");
   set_material(part(e, "Button"), E.gold, "Button");
   set_material(part(e, "Bell"), E.gold, "Bell");
@@ -156,6 +175,8 @@ static void build_elf(elf *e, cw_node parent, const char *name, int look_i, floa
   for (int k = 0; k < MOUTH_N; k++) e->mouth[k]->cast_shadow = false;
   e->shine->cast_shadow = e->wide_shine->cast_shadow = false;
   e->arm[0] = part(e, "ArmL"), e->arm[1] = part(e, "ArmR");
+  e->leg[0] = part(e, "LegL"), e->leg[1] = part(e, "LegR");
+  e->hat_on[0] = part(e, "Brim"), e->hat_on[1] = part(e, "Hat"), e->hat_on[2] = part(e, "HatTip"), e->hat_on[3] = NULL;
   e->tip = part(e, "HatTip"), e->brows = part(e, "Brows");
   e->star = part(e, "Star");
   e->star->visible = false;
@@ -196,6 +217,7 @@ static void pose(elf *e, float dt, t3_quat body_q, t3_vec3 world_pos) {
   for (int k = 0; k < 2; k++) {
     float side = k == 0 ? -1.0f : 1.0f;
     e->arm[k]->quaternion = qmul(qaxis(0, 0, 1, side * e->arm_up[k].x), qaxis(1, 0, 0, -e->arm_fwd[k].x));
+    e->leg[k]->quaternion = qmul(qaxis(0, 0, 1, side * e->leg_out[k].x), qaxis(1, 0, 0, -e->leg_fwd[k].x));
   }
   e->brows->position.y = (79.0f - 60.0f) / 90.0f + VW(e->brow.x);
   float ap = e->appear >= 1 ? 1 : e->appear <= 0 ? 0.001f : 1 - (1 - e->appear) * (1 - e->appear) + 0.45f * sinf(e->appear * 3.14159f) * (1 - e->appear);
@@ -210,6 +232,107 @@ static void say(bw_snd s, float vol, float pitch) {
   E.voices++;
 }
 
+/* ── the hats ────────────────────────────────────────────────────────── */
+
+#define HAT_UP 40.0f /* the hat's middle above the elf's, px */
+
+static bool hat_part(const char *n) { return n && (!strcmp(n, "Brim") || !strcmp(n, "Hat") || !strcmp(n, "HatTipMesh") || !strcmp(n, "Bell") || !strcmp(n, "Star")); }
+static void hide_rest(t3_object *o, void *u) {
+  (void)u;
+  if (o->type == T3_MESH) o->visible = hat_part(o->name);
+}
+/* a second copy of the elf with only its hat shown, the hat's middle at the node */
+static void build_hat(elf *e, cw_node parent, const char *name) {
+  hat *h = &e->hat;
+  h->node = cw_node_new("Node3D", name);
+  cw_node_add_child(parent, h->node);
+  t3_object *grp = t3_group_new();
+  h->inst = cw_gltf_instantiate(E.res);
+  if (!h->inst) CW_FATAL("elfbowl: elf.glb did not instantiate (a hat)");
+  t3_object_add(grp, h->inst);
+  cw_node3d_set_object(h->node, grp);
+  t3_release(grp);
+  t3_object_traverse(h->inst, hide_rest, NULL);
+  const char *names[4] = { "Brim", "Hat", "HatTipMesh", "Bell" };
+  for (int k = 0; k < 4; k++) h->parts[k] = t3_object_get_by_name(h->inst, names[k]);
+  for (int k = 0; k < 4; k++)
+    if (!h->parts[k]) CW_FATAL("elfbowl: elf.glb has no %s", names[k]);
+  set_material(h->parts[0], E.fur, "Brim");
+  set_material(h->parts[3], E.gold, "Bell");
+  h->star = t3_object_get_by_name(h->inst, "Star");
+  if (!h->star) CW_FATAL("elfbowl: elf.glb has no Star");
+  set_material(h->star, E.gold, "Star");
+  h->inst->position = (t3_vec3){ 0, -VW(HAT_UP), 0 };
+  cw_node_set(h->node, "visible", cw_val_bool(false));
+  cw_node_set(h->node, "layers", cw_val_int(4));
+  h->state = HAT_ON;
+}
+/* where the elf's hat sits on its head (render units) */
+static t3_vec3 head_point(t3_vec3 pos, t3_quat q) {
+  t3_vec3 o = qrot(q, (t3_vec3){ 0, VW(HAT_UP), 0 });
+  return (t3_vec3){ pos.x + o.x, pos.y + o.y, pos.z + o.z };
+}
+/* knocked off: it leaves the head with the elf's speed, upward and spinning */
+static void hat_launch(elf *e, int i, t3_vec3 at, t3_vec3 vel, bool star) {
+  hat *h = &e->hat;
+  t3_material *m = star ? e->hat_gold : e->hat_m;
+  set_material(h->parts[1], m, "Hat");
+  set_material(h->parts[2], m, "HatTipMesh");
+  h->star->visible = star;
+  h->state = HAT_FLYING, h->t = 0, h->p = at;
+  float r1 = hash01(e->seed * 9.1f + E.t), r2 = hash01(e->seed * 4.3f + E.t * 1.7f);
+  h->v = (t3_vec3){ vel.x * 0.45f + (r1 - 0.5f) * 2.4f, 3.6f + 1.4f * r2, vel.z * 0.45f + (r2 - 0.5f) * 1.6f };
+  h->yaw = e->yaw, h->spin = (r1 < 0.5f ? -1 : 1) * (7 + 5 * r2), h->tilt = 0;
+  cw_node_set(h->node, "visible", cw_val_bool(true));
+  bw_sound_play(SND_HOP, 0.3f, 1.55f + 0.2f * r1);
+  (void)i;
+}
+/* flutters down like a leaf: little gravity, a lot of air, a sway and a spin, and lies where it lands */
+static void hat_step(elf *e, float dt, t3_vec3 head) {
+  hat *h = &e->hat;
+  h->t += dt;
+  if (h->state == HAT_FLYING) {
+    const float g = 9.81f * 0.55f;
+    h->v.y -= g * dt;
+    float drag = h->v.y < 0 ? 2.6f : 0.6f;
+    h->v.x *= 1 - dt * drag * 0.7f, h->v.z *= 1 - dt * drag * 0.7f;
+    if (h->v.y < -1.9f) h->v.y = -1.9f;
+    float sway = h->v.y < 0 ? 1.4f : 0;
+    h->p.x += (h->v.x + sway * sinf(h->t * 5.2f + e->seed * 6)) * dt, h->p.y += h->v.y * dt;
+    h->p.z += (h->v.z + sway * 0.6f * cosf(h->t * 4.1f + e->seed * 3)) * dt;
+    float lim = VW(BW_LANE_W * 0.5f + BW_GUT_W - 14);
+    if (h->p.x > lim) h->p.x = lim, h->v.x = -fabsf(h->v.x) * 0.5f;
+    if (h->p.x < -lim) h->p.x = -lim, h->v.x = fabsf(h->v.x) * 0.5f;
+    h->yaw += h->spin * dt;
+    h->spin *= 1 - dt * 0.8f;
+    h->tilt = 0.5f * sinf(h->t * 6.5f + e->seed * 2);
+    float ground = h->p.z * 90.0f > BW_DECK_END_Z ? -VW(BW_PIT_DEPTH) : 0;
+    h->ground = ground + VW(12);
+    if (h->p.y <= h->ground && h->v.y < 0) h->p.y = h->ground, h->state = HAT_DOWN, h->t = 0;
+  } else if (h->state == HAT_DOWN) {
+    h->tilt += (1.25f - h->tilt) * (1 - expf(-dt * 12)); /* tipped over on its side */
+  } else if (h->state == HAT_BACK) {
+    /* back onto the head in a hop: an arc, turning upright */
+    float u = fminf(1, h->t / 0.4f), k = u * u * (3 - 2 * u);
+    h->p = (t3_vec3){ h->from.x + (head.x - h->from.x) * k, h->from.y + (head.y - h->from.y) * k + sinf(u * 3.14159265f) * VW(70), h->from.z + (head.z - h->from.z) * k };
+    h->tilt *= 1 - k;
+    h->yaw += (e->yaw - h->yaw) * k;
+    if (u >= 1) h->state = HAT_ON, cw_node_set(h->node, "visible", cw_val_bool(false));
+  }
+  if (h->state != HAT_ON) {
+    cw_node3d_set_position(h->node, h->p);
+    cw_node3d_set_quaternion(h->node, qmul(qaxis(0, 1, 0, h->yaw), qaxis(1, 0, 0, h->tilt)));
+  }
+}
+static void hat_home(elf *e) {
+  if (e->hat.state == HAT_FLYING || e->hat.state == HAT_DOWN) e->hat.state = HAT_BACK, e->hat.t = 0, e->hat.from = e->hat.p;
+}
+static void hat_reset(elf *e) {
+  if (!cw_node_valid(e->hat.node)) return;
+  e->hat.state = HAT_ON;
+  cw_node_set(e->hat.node, "visible", cw_val_bool(false));
+}
+
 /* one rack elf's mood from what its body is doing */
 static void rack_elf(const bw_sim *s, int i, float dt) {
   elf *e = &E.rack[i];
@@ -217,7 +340,8 @@ static void rack_elf(const bw_sim *s, int i, float dt) {
   bool show = !p->parked;
   cw_node_set(e->node, "visible", cw_val_bool(show));
   if (!show) {
-    e->mode = M_STAND, e->said_whee = e->said_giggle = false, e->hop_y = 0, e->shown = false;
+    e->mode = M_STAND, e->said_whee = e->said_giggle = false, e->hop_y = 0, e->shown = false, e->toss = e->pop = 0;
+    hat_reset(e);
     return;
   }
   if (!e->shown) {
@@ -250,10 +374,13 @@ static void rack_elf(const bw_sim *s, int i, float dt) {
   t3_vec3 pos = x.p;
   pos.y += VW(E.raise);
 
-  /* what it says, once a ball each */
-  if (mode == M_TUMBLE && !e->said_whee && E.whees < 3 && s->hit_rack) {
+  /* what it says, once a ball each: a tossed elf a "whee" of its own (each a different pitch), a tipped one sometimes */
+  bool tossed = e->pop > 0;
+  if (tossed) e->toss = fmaxf(e->toss, e->pop);
+  e->toss = fmaxf(0, e->toss - dt * 0.7f);
+  if (((tossed && e->pop > 0.2f) || mode == M_TUMBLE) && !e->said_whee && E.whees < (tossed ? 7 : 3) && s->hit_rack) {
     e->said_whee = true, E.whees++;
-    say(SND_WHEE, 0.55f, 0.9f + 0.35f * hash01(e->seed + E.t));
+    say(SND_WHEE, 0.42f + 0.2f * e->pop, 0.88f + 0.45f * hash01(e->seed * 2.3f + (float)i));
   }
   if (mode == M_BRACE && e->mode_t < dt * 1.5f && E.eeks < 2 && hash01(e->seed * 3.1f + E.t) < 0.35f) {
     E.eeks++;
@@ -261,6 +388,7 @@ static void rack_elf(const bw_sim *s, int i, float dt) {
   }
 
   float up_t[2] = { 0.18f, 0.18f }, fwd_t[2] = { 0, 0 }, squash_t = 0.012f * sinf(E.t * 2.1f + e->seed * 6), brow_t = 0;
+  float legf_t[2] = { 0, 0 }, lego_t[2] = { 0, 0 };
   int eyes = EYES_OPEN, mouth = MOUTH_SMILE;
   switch (mode) {
   case M_STAND:
@@ -299,14 +427,24 @@ static void rack_elf(const bw_sim *s, int i, float dt) {
     up_t[0] = up_t[1] = 2.6f + 0.12f * sinf(E.t * 30 + e->seed * 9);
     squash_t = -0.04f + 0.015f * sinf(E.t * 37 + e->seed * 5);
     break;
-  case M_TUMBLE:
-    eyes = EYES_SHUT, mouth = MOUTH_OPEN, brow_t = 1.4f;
-    up_t[0] = 1.6f + 1.2f * sinf(E.t * 17 + e->seed * 3), up_t[1] = 1.6f + 1.2f * sinf(E.t * 15 + e->seed * 5 + 1);
-    fwd_t[0] = 0.8f * sinf(E.t * 13 + e->seed), fwd_t[1] = 0.8f * cosf(E.t * 12 + e->seed);
+  case M_TUMBLE: {
+    /* tumbling, and tossed: arms windmilling and legs kicking, wilder the harder it was thrown, a laugh on its face */
+    float k = 0.45f + 0.55f * fminf(1, e->toss * 1.6f);
+    eyes = e->toss > 0.15f && fmodf(E.t * 3 + e->seed, 1) < 0.5f ? EYES_HAPPY : EYES_SHUT, mouth = MOUTH_OPEN, brow_t = 1.4f;
+    up_t[0] = 1.7f + 1.3f * k * sinf(E.t * 19 + e->seed * 3), up_t[1] = 1.7f + 1.3f * k * sinf(E.t * 17 + e->seed * 5 + 1);
+    fwd_t[0] = 1.1f * k * sinf(E.t * 14 + e->seed), fwd_t[1] = 1.1f * k * cosf(E.t * 13 + e->seed);
+    for (int l = 0; l < 2; l++) {
+      legf_t[l] = 0.95f * k * sinf(E.t * 16 + e->seed * 5 + (float)l * 3.14159265f);
+      lego_t[l] = 0.12f + 0.3f * k * (0.5f + 0.5f * sinf(E.t * 11 + e->seed * 2 + (float)l * 1.7f));
+    }
+    squash_t = 0.05f * k * sinf(E.t * 23 + e->seed);
     break;
+  }
   case M_DOWN:
     eyes = EYES_DIZZY, mouth = fmodf(e->mode_t + e->seed, 1.6f) < 0.8f ? MOUTH_SMILE : MOUTH_O;
     up_t[0] = 0.9f, up_t[1] = 1.1f;
+    /* lying there giggling, feet waggling */
+    legf_t[0] = 0.25f * sinf(E.t * 5 + e->seed * 4), legf_t[1] = 0.25f * sinf(E.t * 5 + e->seed * 4 + 2.2f);
     break;
   case M_JUMP: {
     /* the pinsetter holds it up while the rake sweeps: drawn as an elf jumping up and down on the spot, arms up, over the
@@ -334,7 +472,9 @@ static void rack_elf(const bw_sim *s, int i, float dt) {
     eyes = u < 0.5f ? EYES_DIZZY : EYES_HAPPY, mouth = u < 0.5f ? MOUTH_O : MOUTH_OPEN;
     up_t[0] = up_t[1] = u * (2.2f + 0.4f * sinf(e->mode_t * 9));
     squash_t = u * 0.08f * sinf((e->mode_t - 0.35f) * 19 + e->seed * 2);
-    if (u > 0.5f && !e->said_giggle && E.giggles < 3) {
+    legf_t[0] = u * 0.35f * sinf((e->mode_t - 0.35f) * 9.5f + e->seed), legf_t[1] = -legf_t[0];
+    if (u > 0.5f) hat_home(e);
+    if (u > 0.5f && !e->said_giggle && E.giggles < 5) {
       e->said_giggle = true, E.giggles++;
       say(SND_GIGGLE, 0.45f, 0.92f + 0.3f * hash01(e->seed * 7 + E.t));
     }
@@ -344,7 +484,23 @@ static void rack_elf(const bw_sim *s, int i, float dt) {
   if (e->mode != M_HOP) e->hop_y = pos.y;
   cw_node3d_set_position(e->node, pos);
   cw_node3d_set_quaternion(e->node, q);
-  for (int k = 0; k < 2; k++) spring_step(&e->arm_up[k], up_t[k], 160, 11, dt), spring_step(&e->arm_fwd[k], fwd_t[k], 160, 11, dt);
+  /* the hat: knocked off by a hard toss, home again once the elf is up (or the rack stands still for the next ball) */
+  t3_vec3 head = head_point(pos, q);
+  if (tossed && e->pop > 0.4f && e->hat.state == HAT_ON && !E.face_set) {
+    t3_vec3 bv = cw_body3d_velocity(p->body);
+    hat_launch(e, i, head, bv, e->is_star);
+  }
+  if (mode == M_JUMP || (mode == M_STAND && !s->rolling)) hat_home(e);
+  hat_step(e, dt, head);
+  for (int k = 0; e->hat_on[k]; k++) e->hat_on[k]->visible = e->hat.state == HAT_ON;
+  e->hair_top->visible = e->hat.state != HAT_ON;
+  e->star->visible = e->is_star && e->hat.state == HAT_ON;
+  e->pop = 0;
+  float fl = 1.0f + 1.5f * e->toss; /* a tossed elf's limbs whip round faster */
+  for (int k = 0; k < 2; k++) {
+    spring_step(&e->leg_fwd[k], legf_t[k], 300 * fl, 16, dt), spring_step(&e->leg_out[k], lego_t[k], 300 * fl, 16, dt);
+  }
+  for (int k = 0; k < 2; k++) spring_step(&e->arm_up[k], up_t[k], 160 * fl, 11, dt), spring_step(&e->arm_fwd[k], fwd_t[k], 160 * fl, 11, dt);
   spring_step(&e->squash, squash_t, 300, 14, dt);
   spring_step(&e->brow, brow_t, 200, 18, dt);
   face(e, eyes, mouth);
@@ -415,6 +571,8 @@ void elves_init(cw_node parent) {
     char n[16];
     snprintf(n, sizeof n, "Elf%d", i);
     build_elf(&E.rack[i], parent, n, i, base + (hash01((float)i + 0.3f) - 0.5f) * 0.4f, hash01((float)i * 1.37f + 0.1f));
+    snprintf(n, sizeof n, "Hat%d", i);
+    build_hat(&E.rack[i], parent, n);
   }
   for (int i = 0; i < ELVES_CROWD; i++) {
     char n[16];
@@ -436,8 +594,8 @@ void elves_sync(const bw_sim *s, float dt) {
   for (int i = 0; i < 10; i++) {
     elf *e = &E.rack[i];
     bool st = i == E.star;
-    if (e->star->visible != st) {
-      e->star->visible = st;
+    if (e->is_star != st) {
+      e->is_star = st;
       for (int k = 0; e->hat_parts[k]; k++) set_material(e->hat_parts[k], st ? e->hat_gold : e->hat_m, "Hat");
     }
     rack_elf(s, i, dt);
@@ -454,6 +612,16 @@ void elves_crowd(int kind) {
   E.crowd_t = kind >= 2 ? 3.2f : kind == 1 ? 2.4f : 1.8f;
   E.crowd_kind = (float)kind;
   if (kind >= 1) E.cheers++;
+}
+
+void elves_pop(int i, float power) {
+  if (i >= 0 && i < 10) E.rack[i].pop = fmaxf(E.rack[i].pop, power);
+}
+
+int elves_hats_off(void) {
+  int n = 0;
+  for (int i = 0; i < 10; i++) n += E.rack[i].hat.state != HAT_ON;
+  return n;
 }
 
 void elves_ball(void) {

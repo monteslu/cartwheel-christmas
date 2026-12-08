@@ -7,6 +7,7 @@
 #define ELFBOWL_SIM_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "cartwheel/physics3d.h"
 #include "rules.h"
@@ -28,7 +29,17 @@ typedef struct bw_pin {
   bool parked;           /* out of play: swept away and hidden */
   bool lifted;           /* held by the table during a cycle */
   float lift_x, lift_z;  /* where the table holds it */
+  uint16_t touching;     /* what it touched last step (bits 0..9 elves, BW_TOUCH_BALL, BW_TOUCH_WALL): a pop is on a new touch */
+  float pop_cool;        /* seconds before it can pop again */
 } bw_pin;
+
+/* THE POP (sim.c): a hard new touch (the ball, another elf flying in, a kickback) tosses an elf up and tumbles it end over
+ * end, on top of the bump itself: a cartoon pin, livelier than maple. One entry per pop this step, for the view (a
+ * sparkle, a whee) and the pad (a big scatter rumbles). */
+enum { BW_TOUCH_BALL = 10, BW_TOUCH_WALL = 11 };
+enum { BW_POP_BALL = 0, BW_POP_ELF = 1, BW_POP_WALL = 2 };
+#define BW_POP_EVENTS 16
+typedef struct bw_pop { float x, y, z, power; int pin, what; } bw_pop;
 
 typedef struct bw_sim {
   cw_world3d world;
@@ -40,6 +51,7 @@ typedef struct bw_sim {
   bw_pin pins[10];
   /* the shot in flight */
   float throw_spin;
+  bool old_pins;         /* the scatter check's control (bw_sim_build), never in play */
   int hook_control;      /* the hook checks' controls, never in play: BW_HOOK_PUSH_ONLY, BW_HOOK_ORIGINAL_LOW */
   bool hook_rolling;     /* the ball could not afford the skid any more and rolls (bowl.h) */
   bool rolling;
@@ -50,6 +62,10 @@ typedef struct bw_sim {
   bool ev_hit_rack, ev_gutter, ev_bumper;
   float ev_hit_speed;     /* px/s */
   int ev_pins_fell;       /* pins that went down this step */
+  int ev_npop;            /* pops this step (BW_POP_EVENTS at most) */
+  bw_pop ev_pop[BW_POP_EVENTS];
+  int pops;               /* pops this ball */
+  t3_vec3 pre_v[11];      /* the elves' and the ball's velocities before the step (the pop: how fast a touch closed) */
   /* the pinsetter's cycle */
   bool cycling;
   float cycle_t;
@@ -60,7 +76,8 @@ typedef struct bw_sim {
   uint32_t steps;
 } bw_sim;
 
-void bw_sim_build(bw_sim *s);
+/* old_pins: the scatter check's control, the pin action the game first shipped (bowl.h's BW_OLD_*, no pop) */
+void bw_sim_build(bw_sim *s, bool old_pins);
 void bw_sim_destroy(bw_sim *s);
 
 /* a new ball at the foul line, still */

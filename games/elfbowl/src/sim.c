@@ -24,7 +24,7 @@ static float smooth(float t) { t = clampf(t, 0, 1); return t * t * (3 - 2 * t); 
 #define G_DEPTH BW_GUT_DEPTH             /* its bottom below the lane */
 #define CAP_H BW_CAP_H                   /* the capping beside it, above the lane */
 #define CAP_HW (BW_CAP_W * 0.5f)
-#define KICK_H 380.0f                   /* the kickbacks beside the deck */
+#define KICK_H 560.0f                   /* the kickbacks beside the deck, up to the masking panel (drawn lower: view.c) */
 #define KICK_Z0 (BW_PIN_ROW_Z - 150.0f)
 
 static cw_shape3d_def def_with(float friction, float rest, float roll, float density) {
@@ -72,14 +72,15 @@ static void build_alley(bw_sim *s) {
   /* the approach behind the foul line (the ball never goes there, but a pin might) */
   box(a, &sd, 0, -20, BW_FOUL_Z * 0.5f - 400, BW_LANE_W * 0.5f + GW + 40, 20, BW_FOUL_Z * 0.5f + 400);
 
+  cw_shape3d_def kick = def_with(BW_LANE_FRICTION, s->old_pins ? BW_OLD_KICK_REST : BW_KICK_REST, 0, 1);
   for (int k = 0; k < 2; k++) {
     float side = k ? 1.0f : -1.0f;
     channel(a, &sd, side, BW_FOUL_Z, BW_LANE_LEN);
     /* the capping beyond the channel (the original's outer wall: the ball cannot leave the building) */
     box(a, &sd, side * (BW_LANE_W * 0.5f + GW + CAP_HW), (CAP_H - G_DEPTH) * 0.5f - 6, lane_mid, CAP_HW, (CAP_H + G_DEPTH) * 0.5f + 6, lane_half);
-    /* the kickbacks: tall side walls beside the deck and the pit that pins rattle off */
+    /* the kickbacks: tall side walls beside the deck and the pit that pins rattle off, springy (bowl.h) */
     float kz0 = KICK_Z0, kz1 = BW_DECK_END_Z + BW_PIT_LEN;
-    box(a, &sd, side * (BW_LANE_W * 0.5f + GW + CAP_HW), (KICK_H - BW_PIT_DEPTH) * 0.5f, (kz0 + kz1) * 0.5f, CAP_HW,
+    box(a, &kick, side * (BW_LANE_W * 0.5f + GW + CAP_HW), (KICK_H - BW_PIT_DEPTH) * 0.5f, (kz0 + kz1) * 0.5f, CAP_HW,
         (KICK_H + BW_PIT_DEPTH) * 0.5f, (kz1 - kz0) * 0.5f);
   }
 
@@ -89,6 +90,10 @@ static void build_alley(bw_sim *s) {
   /* the backstop at its far end, padded: what reaches it drops instead of rebounding */
   cw_shape3d_def pad = def_with(0.9f, 0.02f, 0, 1);
   box(a, &pad, 0, -BW_PIT_DEPTH * 0.5f + 60, BW_DECK_END_Z + BW_PIT_LEN, BW_LANE_W * 0.5f + GW, BW_PIT_DEPTH * 0.5f + 160, 24);
+  /* the curtain above it, as high as it is drawn, and a lid at the masking panel's height over the deck and the pit, so
+   * a tossed elf always comes down in the pit or on the deck */
+  box(a, &pad, 0, 560, BW_DECK_END_Z + BW_PIT_LEN, BW_LANE_W * 0.5f + GW, 340, 24);
+  box(a, &pad, 0, KICK_H + 20, (KICK_Z0 + BW_DECK_END_Z + BW_PIT_LEN) * 0.5f, BW_LANE_W * 0.5f + GW, 20, (BW_DECK_END_Z + BW_PIT_LEN - KICK_Z0) * 0.5f);
 }
 
 /* A pin is an elf (tools/elf/make-elf.mjs): eight stacked hulls follow its outline (ELF_PROFILE, bowl.h), boots to hat,
@@ -96,7 +101,7 @@ static void build_alley(bw_sim *s) {
  * ball still outweighs it 4:1); the elf carries more of that weight up high (its head and hat), so it tips a little
  * more readily than a maple pin, which is the point. */
 static float frustum_volume(float h, float r0, float r1) { return 3.14159265f * h * (r0 * r0 + r0 * r1 + r1 * r1) / 3.0f; }
-static void make_pin_shapes(cw_body3d b) {
+static void make_pin_shapes(cw_body3d b, bool old) {
   const float H = BW_PIN_H, R = BW_PIN_R;
   /* the original pin's six sections (height, bottom radius, top radius), for its volume */
   const float r_base = R * 0.472f, r_belly = R, r_neck = R * 0.377f, r_head = R * 0.590f;
@@ -106,7 +111,7 @@ static void make_pin_shapes(cw_body3d b) {
   for (int k = 0; k < 6; k++) v_pin += frustum_volume(pin[k][0], pin[k][1], pin[k][2]);
   static const float prof[ELF_SECTIONS][4] = ELF_PROFILE;
   for (int k = 0; k < ELF_SECTIONS; k++) v_elf += frustum_volume(prof[k][1] - prof[k][0], prof[k][2], prof[k][3]);
-  cw_shape3d_def sd = def_with(BW_PIN_FRICTION, BW_PIN_REST, 0, BW_PIN_DENSITY * 1000 * v_pin / v_elf);
+  cw_shape3d_def sd = def_with(BW_PIN_FRICTION, old ? BW_OLD_PIN_REST : BW_PIN_REST, 0, BW_PIN_DENSITY * 1000 * v_pin / v_elf);
 #ifdef ELFBOWL_NO_PIN_ACTION
   sd.group = -1; /* the pin-action check's control: pins pass through each other, so only what the ball touches falls */
 #endif
@@ -140,8 +145,9 @@ static void pin_park(bw_pin *p) {
   p->parked = true, p->lifted = false;
 }
 
-void bw_sim_build(bw_sim *s) {
+void bw_sim_build(bw_sim *s, bool old) {
   memset(s, 0, sizeof *s);
+  s->old_pins = old;
   cw_world3d_def wd = cw_world3d_default_def();
   wd.gravity = (t3_vec3){ 0, -BW_GRAVITY, 0 };
   wd.substeps = BW_SUBSTEPS;
@@ -151,20 +157,20 @@ void bw_sim_build(bw_sim *s) {
 
   cw_body3d_def bd = cw_body3d_default_def();
   bd.type = CW_BODY_DYNAMIC;
-  bd.linear_damping = BW_PIN_LIN_DAMP, bd.angular_damping = BW_PIN_ANG_DAMP;
+  bd.linear_damping = old ? BW_OLD_PIN_LIN_DAMP : BW_PIN_LIN_DAMP, bd.angular_damping = old ? BW_OLD_PIN_ANG_DAMP : BW_PIN_ANG_DAMP;
   for (int i = 0; i < 10; i++) {
     bw_pin *p = &s->pins[i];
     bw_pin_spot(i, &p->x, &p->z);
     bd.position = (t3_vec3){ U(p->x), U(BW_PIN_H * 0.5f), U(p->z) };
     p->body = cw_body3d_create(s->world, &bd);
-    make_pin_shapes(p->body);
+    make_pin_shapes(p->body, s->old_pins);
   }
 
   bd.position = (t3_vec3){ 0, U(BW_BALL_R), U(BW_FOUL_Z + BW_BALL_R) };
   bd.linear_damping = BW_BALL_LIN_DAMP, bd.angular_damping = BW_BALL_ANG_DAMP;
   bd.bullet = true;
   s->ball = cw_body3d_create(s->world, &bd);
-  cw_shape3d_def bs = def_with(BW_BALL_FRICTION, BW_BALL_REST, BW_BALL_ROLL, BW_BALL_DENSITY * 1000);
+  cw_shape3d_def bs = def_with(BW_BALL_FRICTION, BW_BALL_REST, BW_BALL_ROLL, (old ? BW_OLD_BALL_DENSITY : BW_BALL_DENSITY) * 1000);
   cw_shape3d_sphere(s->ball, &bs, (t3_vec3){ 0, 0, 0 }, U(BW_BALL_R));
 
   /* the rake: a kinematic bar across the deck, parked high until a cycle needs it */
@@ -223,6 +229,8 @@ void bw_sim_throw(bw_sim *s, float vx, float vz, float throw_spin) {
   s->hook_rolling = false;
   s->rolling = true, s->settle_t = 0;
   s->hit_rack = s->in_gutter = false;
+  s->pops = 0;
+  for (int i = 0; i < 10; i++) s->pins[i].pop_cool = 0;
   s->prev_standing = bw_sim_standing(s);
 }
 
@@ -260,9 +268,85 @@ int bw_sim_count_down(bw_sim *s) {
 
 static void step_cycle(bw_sim *s, float dt);
 
+/* THE POP (bowl.h has the numbers): after the world step, every elf in play looks at what it touches. A new touch by the
+ * ball, by another elf or by a kickback tosses an elf near the deck upward, tumbles it end over end away from the hit
+ * with a little twist and (but for a kickback) carries it on along the push, so a solid ball throws elves into the air
+ * spinning and a light one only tips them. The deck and the gutters never pop (they are what an elf lands on). It is all
+ * read from the bodies, so the same throw scatters the same way every time. */
+static void pin_pops_before(bw_sim *s) {
+  for (int i = 0; i < 10; i++) s->pre_v[i] = cw_body3d_velocity(s->pins[i].body);
+  s->pre_v[10] = cw_body3d_velocity(s->ball);
+}
+static void pin_pops(bw_sim *s, float dt) {
+  cw_contact3d c[24];
+  for (int i = 0; i < 10; i++) {
+    bw_pin *p = &s->pins[i];
+    if (p->parked || p->lifted || cw_body3d_type(p->body) != CW_BODY_DYNAMIC) { p->touching = 0; continue; }
+    if (p->pop_cool > 0) p->pop_cool -= dt;
+    /* no elf flies higher than the kickbacks: its climb is held to BW_POP_VCAP whatever threw it */
+    t3_vec3 v0 = cw_body3d_velocity(p->body);
+    if (v0.y > U(BW_POP_VCAP)) v0.y = U(BW_POP_VCAP), cw_body3d_set_velocity(p->body, v0);
+    int n = cw_body3d_contacts(p->body, c, 24);
+    uint16_t now = 0;
+    float best = 0;
+    t3_vec3 bn = { 0, 0, 0 };
+    int what = -1;
+    for (int k = 0; k < n; k++) {
+      int bit = -1, w = -1;
+      t3_vec3 vo = { 0, 0, 0 };
+      if (c[k].other.id == s->ball.id) bit = BW_TOUCH_BALL, w = BW_POP_BALL, vo = s->pre_v[10];
+      else {
+        for (int j = 0; j < 10; j++)
+          if (j != i && c[k].other.id == s->pins[j].body.id) bit = j, w = BW_POP_ELF, vo = s->pre_v[j];
+        if (bit < 0 && cw_body3d_type(c[k].other) == CW_BODY_STATIC && fabsf(c[k].normal.x) > 0.7f) bit = BW_TOUCH_WALL, w = BW_POP_WALL;
+      }
+      if (bit < 0) continue;
+      now |= (uint16_t)(1u << bit);
+      if (p->touching & (1u << bit)) continue;
+      /* how fast the two closed along the normal before the step (the contact's own approach is taken a sub-step in,
+       * after the solver has already begun to part them) */
+      t3_vec3 n3 = c[k].normal, vi = s->pre_v[i];
+      float a = P((vi.x - vo.x) * n3.x + (vi.y - vo.y) * n3.y + (vi.z - vo.z) * n3.z);
+      /* the ball tosses what it touches by how fast it rolls, a glancing touch too (a cartoon ball) */
+      if (w == BW_POP_BALL) a = fmaxf(a, P(sqrtf(vo.x * vo.x + vo.y * vo.y + vo.z * vo.z)));
+      if (a > best) best = a, bn = c[k].normal, what = w;
+    }
+    p->touching = now;
+    if (what < 0 || p->pop_cool > 0 || !s->rolling) continue;
+    /* a pop throws an elf up off the deck; one already in the air only bounces (pops never stack into a climb) */
+    if (P(cw_body3d_transform(p->body).p.y) > BW_PIN_H) continue;
+    /* the ball: a toss that grows from a light ball's nudge to a solid ball's full throw; an elf or a wall: by how hard */
+    float k = what == BW_POP_BALL ? BW_POP_BALL_UP * smooth((best - BW_POP_BALL_LIGHT) / (BW_POP_BALL_SOLID - BW_POP_BALL_LIGHT))
+                                  : (best - BW_POP_MIN) * (what == BW_POP_ELF ? BW_POP_UP_ELF : BW_POP_UP_WALL);
+    if (k < 20) continue;
+    t3_vec3 v = cw_body3d_velocity(p->body), w = cw_body3d_angular_velocity(p->body);
+    float vy = fminf(fmaxf(v.y, U(BW_POP_VMAX)), v.y + U(k));
+    if (vy <= v.y + U(20)) continue; /* already flying as high as a pop would send it */
+    v.y = vy;
+    /* the push is against the normal (it points from this elf toward what hit it): tumble the top that way */
+    float dx = -bn.x, dz = -bn.z, l = sqrtf(dx * dx + dz * dz);
+    if (l > 1e-4f) dx /= l, dz /= l;
+    else dx = 0, dz = 1;
+    /* and on along the push, so a tossed elf carries into the next */
+    if (what != BW_POP_WALL) v.x += dx * U(k) * BW_POP_OUT, v.z += dz * U(k) * BW_POP_OUT;
+    float spin = fminf(BW_POP_SPIN_MAX, k * BW_POP_SPIN);
+    float twist = ((float)((i * 7 + (int)s->steps) % 5) - 2.0f) * 0.25f * spin;
+    w.x += dz * spin, w.z += -dx * spin, w.y += twist;
+    cw_body3d_set_velocity(p->body, v);
+    cw_body3d_set_angular_velocity(p->body, w);
+    p->pop_cool = BW_POP_COOL;
+    s->pops++;
+    if (s->ev_npop < BW_POP_EVENTS) {
+      cw_xform3 x = cw_body3d_transform(p->body);
+      s->ev_pop[s->ev_npop++] = (bw_pop){ P(x.p.x), P(x.p.y), P(x.p.z), fminf(1, k / BW_POP_VMAX), i, what };
+    }
+  }
+}
+
 bool bw_sim_step(bw_sim *s, float dt) {
   s->ev_hit_rack = s->ev_gutter = s->ev_bumper = false;
   s->ev_pins_fell = 0;
+  s->ev_npop = 0;
   s->steps++;
   bool ended = false;
   if (s->rolling && s->throw_spin != 0) {
@@ -288,7 +372,9 @@ bool bw_sim_step(bw_sim *s, float dt) {
     }
   }
   step_cycle(s, dt);
+  if (!s->old_pins) pin_pops_before(s);
   cw_world3d_step(s->world, dt);
+  if (!s->old_pins) pin_pops(s, dt);
 
   if (s->rolling) {
     t3_vec3 v = cw_body3d_velocity(s->ball);

@@ -58,11 +58,41 @@
 #define BW_BALL_REST 0.05f
 #define BW_BALL_ROLL 0.004f
 #define BW_PIN_FRICTION 0.22f
-#define BW_PIN_REST 0.55f
-#define BW_PIN_DENSITY 0.9f          /* against the pin's computed volume: 4:1 ball to pin */
-#define BW_BALL_DENSITY 0.40f
-#define BW_PIN_LIN_DAMP 0.04f
-#define BW_PIN_ANG_DAMP 0.06f
+#define BW_PIN_DENSITY 0.9f          /* against the pin's computed volume */
+/* THE SCATTER (tests/elfbowl-sim.mjs measures it): a real strike throws pins up off the deck end over end, rattles them
+ * off the kickbacks and each other and drops most into the pit. The elves go further than maple, as a cartoon's pins
+ * would: a heavier ball (7:1) that ploughs on through, springy elves (0.8) and springy kickbacks (0.85) that throw them
+ * back into the rack, little damping, and THE POP (sim.c): a hard new touch tosses an elf up and tumbles it. */
+#define BW_PIN_REST 0.8f
+#define BW_BALL_DENSITY 0.70f        /* 7:1 ball to elf */
+#define BW_KICK_REST 0.85f
+#define BW_PIN_LIN_DAMP 0.02f
+#define BW_PIN_ANG_DAMP 0.02f
+/* the scatter check's control (bw_sim_build's old_pins): the pin action this game first shipped, elves that tip
+ * over where they stood. No pop. */
+#define BW_OLD_PIN_REST 0.55f
+#define BW_OLD_BALL_DENSITY 0.40f
+#define BW_OLD_KICK_REST 0.0f
+#define BW_OLD_PIN_LIN_DAMP 0.04f
+#define BW_OLD_PIN_ANG_DAMP 0.06f
+/* THE POP. The ball tosses an elf it touches straight up at POP_BALL_UP px/s once it rolls at POP_BALL_SOLID (a smooth
+ * ramp up from nothing at POP_BALL_LIGHT, so a slow ball only tips them); an elf or a kickback that meets one faster
+ * than POP_MIN tosses it up by POP_UP_ELF / POP_UP_WALL of the excess. Only an elf near the deck pops (an elf in the air
+ * just bounces), at most POP_VMAX px/s up from a pop and never climbing faster than POP_VCAP, POP_COOL s apart. Each pop
+ * also tumbles it end over end away from the hit (POP_SPIN rad/s per px/s of toss, to POP_SPIN_MAX) and, from the
+ * ball or another elf, carries it on along the push (POP_OUT of the toss), into the next. */
+#define BW_POP_BALL_UP 600.0f
+#define BW_POP_BALL_LIGHT 280.0f
+#define BW_POP_BALL_SOLID 450.0f
+#define BW_POP_MIN 150.0f
+#define BW_POP_UP_ELF 1.0f
+#define BW_POP_UP_WALL 0.8f
+#define BW_POP_VMAX 600.0f
+#define BW_POP_VCAP 620.0f
+#define BW_POP_COOL 0.25f
+#define BW_POP_SPIN 0.025f
+#define BW_POP_SPIN_MAX 16.0f
+#define BW_POP_OUT 0.4f
 #define BW_BALL_LIN_DAMP 0.08f
 #define BW_BALL_ANG_DAMP 0.12f
 #define BW_SUBSTEPS 8

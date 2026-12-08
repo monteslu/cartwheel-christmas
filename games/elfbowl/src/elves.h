@@ -4,7 +4,8 @@
  *
  *   stand   breathes and blinks, smiles; waves at the bowler when a turn begins
  *   brace   the ball is coming: eyes wide, mouth an O, arms up, a squeak
- *   tumble  knocked: eyes squeezed shut, laughing, arms flailing, a "whee"
+ *   tumble  knocked: eyes squeezed shut, laughing, arms and legs flailing, a "whee"; tossed into the air, wilder still,
+ *           its hat knocked off to flutter down and pop back on when it hops up
  *   down    lying on the deck, dizzy eyes and a dazed grin
  *   hop up  while the pinsetter sweeps: up on its feet, giggling, hopping away into the pit (kind slapstick: an elf
  *           is never hurt; the next rack hops back in fresh)
@@ -29,6 +30,11 @@ void elves_sync(const bw_sim *s, float dt);
 void elves_turn(int star);
 /* the crowd's reaction to a ball: 2 a strike, 1 a spare, 0 some pins, -1 none (a gutter or a miss) */
 void elves_crowd(int kind);
+/* elf i was popped (sim.h's THE POP) this step with power 0..1: it flails, says "whee", and a hard pop knocks its hat
+ * off to flutter down (it pops back on as the elf hops up) */
+void elves_pop(int i, float power);
+/* debug: hats off heads right now */
+int elves_hats_off(void);
 /* a new ball is on its way: the elves' squeaks reset */
 void elves_ball(void);
 /* the star elf's index this rack (-1 none) and whether it went down (read after the ball) */

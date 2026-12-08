@@ -65,6 +65,7 @@ typedef struct game {
   /* a person pressed during a computer bowler's ball: it plays out faster */
   bool ff;
   int last_knocked;
+  bool scatter_rumbled;       /* this ball's big-scatter rumble has played */
   int last_turn_seat;
   /* the result screen's awards, one a player */
   int award[BW_MAX_PLAYERS];
@@ -86,6 +87,7 @@ void hud_draw(void);
 void hud_page(cw_vec2 canvas);       /* the title's How to play page */
 void hud_tick(float dt);             /* particles */
 void hud_burst(int kind);            /* 2 a strike, 1 a spare, 3 a star elf */
+void hud_puff(float x, float y, float z, float power); /* a puff of snow and sparkles where an elf was popped (world px) */
 /* the setup card's row under a tap (canvas px), -1 none */
 int hud_setup_row_at(float x, float y);
 /* the 1920 x 1080 screen spot of a world point (px) */

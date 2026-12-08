@@ -11,7 +11,9 @@
 // in a jingle bell. The glb is in render units (px / 90) about the pin's centre (60 px up), as the physics body is.
 //
 // Named nodes the game drives (src/elves.c):
-//   Boots Legs Tunic Belt Buckle Button Collar Skin Hair Brim Hat Star      the body (Star: the star elf's hat badge)
+//   Tunic Belt Buckle Button Collar Skin Hair Brim Hat Star                the body (Star: the star elf's hat badge)
+//   HairTop                                                                  curls shown when the hat has flown off
+//   LegL / LegR (pivots at the hips) > StockingL BootL ...                  the legs kick when an elf is tossed
 //   HatTip (pivot) > HatTipMesh Bell                                         the hat's tip swings on a spring
 //   ArmL / ArmR (pivots at the shoulders) > SleeveL CuffL MittenL ...        the arms wave and flail
 //   Brows (pivot at the head's centre) > BrowsMesh                           raised when surprised
@@ -45,8 +47,8 @@ function boot(sx) {
   return (p) => smax(smin(smin(smin(shaft(p), foot(p), 1.6), curl(p), 0.9), cuff(p), 0.4), -p[1], 0.3);
 }
 const bootL = boot(-1), bootR = boot(1);
-const boots = (p) => Math.min(bootL(p), bootR(p));
-const legs = (p) => Math.min(capsule([-4.2, 9, 0], [-3.7, 28, 0], 3.3)(p), capsule([4.2, 9, 0], [3.7, 28, 0], 3.3)(p));
+const leg = (sx) => capsule([sx * 4.2, 9, 0], [sx * 3.7, 28, 0], 3.3);
+const HIP = (sx) => [sx * 3.8, 27, 0]; // each leg turns about its hip, up inside the tunic
 const legCol = (p) => (Math.floor((p[1] + 0.5) / 2.8) % 2 ? [1, 1, 1] : [0.86, 0.06, 0.1]);
 
 // the tunic: an A-line of felt, flaring to eight points at the pin's belly, hollow underneath where the legs go in
@@ -108,6 +110,21 @@ const hair = (() => {
   for (const sx of [-1, 1]) balls.push(ellipsoid([sx * 12.0, 84.6, 4.2], [1.6, 2.9, 1.8]));
   const f = union(balls, 1.3);
   return (p) => f(p) - 0.5 * fuzz(p[0] * 0.9, p[1] * 0.9, p[2] * 0.9);
+})();
+
+// the curls on top of the head, under the hat: shown only when a tossed elf's hat has flown off
+const hairTop = (() => {
+  const balls = [];
+  for (let ring = 0; ring < 4; ring++) {
+    const el = (28 + ring * 17) * (Math.PI / 180), n = [11, 9, 6, 1][ring];
+    for (let k = 0; k < n; k++) {
+      const az = (k / n) * TAU + ring * 0.4;
+      balls.push(sphere([HC[0] + Math.cos(el) * Math.sin(az) * 13.6, HC[1] + 2 + Math.sin(el) * 13.0, HC[2] - 0.8 + Math.cos(el) * Math.cos(az) * 13.2], 3.1 - ring * 0.25));
+    }
+  }
+  balls.push(chain([[0, 94.5, 0.5], [1.2, 98.5, 2.0], [3.6, 99.6, 3.6]], [2.4, 1.6, 0.8])); // a curl standing up
+  const f = union(balls, 1.4);
+  return (p) => smax(f(p) - 0.5 * fuzz(p[0] * 0.9, p[1] * 0.9, p[2] * 0.9), 82.5 - p[1], 0.8);
 })();
 
 // the hat: a fur brim, a felt cone and a floppy tip with a jingle bell
@@ -246,8 +263,13 @@ async function part(name, f, lo, hi, h, mat, parent = root, pivot = ORIGIN, colo
   return glb.node({ name, mesh: glb.mesh(name, m, mat) }, parent);
 }
 const t0 = Date.now();
-await part('Boots', boots, [-11, -1, -6], [11, 15, 15], H_BODY, MAT.leather);
-await part('Legs', legs, [-9, 4, -5], [9, 33, 5], H_BODY, MAT.tights, root, ORIGIN, legCol);
+for (const [sx, k] of [[-1, 'L'], [1, 'R']]) {
+  const hip = HIP(sx);
+  const n = glb.node({ name: 'Leg' + k, translation: T(hip) }, root);
+  const lo = sx < 0 ? [-11, -1, -6] : [0, -1, -6], hi = sx < 0 ? [0, 15, 15] : [11, 15, 15];
+  await part('Boot' + k, sx < 0 ? bootL : bootR, lo, hi, H_BODY, MAT.leather, n, hip);
+  await part('Stocking' + k, leg(sx), sx < 0 ? [-9, 4, -5] : [0, 4, -5], sx < 0 ? [0, 33, 5] : [9, 33, 5], H_BODY, MAT.tights, n, hip, legCol);
+}
 await part('Tunic', tunic, [-20, 17, -20], [20, 60, 20], H_BODY, MAT.felt);
 await part('Belt', belt, [-18, 32, -18], [18, 40, 18], H_BODY * 0.7, MAT.leather);
 await part('Buckle', buckle, [-5, 31, buckleZ - 3], [5, 41, buckleZ + 3], 0.2, MAT.gold);
@@ -255,6 +277,7 @@ await part('Button', button, [-3, 43, 10], [3, 50, 17], 0.2, MAT.gold);
 await part('Collar', collar, [-15, 48, -15], [15, 64, 15], H_BODY * 0.8, MAT.felt);
 await part('Skin', skin, [-25, 54, -16], [25, 96, 20], 0.4, MAT.skin, root, ORIGIN, (p) => blush(p));
 await part('Hair', hair, [-18, 79, -18], [18, 95, 16], 0.4, MAT.hair);
+await part('HairTop', hairTop, [-18, 80, -18], [18, 102, 17], 0.4, MAT.hair);
 await part('Brim', brim, [-19, 83, -20], [19, 96, 17], 0.4, MAT.fur);
 await part('Hat', hat, [-15, 86, -16], [15, 110, 14], H_BODY, MAT.felt);
 await part('Star', star, [-6, 90, 8], [6, 103, 15], 0.2, MAT.gold);

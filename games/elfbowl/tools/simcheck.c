@@ -9,6 +9,9 @@
  *                          and a fresh rack stands on its ten spots
  *   {"kind":"hash", ...}   the world's state hash after a fixed sequence (the same on every run and host)
  *
+ * bowling_simcheck scatter: THE SCATTER (tests/elfbowl-sim.mjs), {"kind":"scatter", ...} for each of 23 balls from a fresh
+ *                          rack: solid balls around both pockets, hooks into the pocket, slow balls
+ *
  * bowling_simcheck path <aim rad> <power 0..1> <spin -1..1>: one ball from a fresh rack, logged as the cart's trace
  * logs it (BP <n> <x> <y> <z> after each step, BE <down> <gutter> <x> <y> <z> at rest), for the hook checks */
 #include <math.h>
@@ -66,12 +69,85 @@ static int path(float aim, float power, float spin) {
   return 0;
 }
 
+/* THE SCATTER: one ball from a fresh rack, every elf watched until the ball is counted (6 s at most): how high its
+ * lowest point gets off the deck (px), its fastest spin (rad/s), how far round it turns in all, whether it leaves its
+ * spot by more than a pin spacing, reaches the pit or a kickback, and the count. */
+static void scatter(const char *label, float target, float power, float spin) {
+  fresh_rack();
+  bw_sim_place_ball(&S);
+  bw_shot sh;
+  memset(&sh, 0, sizeof sh);
+  sh.aim = atanf(target / (BW_PIN_ROW_Z - BW_FOUL_Z)), sh.power_set = true, sh.power = power, sh.spin_set = true, sh.spin = spin;
+  float vx, vz;
+  if (!bw_shot_launch(&sh, &vx, &vz)) {
+    printf("{\"kind\":\"scatter\",\"label\":\"%s\",\"error\":\"no launch\"}\n", label);
+    return;
+  }
+  bw_sim_throw(&S, vx, vz, spin);
+  static const float prof[ELF_SECTIONS][4] = ELF_PROFILE;
+  float peak = 0, peak_w = 0, turns[10] = { 0 }, far[10] = { 0 }, lifted[10] = { 0 };
+  bool pit[10] = { false }, wall[10] = { false };
+  for (int n = 0; n < 60 * 20; n++) {
+    bool ended = bw_sim_step(&S, DT);
+    for (int i = 0; i < 10; i++) {
+      if (S.pins[i].parked) continue;
+      cw_xform3 x = bw_sim_pin_xform(&S, i);
+      t3_vec3 w = cw_body3d_angular_velocity(S.pins[i].body);
+      float ws = sqrtf(w.x * w.x + w.y * w.y + w.z * w.z);
+      if (ws > peak_w) peak_w = ws;
+      turns[i] += ws * DT / 6.2831853f;
+      float px = x.p.x * BW_PPM, pz = x.p.z * BW_PPM;
+      float d = hypotf(px - S.pins[i].x, pz - S.pins[i].z);
+      if (d > far[i]) far[i] = d;
+      if (pz > BW_DECK_END_Z + BW_PIN_R) pit[i] = true;
+      if (fabsf(px) > BW_LANE_W * 0.5f + BW_GUT_W - 30) wall[i] = true;
+      if (pz > BW_DECK_END_Z) continue; /* lift is measured over the deck */
+      /* the elf's lowest point: the rings of its outline turned with the body */
+      float low = 1e9f;
+      t3_quat q = x.q;
+      for (int k = 0; k <= ELF_SECTIONS; k++) {
+        float yy = (k < ELF_SECTIONS ? prof[k][0] : prof[k - 1][1]) - BW_PIN_H * 0.5f, r = k < ELF_SECTIONS ? prof[k][2] : prof[k - 1][3];
+        for (int a = 0; a < 8; a++) {
+          float an = (float)a * 0.785398f, vx3 = cosf(an) * r, vy3 = yy, vz3 = sinf(an) * r;
+          float tx = 2 * (q.y * vz3 - q.z * vy3), tz = 2 * (q.x * vy3 - q.y * vx3);
+          float ty = 2 * (q.z * vx3 - q.x * vz3);
+          float wy = vy3 + q.w * ty + (q.z * tx - q.x * tz);
+          float y = x.p.y * BW_PPM + wy;
+          if (y < low) low = y;
+        }
+      }
+      if (low > lifted[i]) lifted[i] = low;
+      if (low > peak) peak = low;
+    }
+    if (ended) break;
+  }
+  int moved = 0, pits = 0, walls = 0, spun = 0, flew = 0;
+  for (int i = 0; i < 10; i++)
+    moved += far[i] > BW_PIN_SPACING, pits += pit[i], walls += wall[i], spun += turns[i] >= 1.0f, flew += lifted[i] > BW_PIN_R * 2;
+  printf("{\"kind\":\"scatter\",\"label\":\"%s\",\"down\":%d,\"peak_px\":%.1f,\"peak_w\":%.1f,\"moved\":%d,\"pit\":%d,"
+         "\"walls\":%d,\"spun\":%d,\"flew\":%d}\n",
+         label, bw_sim_count_down(&S), peak, peak_w, moved, pits, walls, spun, flew);
+}
+
 int main(int argc, char **argv) {
-  bw_sim_build(&S);
+#ifdef ELFBOWL_OLD_PIN_ACTION
+  bw_sim_build(&S, true);
+#else
+  bw_sim_build(&S, false);
+#endif
   /* ELFBOWL_HOOK=force020: the hook check's control (the push-only hook the port first shipped with) */
   /* ELFBOWL_HOOK_ORIGINAL_LOW=1: the original's hook at every power (the direction check's control) */
   S.hook_control = getenv("ELFBOWL_HOOK") && !strcmp(getenv("ELFBOWL_HOOK"), "force020") ? BW_HOOK_PUSH_ONLY
                    : getenv("ELFBOWL_HOOK_ORIGINAL_LOW") ? BW_HOOK_ORIGINAL_LOW : BW_HOOK_PLAY;
+  if (argc >= 2 && !strcmp(argv[1], "scatter")) {
+    /* solid balls into and around both pockets, full-power hooks into the pocket, and slow balls */
+    char label[32];
+    for (int t = 36; t <= 60; t += 4)
+      for (int side = 1; side >= -1; side -= 2) snprintf(label, sizeof label, "solid %+d", side * t), scatter(label, (float)(side * t), 1.0f, 0);
+    for (int t = 70; t <= 90; t += 5) snprintf(label, sizeof label, "hook %+d", t), scatter(label, (float)t, 1.0f, 0.6f);
+    for (int t = 80; t <= 110; t += 10) snprintf(label, sizeof label, "light %+d", t), scatter(label, (float)t, 0.55f, 0);
+    return 0;
+  }
   if (argc == 5 && !strcmp(argv[1], "path")) return path(strtof(argv[2], NULL), strtof(argv[3], NULL), strtof(argv[4], NULL));
   const float travel = BW_PIN_ROW_Z - BW_FOUL_Z;
   static const struct { float target; const char *label; } AIMS[] = {

@@ -43,7 +43,9 @@ Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](game
 ![Jingle Pins](docs/screenshots/elfbowl.jpg)
 
 Ten-pin bowling in the elves' workshop, where the pins are ten little elves. Stand behind the bowler and roll a shiny
-glass ornament down the lane at them: they brace, tumble, giggle and hop back up while the pinsetter sweeps. One elf
+glass ornament down the lane at them: they brace, and a solid ball sends them flying, arms and legs flailing, hats
+popping off, spinning end over end off the side walls and each other into the pit with a "whee!". Nobody is hurt: they
+lie there giggling, then hop back up while the pinsetter sweeps and their hats pop back on. One elf
 wears the gold star hat and hops along the back row while you aim: knock it down to win a star. One to four bowlers take
 turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats; press throw while a computer bowls to
 hurry its ball along.
@@ -56,7 +58,7 @@ hurry its ball along.
 - A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go). At the
   end the elves cheer under the winner's ornament.
 
-![A strike: the elves tumble and the crowd cheers](docs/screenshots/elfbowl-2.jpg)
+![A strike: the elves fly and the crowd cheers](docs/screenshots/elfbowl-2.jpg)
 ![The results: the elves cheer under the winner's ornament](docs/screenshots/elfbowl-3.jpg)
 
 Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/elfbowl/CREDITS).

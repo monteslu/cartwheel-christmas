@@ -8,7 +8,14 @@
 //               other) must fail the same rule.
 //   pinsetter   after a ball that leaves elves standing, every standing elf is back where it stood (within 4 px), every
 //               fallen one swept away; after a fresh rack all ten stand on their spots.
-//   determinism two runs give the same world hash.
+//   determinism two runs give the same world hash, and the same scatter ball for ball.
+//   scatter     elfbowl_simcheck scatter throws 23 balls at a fresh rack (solid balls around both pockets, full-power hooks,
+//               slow balls). On every strike the elves are thrown about: one flies at least an elf's height clear of
+//               the deck (its lowest point), one spins at 20+ rad/s, 8+ leave their spots by more than a pin spacing,
+//               5+ reach the pit and 3+ get two pin widths of air; at least two of the solid balls strike. A slow ball
+//               still topples two or more and only tips them (no elf 60 px clear). Control:
+//               elfbowl_simcheck_oldpins (the pin action the game first shipped: elves that tip over where they stood)
+//               must fail it.
 //
 //   node tests/elfbowl-sim.mjs [--bin <dir with elfbowl_simcheck>]
 import { execFileSync } from 'node:child_process';
@@ -19,11 +26,35 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const i = process.argv.indexOf('--bin');
 const BIN = i > 0 ? process.argv[i + 1] : join(ROOT, 'build/native/games/elfbowl');
-const run = (name) => {
+const run = (name, ...args) => {
   const p = join(BIN, name);
   if (!existsSync(p)) throw new Error(`${p}: build it (TARGETS=native scripts/build.sh ${name})`);
-  return execFileSync(p, { encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
+  return execFileSync(p, args, { encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
 };
+const PIN_H = 120, PIN_R = 19; // bowl.h
+
+function scatter(lines) {
+  const bad = [];
+  const balls = lines.filter((l) => l.kind === 'scatter');
+  if (balls.length !== 23) return [`${balls.length} scatter balls, expected 23`];
+  const solid = balls.filter((l) => !l.label.startsWith('light')), slow = balls.filter((l) => l.label.startsWith('light'));
+  const strikes = solid.filter((l) => l.down === 10);
+  if (strikes.length < 2) bad.push(`${strikes.length} strikes in ${solid.length} solid balls, expected 2+`);
+  for (const s of strikes) {
+    const why = [];
+    if (s.peak_px < PIN_H) why.push(`highest elf ${s.peak_px} px clear of the deck (< ${PIN_H})`);
+    if (s.peak_w < 20) why.push(`fastest spin ${s.peak_w} rad/s (< 20)`);
+    if (s.moved < 8) why.push(`${s.moved} elves left their spots (< 8)`);
+    if (s.pit < 5) why.push(`${s.pit} reached the pit (< 5)`);
+    if (s.flew < 3) why.push(`${s.flew} got ${2 * PIN_R} px of air (< 3)`);
+    if (why.length) bad.push(`strike ${s.label}: ${why.join(', ')}`);
+  }
+  for (const s of slow) {
+    if (s.down < 2) bad.push(`slow ball ${s.label}: ${s.down} down, a slow ball must still topple 2+`);
+    if (s.peak_px >= 60) bad.push(`slow ball ${s.label}: an elf ${s.peak_px} px clear, a slow ball only tips them`);
+  }
+  return bad;
+}
 
 function pinAction(lines) {
   const bad = [], aims = lines.filter((l) => l.kind === 'aim');
@@ -55,6 +86,18 @@ if (ps.length) ok = false, console.error('FAIL pinsetter:\n  ' + ps.join('\n  ')
 else console.log('ok   pinsetter: standing elves stay put, the deadwood goes, a fresh rack stands on its spots');
 if (!ha || ha.hash !== hb.hash) ok = false, console.error(`FAIL determinism: ${ha && ha.hash} vs ${hb && hb.hash}`);
 else console.log(`ok   determinism: hash ${ha.hash} twice`);
+const sa = run('elfbowl_simcheck', 'scatter'), sb = run('elfbowl_simcheck', 'scatter'), sc = scatter(sa);
+if (sc.length) ok = false, console.error('FAIL scatter:\n  ' + sc.join('\n  '));
+else {
+  const st = sa.filter((l) => l.kind === 'scatter' && !l.label.startsWith('light') && l.down === 10);
+  const lo = (k) => Math.min(...st.map((l) => l[k]));
+  console.log(`ok   scatter: ${st.length} strikes, each with an elf ${lo('peak_px')}+ px clear, spin ${lo('peak_w')}+ rad/s, ${lo('moved')}+ off their spots, ${lo('pit')}+ in the pit, ${lo('flew')}+ airborne; slow balls tip ${sa.filter((l) => l.kind === 'scatter' && l.label.startsWith('light')).map((l) => l.down).join('/')}`);
+}
+if (JSON.stringify(sa) !== JSON.stringify(sb)) ok = false, console.error('FAIL determinism: two scatter runs differ');
+else console.log('ok   determinism: the same scatter twice, ball for ball');
+const oc = scatter(run('elfbowl_simcheck_oldpins', 'scatter'));
+if (!oc.length) ok = false, console.error('FAIL control: the old pin action met the scatter rule');
+else console.log(`ok   control fails as it must (the old pin action: ${oc.length} problems, ${oc.join('; ')})`);
 const control = pinAction(run('elfbowl_simcheck_nopins'));
 if (!control.length) ok = false, console.error('FAIL control: elves that pass through each other met the pin-action rule');
 else console.log(`ok   control fails as it must (elves that pass through each other: ${control.length} problems)`);
