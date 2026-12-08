@@ -44,11 +44,11 @@ void hud_toast(int racer, const char *text, uint32_t color) {
 static cw_color hexc(uint32_t h, float a) { return (cw_color){ ((h >> 16) & 255) / 255.0f, ((h >> 8) & 255) / 255.0f, (h & 255) / 255.0f, a }; }
 /* text with a thick dark outline and a soft drop shadow, so it reads over bright snow from across a room */
 static void textf(cw_font f, const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
-  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.13f, .outline_color = { 0.04f, 0.07f, 0.2f, 0.95f * c.a } }; /* the outline fades with the text */
+  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.13f, .outline_color = { 0.04f, 0.07f, 0.2f, 0.95f * c.a * c.a } }; /* the outline fades ahead of the text, so a fading word thins out instead of going muddy */
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float ox = al == CW_ALIGN_CENTER ? -m.width * 0.5f : al == CW_ALIGN_RIGHT ? -m.width : 0;
   cw_text_style sh = st;
-  sh.color = (cw_color){ 0.02f, 0.04f, 0.14f, 0.45f * c.a }, sh.outline_color = sh.color;
+  sh.color = (cw_color){ 0.02f, 0.04f, 0.14f, 0.45f * c.a * c.a * c.a }, sh.outline_color = sh.color;
   cw_r2d_text(f, s, cw_v2(x + ox + size * 0.05f, y + size * 0.08f), &sh);
   cw_r2d_text(f, s, cw_v2(x + ox, y), &st);
 }
@@ -73,7 +73,7 @@ static void gift(float x, float y, float s, uint32_t col) {
 
 /* where everyone is on the hill: a snowy strip with a dot per racer, mine bigger and ringed */
 static void course_strip(const sim_race *R, int me, cw_rect r, float size) {
-  float x0 = r.x + r.w * 0.24f, x1 = r.x + r.w * 0.74f, y = r.y + size * 1.1f;
+  float x0 = fmaxf(r.x + r.w * 0.24f, r.x + size * 7.2f), x1 = fminf(r.x + r.w * 0.74f, r.x + r.w - size * 6.0f), y = r.y + size * 1.1f; /* clear of the place and the presents */
   cw_r2d_round_rect((cw_rect){ x0 - size * 0.6f, y - size * 0.6f, x1 - x0 + size * 1.5f, size * 1.2f }, size * 0.6f, 10, cw_rgba(0.05f, 0.09f, 0.26f, 0.6f));
   cw_r2d_line(cw_v2(x0, y), cw_v2(x1, y), size * 0.26f, cw_rgba(1, 1, 1, 0.9f));
   /* the finish flag */

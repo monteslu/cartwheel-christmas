@@ -76,7 +76,7 @@ static void set_cam(int i, t3_vec3 p, t3_vec3 look, float fov) {
 static void chase_target(const sim_race *R, int i, int views, t3_vec3 *eye, t3_vec3 *look, float *fov) {
   const sim_hill *h = R->hill;
   const sim_racer *r = &R->r[i];
-  float back = views > 1 ? 3.9f : 3.4f, rise = views > 1 ? 1.55f : 1.35f;
+  float back = views > 2 ? 3.3f : views > 1 ? 3.6f : 3.4f, rise = views > 2 ? 1.35f : views > 1 ? 1.45f : 1.35f;
   if (R->state == RACE_COUNT) back += 1.8f, rise += 0.9f; /* on the grid: the whole sled in view, over the heads of the row behind */
   float s = r->s, d = r->d * 0.92f;
   float bx, bz, ax, az;

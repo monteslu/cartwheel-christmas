@@ -22,9 +22,9 @@ if [ "${1:-}" != --compose-only ]; then
   shot 2700 play-1.png 1920x1080 SLED_PLAYERS=2 SLED_HILL=1 SLED_SEED=4
   shot 3000 play-2.png 1920x1080 SLED_PLAYERS=4 SLED_HILL=2 SLED_SEED=2
   shot 4210 play-3.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=2 SLED_SEED=5
-  shot 4950 play-4.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3
+  shot 5200 play-4.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3
   # key frames: the pack mid-race from beside and in front, no HUD
-  shot 560 key-0.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3 SLED_NO_HUD=1 --cmd "camr 0 3.6 1.3 1.1 22 46"
+  shot 900 key-0.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3 SLED_NO_HUD=1 --cmd "camr 0 -3.0 0.75 0.3 0 42"
   shot 700 key-1.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=1 SLED_SEED=4 SLED_NO_HUD=1 --cmd "camr 0 6 2.4 -2 30 55"
   shot 600 key-2.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=2 SLED_SEED=2 SLED_NO_HUD=1 --cmd "camr 0 5 2.0 1.5 30 55"
   shot 560 key-3.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3 SLED_NO_HUD=1 --cmd "camr 0 -2.6 1.0 1.4 0 32"
@@ -41,7 +41,7 @@ convert -size 2600x900 xc:none -font "$FONT" -pointsize 430 -gravity center \
   -fill "#fff6e8" -stroke "#fff6e8" -strokewidth 8 -annotate 0x-8+0+0 "$TITLE" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$((i + 1)).jpg"; done
-convert "$OUT/key-0.png" -crop 1440x2160+760+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
+convert "$OUT/key-0.png" -gravity center -crop 1440x2160+0+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-1.png" -resize 1920x1080! -brightness-contrast -14x-4 -quality 88 "$ART/background.jpg"
 convert "$OUT/key-2.png" -resize 1920x1080! \( -size 1920x420 gradient:"rgba(10,20,60,0.7)"-"rgba(10,20,60,0)" \) -gravity north -composite \
