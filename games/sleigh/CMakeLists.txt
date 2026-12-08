@@ -11,7 +11,7 @@ endif()
 if(SLEIGH_PROGRAMS_TABLE)
   set(SL_PROGRAMS PROGRAMS ${SLEIGH_PROGRAMS_TABLE})
 endif()
-set(SL_ART ART ${CMAKE_CURRENT_SOURCE_DIR}/art
+set(SL_ART ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Starlight Sleigh"
   DESCRIPTION "Fly a reindeer sleigh over a snowy town at night and drop presents down chimneys, into stockings and onto doorsteps. Light up every house on five streets, together or as friendly rivals, with one to four players and computer helpers."
   AUTHOR "Luis Montes")
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)

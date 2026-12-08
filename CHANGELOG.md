@@ -2,6 +2,11 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.9.1
+
+- Launchers show every game by its name: Starlight Sleigh's cart had no title and Jingle Pins' cart was titled
+  "elfbowl". The art check now fails a cart with no title or one titled with its id.
+
 ## 0.9.0
 
 - **Sled Dash**: the hill dressed for Christmas: candy-striped kerbs and runner tracks down the lane, lamp posts and
