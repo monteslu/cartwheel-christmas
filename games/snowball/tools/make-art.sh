@@ -19,6 +19,7 @@ if [ "${1:-}" = --shots-inner ] || { [ "${1:-}" != --compose-only ] && [ -n "${C
   # the cover and the icon: a close camera on the group, at 4K
   shot "$AUTO" 560 "$OUT/stage-cover.png" --size 3840x2160 "${POSE[@]}" SNOWBALL_NO_HUD=1 "SNOWBALL_COVER=0.2,3.6,7.6,0.1,0.9,-0.1,34"
   shot "$AUTO" 560 "$OUT/stage-icon.png" --size 3840x2160 "${POSE[@]}" SNOWBALL_NO_HUD=1 "SNOWBALL_COVER=1.5,2.0,4.0,2.4,1.9,2.0,36"
+  shot "$AUTO" 560 "$OUT/stage-four.png" --size 3840x2160 "${POSE[@]}" SNOWBALL_NO_HUD=1 "SNOWBALL_COVER=0.0,3.2,7.0,0.0,1.5,1.0,40"
   # the background and the title: the whole yard, no HUD
   shot "$AUTO" 900 "$OUT/stage-wide.png" --size 3840x2160 SNOWBALL_SEATS=c1,c1,c1,c1 SNOWBALL_SEED=9 SNOWBALL_NO_HUD=1
   # screenshots: whole frames with the HUD
@@ -42,10 +43,10 @@ convert -size 2400x1000 xc:none -font "$FONT" -pointsize 300 -gravity center -in
 convert "$OUT/stage-cover.png" -gravity east -crop 1440x2160+40+0 +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 # the icon: one snowman's face and hat
-convert "$OUT/stage-icon.png" -gravity center -crop 1500x1500+0+0 +repage -resize 512x512 "$ART/icon.png"
+convert "$OUT/stage-icon.png" -gravity center -crop 1560x1560+0+240 +repage -resize 512x512 "$ART/icon.png"
 # the background: the yard; the title: the yard with the name over it
 convert "$OUT/stage-wide.png" -resize 1920x1080! -quality 92 "$ART/background.jpg"
-convert "$ART/background.jpg" \( "$ART/logo.png" -resize 1100x420 \) -gravity north -geometry +0+60 -composite -quality 92 "$ART/title.jpg"
+convert "$OUT/stage-four.png" -resize 1920x1080! \( "$ART/logo.png" -resize 1000x380 \) -gravity north -geometry +0+30 -composite -quality 92 "$ART/title.jpg"
 convert "$OUT/play-mid.png" -resize 1920x1080! -quality 92 "$ART/shot-1.jpg"
 convert "$OUT/play-ready.png" -resize 1920x1080! -quality 92 "$ART/shot-2.jpg"
 convert "$OUT/play-storm.png" -resize 1920x1080! -quality 92 "$ART/shot-3.jpg"

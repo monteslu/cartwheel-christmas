@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "cartwheel/core.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/math.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/resource.h"
@@ -320,6 +321,12 @@ static float wrap(float a) {
 }
 static float ease_out_back(float t) { float c = 1.7f; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; }
 
+/* test switch (art and the grounding check): every snowman wears the crown */
+static bool all_crowns(void) {
+  const char *v = cw_test_env("SNOWBALL_ALL_CROWNS");
+  return v && *v && strcmp(v, "0") != 0;
+}
+
 static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, float dt) {
   const snowman *p = &s->p[i], *q = &prev->p[i];
   snowman_model *m = &W.sm[i];
@@ -391,8 +398,8 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   m->scarf_tail->rotation.x = 0;
   t3_object_set_rotation(m->scarf_tail, -fminf(speed / 4.4f, 1) * 0.5f - (sliding ? 0.6f : 0) + sinf(W.time * 3 + (float)i) * 0.05f, 0, 0);
   /* the crown, the ice shield, the rebuild shimmer, the soft glow of a hit (swells over 3 ticks, fades over 15) */
-  m->crown->visible = s->leader == i && !flopped;
-  m->crown->position.y = 0.31f * 1.95f + sinf(W.time * 3) * 0.01f;
+  m->crown->visible = (s->leader == i || all_crowns()) && !flopped;
+  m->crown->position.y = m->crown_y;
   m->shield->visible = p->ice_shield && !flopped;
   t3_object_set_rotation(m->shield, 0, W.time * 1.6f, 0);
   m->sparkle->visible = p->shield > 0;

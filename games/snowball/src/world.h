@@ -25,6 +25,7 @@ typedef struct snowman_model {
   t3_object *shield;      /* the snow shield's ring of ice */
   t3_object *sparkle;     /* the rebuild shield's glow */
   t3_object *scarf_tail;
+  float crown_y;          /* the crown's height on its hat */
   t3_material *glow;      /* the soft white of a hit (emissive, fades) */
   t3_material *snow;      /* this snowman's own snow (the hit glow lives on it) */
 } snowman_model;

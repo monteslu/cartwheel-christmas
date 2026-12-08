@@ -276,7 +276,7 @@ static t3_object *arm(int side, const float knit[3], t3_material *knitm, int see
 }
 
 /* the hats: a bobble hat, a top hat, earmuffs, a striped beanie (seats differ by shape as well as colour) */
-static void hat(t3_object *head, int seat, t3_material *knitm, const float c[3], float hr) {
+static t3_object *hat(t3_object *head, int seat, t3_material *knitm, const float c[3], float hr) {
   t3_object *h = group(head, 0, hr * 0.62f, 0);
   h->name = "hat";
   mb b;
@@ -358,6 +358,7 @@ static void hat(t3_object *head, int seat, t3_material *knitm, const float c[3],
     break;
   }
   }
+  return h;
 }
 
 void model_snowman(snowman_model *sm, int seat) {
@@ -427,7 +428,7 @@ void model_snowman(snowman_model *sm, int seat) {
   }
   mb_xform(&b, f, 1, 1, 1, PI_F * 0.5f, 0, 0, 0, hr * 0.05f, hr * 0.85f);
   add_mesh(head, &b, M.carrot, false);
-  hat(head, seat, knitm, c, hr);
+  t3_object *hat_g = hat(head, seat, knitm, c, hr);
   /* the scarf: a knitted roll round the neck and a tail hanging down the front with a fringe */
   mb_init(&b);
   float pts[3 * 25], rad[25];
@@ -469,7 +470,10 @@ void model_snowman(snowman_model *sm, int seat) {
   t3_object_add(sm->arm[1], sm->hand_ball);
   t3_release(sm->hand_ball);
   /* the leader's crown on top of the hat */
-  sm->crown = group(head, 0, hr * 1.95f, 0);
+  /* the crown sits on the top of each hat (it tips with a tipped hat) */
+  static const float CROWN_ON[MAXP] = { 0.98f, 1.21f, 0.3f, 0.88f };
+  sm->crown_y = hr * CROWN_ON[seat];
+  sm->crown = group(hat_g, 0, sm->crown_y, 0);
   mb_init(&b);
   float cr[2 * 6] = { 0.13f, 0, 0.14f, 0.02f, 0.14f, 0.07f, 0.12f, 0.08f, 0.12f, 0.02f, 0.11f, 0.0f };
   f = mb_lathe(&b, cr, 6, 40);
