@@ -60,3 +60,17 @@ depth+xcsm_snowcap
 depth+xcsm_plain_snowcap
 standard+senv+l0001+xcsm
 standard+senv+l0001+xcsm_plain
+# surveyed (tools/programs.mjs): 10 state(s) the runs drew
+physical+vcol+skin+senv+sheen+l0001+xcsm
+physical+vcol+skin+senv+l0001+xcsm
+physical+vcol+skin+senv+sheen+l0001+xcsm_skinshade
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm_skinshade
+physical+vcol+skin+morph+senv+morphn+cc+l0001+xcsm
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm
+physical+vcol+skin+senv+sheen+l0001+xcsm_plain
+physical+vcol+skin+senv+l0001+xcsm_plain
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm_plain
+physical+vcol+skin+morph+senv+morphn+cc+l0001+xcsm_plain
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm_plain_skinshade
+physical+vcol+skin+senv+sheen+l0001+xcsm_plain_skinshade

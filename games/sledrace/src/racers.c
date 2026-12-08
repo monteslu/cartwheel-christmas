@@ -138,13 +138,15 @@ void racers_spawn(const sim_race *R) {
   }
 }
 
-/* how each sled seats its rider: the seat's height and how the legs go */
-typedef struct { float seat, thigh, knee, arm_fwd, arm_out, elbow, back; } seat_def;
+/* how each sled seats its rider: the seat's height and where along the sled the hips sit, how the legs go, where the
+ * hands hold on (a kid four heads tall: the angles put the boots and mittens where tools/chars/pose-check.mjs finds
+ * them clear of the sled) */
+typedef struct { float seat, z, thigh, knee, arm_fwd, arm_out, elbow, back, reach; } seat_def;
 static const seat_def SEAT[SLEDS] = {
-  { 0.15f, -1.42f, 0.25f, -0.75f, 0.18f, -0.55f, 0.18f }, /* toboggan: legs out straight along the deck, hands on the rope */
-  { 0.24f, -1.30f, 0.55f, -0.95f, 0.10f, -0.45f, 0.22f }, /* runner sled: feet on the steering bar */
-  { 0.12f, -1.75f, 1.95f, -0.55f, 0.55f, -0.65f, 0.12f }, /* saucer: knees up, hands on the handles at the sides */
-  { 0.14f, -1.85f, 1.45f, -0.45f, 0.75f, -0.45f, 0.05f }, /* tube: sat in the ring, legs over its front */
+  { 0.105f, 0.0f, -1.6f, 0.08f, -0.74f, 0.25f, -0.05f, 0.32f, 1.0f }, /* toboggan: on the cushion, legs out along the deck, hands on the side ropes */
+  { 0.19f, 0.04f, -1.7f, 0.0f, -0.7f, 0.15f, -0.2f, 0.35f, 1.0f },      /* runner sled: heels on the steering bar, hands on the deck by the knees */
+  { 0.05f, -0.02f, -2.27f, 1.08f, -0.17f, 0.77f, 0.0f, 0.2f, 0.5f },   /* saucer: knees up, boots on the dish in front, hands on the handles */
+  { 0.09f, -0.1f, -2.6f, 2.24f, -0.62f, 0.7f, -0.81f, 0.05f, 0.0f },  /* tube: down in the ring on its floor, knees up, hands on the handles */
 };
 
 /* the sled's place and turn from the racer's state: heading along the course plus its yaw, pitched and rolled to the
@@ -195,7 +197,7 @@ float racer_heading(int i) {
 static void face(racer_vis *v, int i, const sim_racer *r, float dt) {
   (void)i;
   float fear = r->air && r->air_peak > 1.6f && !r->trick ? 0.55f : 0;
-  float bliss = clampf(v->cheer, 0, 1) * 0.9f + (r->boost_t > 0 ? 0.25f : 0);
+  float bliss = clampf(clampf(v->cheer, 0, 1) * 0.9f + (r->boost_t > 0 ? 0.25f : 0), 0, 1); /* (past 1 the lids would cross) */
   float wince = r->wobble_t > 0 ? 0.8f : 0;
   float grin = 0.55f * (1 - bliss) * (1 - wince);
   float k = 1 - cw_exp(-dt * 8);
@@ -226,7 +228,7 @@ static void pose(racer_vis *v, const sim_racer *r, float dt) {
   float c = v->cheer, t = v->tuck * (1 - c), g = v->grab, ln = v->lean * (1 - c);
   /* the hips down onto the seat */
   float seat = S->seat + 0.02f;
-  v->pose.pos[v->hips] = (t3_vec3){ v->hip_rest.x, seat + 0.09f, v->hip_rest.z - 0.05f }; /* the hip joint a little above the seat */
+  v->pose.pos[v->hips] = (t3_vec3){ v->hip_rest.x, seat + 0.09f, v->hip_rest.z + S->z }; /* the hip joint a little above the seat */
   /* sat up, leaning a little forward; into the turn (the outside hand pulls the rope); down into a tuck */
   rot(v, v->hips, 0, 0, 0);
   rot(v, v->spine, S->back + 0.45f * t + 0.25f * g - 0.25f * c, 0, -ln * 0.32f);
@@ -245,13 +247,18 @@ static void pose(racer_vis *v, const sim_racer *r, float dt) {
    * pulled in a turn; flung out for balance on a wobble */
   float wob = clampf(v->wob * 2, 0, 1);
   float pull_l = ln > 0 ? ln * 0.3f : 0, pull_r = ln < 0 ? -ln * 0.3f : 0;
-  float fwd = S->arm_fwd * (1 - g) * (1 - c) + (-0.35f) * g + (-0.4f) * c;
-  float out = S->arm_out * (1 - g) * (1 - c) + 0.35f * g + 2.55f * c + 1.0f * wob;
+  /* (a grab reaches down to the sled, never in through its sides; a tuck reaches forward; both as far as the sled
+   * leaves room: a tube's ring is all round the hands, so there they keep their hold) */
+  float rg = g * S->reach, rt = t * S->reach;
+  float g_out = S->arm_out > 0.35f ? S->arm_out : 0.35f;
+  float hold = 1.4f * (0.65f * t + 0.6f * g) * (1 - S->reach); /* the arms lifted clear of the ring as the back bends */
+  float fwd = (S->arm_fwd - 0.6f * rt) * (1 - rg) * (1 - c) + (-0.35f) * rg + (-0.4f) * c;
+  float out = (S->arm_out + hold) * (1 - rg) * (1 - c) + g_out * rg + 2.55f * c + 1.0f * wob;
   float elbow = S->elbow * (1 - c) - 0.25f * c;
   rot(v, v->ua_l, fwd + pull_l, 0, out);
   rot(v, v->ua_r, fwd + pull_r, 0, -out);
-  rot(v, v->la_l, elbow - 0.3f * t, 0, 0);
-  rot(v, v->la_r, elbow - 0.3f * t, 0, 0);
+  rot(v, v->la_l, elbow - 0.3f * rt, 0, 0);
+  rot(v, v->la_r, elbow - 0.3f * rt, 0, 0);
   cw_pose_flush(&v->pose);
 }
 
