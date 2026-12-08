@@ -2,6 +2,15 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.7.0
+
+- **Starlight Sleigh**: dropping a present feels like delivering one: presents twice the size, wrapped in the sleigh's
+  colour, turning with a sparkle trail and a squash on landing; every landing lights the house at once, pops stars that
+  fly to the score and chimes; a chimney landing pours gold sparkles out of the chimney; a roof landing counts at once
+  and slides visibly to the doorstep; a press over the gold marker always lands; prompts on dark pills that read on
+  snow. New gates for the delivery, for a missing-program banner on every preset, and for text contrast.
+- Every game's gates file is checked as a list the engine runner can read.
+
 ## 0.6.0
 
 - **Starlight Sleigh**: sleighs keep a whole sleigh apart and four fly as two neat rows under the house bar; every
