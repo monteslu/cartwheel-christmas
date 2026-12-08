@@ -473,12 +473,12 @@ static void meters(void) {
 /* ── drawing ────────────────────────────────────────────────────────── */
 
 static void text_c(const char *s, float x, float y, float size, cw_color c) {
-  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = cw_rgba(0.05f, 0.04f, 0.15f, 0.85f) };
+  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = cw_rgba(0.05f, 0.04f, 0.15f, 0.85f * c.a) }; /* the outline fades with the text */
   cw_text_metrics m = cw_font_measure(font, s, &st);
   cw_r2d_text(font, s, cw_v2(x - m.width * 0.5f, y), &st);
 }
 static void text_l(const char *s, float x, float y, float size, cw_color c) {
-  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = cw_rgba(0.05f, 0.04f, 0.15f, 0.85f) };
+  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = cw_rgba(0.05f, 0.04f, 0.15f, 0.85f * c.a) }; /* the outline fades with the text */
   cw_r2d_text(font, s, cw_v2(x, y), &st);
 }
 
