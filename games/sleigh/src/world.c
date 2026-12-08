@@ -678,7 +678,7 @@ void world_build(const sl_world *w) {
     if (V.clouds[i]) t3_object_traverse(V.clouds[i], no_shadow_cast, NULL);
   }
   static t3_material *star_glow;
-  if (!star_glow) star_glow = glow_mat(0xFFD24A, 3.2f);
+  if (!star_glow) star_glow = glow_mat(0xFFC22E, 1.35f);
   swap star_sw[1] = { { "StarGold", 0, star_glow } };
   for (int i = 0; i < w->nstars; i++) V.stars[i] = place(S, M_STAR, w->stars[i].x, w->stars[i].y, 0, 0, 1.3f, star_sw, 1, NULL);
   for (int i = 0; i < w->nwind; i++) make_wind(&w->wind[i]);
