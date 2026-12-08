@@ -2,6 +2,15 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.2.0
+
+The fourth game.
+
+- **Starlight Sleigh** (`sleigh`): fly a reindeer sleigh over a snowy town at night and drop presents down chimneys,
+  into stockings and onto doorsteps; every house that gets a present lights up. Five neighbourhoods across one night,
+  one to four sleighs together (one team score) or friendly, computer helpers that leave a child's houses to the
+  child, aim help that curves a near miss in, and nothing that fails: a present on a roof slides to the doorstep.
+
 ## 0.1.0
 
 The first three games, each a dual GL + WebGPU cart for one to four players on one screen, computer players filling
