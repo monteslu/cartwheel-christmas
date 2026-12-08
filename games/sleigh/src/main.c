@@ -197,7 +197,10 @@ static void menu_update(cw_shell_screen screen, void *user) {
   if (started || screen != CW_SHELL_TITLE) return;
   const char *seats = cw_test_env("SLEIGH_SEATS");
 #ifdef SLEIGH_AUTO
-  if (!seats) seats = "c1,c2";
+  /* the defaults only after a test's switches had their chance to arrive (a host sends them as a request after the
+   * load, read from frame 2 on) */
+  static int title_ticks;
+  if (!seats && ++title_ticks > 30) seats = "c1,c2";
 #endif
   if (!seats) return;
   int cpu[SL_MAXP], n = 0;
