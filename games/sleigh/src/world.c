@@ -16,8 +16,8 @@
 /* the side view: close enough that a sleigh and the house under it read across a room, the whole flight band and the
  * doorsteps in frame */
 #define CAM_Y 10.25f
-#define CAM_Z 27.0f
-#define CAM_AT_Y 9.0f
+#define CAM_Z 30.5f
+#define CAM_AT_Y 10.05f
 
 const uint32_t PLAYER_COLOR[SL_MAXP] = { 0xF0403C, 0x3F7BFF, 0x2FC25A, 0xB05CF0 };
 const char *const PLAYER_SHAPE[SL_MAXP] = { "star", "heart", "tree", "bell" };
@@ -857,6 +857,16 @@ static void chimney_smoke(float x, float y, float z) {
   V.smoke[V.nsmoke++] = n;
 }
 
+/* which side of house i's path a child waves from (0: none), so the yard leaves that side open: no fence in front of
+ * the child, the whole child in view from boots to mitten */
+static int yard_kid_side(const sl_world *w, int i) {
+  uint32_t hsh = ((uint32_t)i * 2654435761u) ^ ((uint32_t)w->seed * 40503u + 7u);
+  hsh ^= hsh >> 15, hsh *= 2246822519u, hsh ^= hsh >> 13;
+  if (hsh % 100u >= 55u) return 0;
+  int taken = (i * 7 + w->seed) % 5 == 1 ? (i & 1 ? -1 : 1) : (i * 3 + w->seed) % 7 == 2 ? 1 : 0; /* the yard's snowman or bench */
+  return taken > 0 ? -1 : taken < 0 ? 1 : ((hsh >> 8) & 1 ? -1 : 1);
+}
+
 static void dress_street(t3_object *S, const sl_world *w) {
   dress_rng = (uint32_t)w->seed * 2654435761u + 977u * (uint32_t)(w->street + 1);
   if (!dress_rng) dress_rng = 1;
@@ -867,15 +877,14 @@ static void dress_street(t3_object *S, const sl_world *w) {
   for (int i = 0; i < w->nhouses; i++) {
     const sl_house *h = &w->houses[i];
     const sl_house_dims *d = &SL_DIMS[h->kind];
-    float taken = (i * 7 + w->seed) % 5 == 1 ? (i & 1 ? -1.0f : 1.0f) : (i * 3 + w->seed) % 7 == 2 ? 1.0f : 0; /* house_at's snowman or bench */
     for (int s = -1; s <= 1; s += 2)
       if (dress_rand() < 0.6f) ground_note(place(S, M_BUSH, h->x + s * (d->half_w - 0.9f), 0, 3.25f, 0, dress_range(0.5f, 0.65f), NULL, 0, NULL));
-    if (dress_rand() < 0.55f) {
-      float s = taken > 0 ? -1.0f : taken < 0 ? 1.0f : (dress_rand() < 0.5f ? -1.0f : 1.0f);
+    if (yard_kid_side(w, i)) {
+      float s = (float)yard_kid_side(w, i);
       float kx = h->x + d->door_dx + s * 1.5f;
-      add_kid(S, kx, 4.1f, dress_range(-0.25f, 0.25f), i);
-      footprints(S, kx + s * 0.2f, 4.4f, s > 0 ? 0.2f : PI - 0.2f, 7);
-      if (dress_rand() < 0.35f) ground_note(place(S, M_SLED, kx + s * 1.1f, 0, 4.6f, s * 0.4f, 0.95f, NULL, 0, NULL));
+      add_kid(S, kx, 3.4f, dress_range(-0.25f, 0.25f), i);
+      footprints(S, kx + s * 0.2f, 3.7f, s > 0 ? 0.2f : PI - 0.2f, 7);
+      if (dress_rand() < 0.35f) ground_note(place(S, M_SLED, kx + s * 1.1f, 0, 3.9f, s * 0.4f, 0.95f, NULL, 0, NULL));
     }
     /* carollers in the gap after this house when it holds no stocking line and no lamp */
     if (carol_left > 0 && (i & 1) && i + 1 < w->nhouses && dress_rand() < 0.45f) { /* odd gaps: no street lamp there (sl_start) */
@@ -890,29 +899,60 @@ static void dress_street(t3_object *S, const sl_world *w) {
     }
     chimney_smoke(h->x + d->chim_dx, d->chim_y, d->chim_dz);
   }
-  /* before the first house and after the last: a little park so a street never opens on bare snow (pines, a lit
-   * garden, a lamp, a snowman with children around it, a sled) */
+  /* before the first house and after the last: a little park as full as a yard, so a street never opens on bare snow:
+   * a row of pines at the back with a fence before them, lit garden bushes, lamps with their warm pools, and in
+   * between a snowman with children, a bench, a sled, carollers (once a park) */
   if (w->nhouses > 0) {
     const sl_house *first = &w->houses[0], *last = &w->houses[w->nhouses - 1];
-    float spans[2][2] = { { -40.0f, first->x - SL_DIMS[first->kind].half_w - 3.0f }, { last->x + SL_DIMS[last->kind].half_w + 3.0f, w->end_x + 40.0f } };
-    for (int k = 0; k < 2; k++)
-      for (float x = spans[k][0]; x < spans[k][1]; x += dress_range(3.5f, 6.0f)) {
-        float pick = dress_rand();
-        if (pick < 0.4f) ground_note(place(S, M_PINE, x, 0, dress_range(-1.5f, 1.0f), x, dress_range(0.9f, 1.3f), NULL, 0, NULL));
-        else if (pick < 0.55f) ground_note(place(S, M_BUSH, x, 0, dress_range(1.5f, 3.5f), 0, dress_range(0.7f, 0.95f), NULL, 0, NULL));
-        else if (pick < 0.68f) {
-          ground_note(place(S, M_LAMP, x, 0, 4.6f, 0, 1, NULL, 0, NULL));
-          add_light(x, 4.0f, 4.6f, 1.0f, 0.72f, 0.42f, 10.0f, 11.0f);
-          ground_glow(S, x, 4.8f, 3.4f, (t3_color){ 0.42f, 0.27f, 0.11f });
-        } else if (pick < 0.82f) {
-          ground_note(place(S, M_SNOWMAN, x, 0, 2.6f, dress_range(-0.4f, 0.4f), 1.0f, NULL, 0, NULL));
-          add_kid(S, x + 1.3f, 3.4f, dress_range(-0.3f, 0.3f), -1);
-          footprints(S, x + 1.0f, 3.8f, dress_range(-0.5f, 0.5f), 10);
-        } else {
-          ground_note(place(S, M_SLED, x, 0, 3.8f, dress_range(-0.6f, 0.6f), 1.0f, NULL, 0, NULL));
+    float spans[2][2] = { { -40.0f, first->x - SL_DIMS[first->kind].half_w - 2.0f }, { last->x + SL_DIMS[last->kind].half_w + 3.0f, w->end_x + 40.0f } };
+    for (int k = 0; k < 2; k++) {
+      float lamp_at = -1e9f;
+      int carols = 1, turn = (int)(dress_rand() * 5);
+      /* the back: pines, some tall, now and then two together */
+      for (float x = spans[k][0]; x < spans[k][1] + 1.0f; x += dress_range(3.2f, 4.6f)) {
+        ground_note(place(S, dress_rand() < 0.25f ? M_PINE_TALL : M_PINE, x, 0, dress_range(-3.0f, -1.2f), x, dress_range(0.8f, 1.2f), NULL, 0, NULL));
+        if (dress_rand() < 0.2f) ground_note(place(S, M_PINE, x + 1.6f, 0, dress_range(-0.6f, 0.0f), x * 1.7f, dress_range(0.6f, 0.8f), NULL, 0, NULL));
+      }
+      /* a fence before the pines (behind everything else, so no child stands behind it), a gap now and then */
+      for (float x = spans[k][0] + 2.0f; x + 2.0f < spans[k][1]; x += 4.0f)
+        if (dress_rand() < 0.8f) ground_note(place(S, M_FENCE, x, 0, 0.9f, 0, 1, NULL, 0, NULL));
+      /* the middle: one thing every few metres, taking turns so no two neighbours are alike */
+      for (float x = spans[k][0] + dress_range(0.5f, 1.5f); x < spans[k][1]; x += dress_range(3.0f, 4.2f)) {
+        ground_note(place(S, M_BUSH, x + dress_range(-0.8f, 0.8f), 0, dress_range(1.6f, 2.4f), 0, dress_range(0.6f, 0.9f), NULL, 0, NULL));
+        if (x - lamp_at > 9.0f) {
+          lamp_at = x;
+          ground_note(place(S, M_LAMP, x + 1.2f, 0, 4.4f, 0, 1, NULL, 0, NULL));
+          add_light(x + 1.2f, 4.0f, 4.4f, 1.0f, 0.72f, 0.42f, 10.0f, 11.0f);
+          ground_glow(S, x + 1.2f, 4.4f, 3.4f, (t3_color){ 0.42f, 0.27f, 0.11f });
+          continue;
+        }
+        switch (turn++ % 5) {
+        case 0:
+          ground_note(place(S, M_SNOWMAN, x, 0, 2.5f, dress_range(-0.4f, 0.4f), 1.0f, NULL, 0, NULL));
+          add_kid(S, x + 1.2f, 3.3f, dress_range(-0.3f, 0.3f), -1);
+          if (dress_rand() < 0.6f) add_kid(S, x - 1.2f, 3.2f, dress_range(-0.3f, 0.3f), -1);
+          footprints(S, x + 0.9f, 3.6f, dress_range(-0.5f, 0.5f), 10);
+          break;
+        case 1:
+          ground_note(place(S, M_BENCH, x, 0, 2.9f, 0, 1, NULL, 0, NULL));
+          ground_note(place(S, M_BUSH, x + 1.4f, 0, 2.6f, 0, 0.7f, NULL, 0, NULL));
+          break;
+        case 2:
+          ground_note(place(S, M_SLED, x, 0, 3.5f, dress_range(-0.6f, 0.6f), 1.0f, NULL, 0, NULL));
+          add_kid(S, x - 0.9f, 3.2f, dress_range(-0.3f, 0.3f), -1);
           footprints(S, x - 0.4f, 3.6f, PI + dress_range(-0.4f, 0.4f), 12);
+          break;
+        case 3:
+          if (carols-- > 0) { ground_note(place(S, M_CAROLERS, x, 0, 3.0f, -0.1f, 1.0f, NULL, 0, NULL)); x += 1.5f; }
+          else ground_note(place(S, M_SNOWMAN, x, 0, 2.6f, dress_range(-0.4f, 0.4f), 0.85f, NULL, 0, NULL));
+          break;
+        default:
+          ground_note(place(S, M_PINE, x, 0, dress_range(1.8f, 2.3f), x, dress_range(0.55f, 0.75f), NULL, 0, NULL));
+          ground_note(place(S, M_BUSH, x + 1.0f, 0, 3.0f, 0, 0.65f, NULL, 0, NULL));
+          break;
         }
       }
+    }
   }
   /* the middle band behind the delivery row: little pines, lit gardens and lamps on the back lanes */
   for (float x = x0 + dress_range(0, 6); x < x1; x += dress_range(4, 9)) {
@@ -933,7 +973,7 @@ static void dress_tick(const sl_world *w) {
   for (int i = 0; i < V.nkids; i++) {
     if (!V.kid_arm[i]) continue;
     int h = V.kid_house[i];
-    float lit = h >= 0 && h < SL_MAX_HOUSES ? V.houses[h].lit : 0;
+    float lit = h >= 0 && h < SL_MAX_HOUSES ? V.houses[h].lit : 0.6f; /* the park's children wave from the start */
     float amp = 0.25f + 0.35f * lit, speed = 0.1f + 0.08f * lit;
     t3_object_set_rotation(V.kid_arm[i], 0, 0, amp * sinf(V.ticks * speed + V.kid_phase[i]) - 0.15f);
   }
@@ -1018,7 +1058,7 @@ void world_build(const sl_world *w) {
     float fz = d->door_z + 0.9f;
     for (int s = -1; s <= 1; s += 2) {
       float fx = h->x + d->door_dx + s * 2.9f;
-      if (fabsf(fx - h->x) + 2.0f < d->yard + 0.3f) ground_note(place(S, M_FENCE, fx, 0, fz, 0, 1, NULL, 0, NULL));
+      if (fabsf(fx - h->x) + 2.0f < d->yard + 0.3f && yard_kid_side(w, i) != s) ground_note(place(S, M_FENCE, fx, 0, fz, 0, 1, NULL, 0, NULL));
     }
     if ((i * 7 + w->seed) % 5 == 1) ground_note(place(S, M_SNOWMAN, h->x + d->door_dx + (i & 1 ? -2.2f : 2.2f), 0, fz - 1.4f, (float)i, 0.9f, NULL, 0, NULL));
     else if ((i * 3 + w->seed) % 7 == 2) ground_note(place(S, M_BENCH, h->x + d->door_dx + 2.3f, 0, fz - 1.2f, 0, 1, NULL, 0, NULL));
@@ -1247,9 +1287,9 @@ void world_tick(const sl_world *w) {
     t3_object_set_scale(v->root, SL_SLEIGH_K, SL_SLEIGH_K, SL_SLEIGH_K);
     v->phase += 0.2f + 0.02f * fabsf(s->vx);
     v->spin = s->wobble > 0 ? v->spin + 0.28f : ease(v->spin, roundf(v->spin / (2 * PI)) * 2 * PI, 0.2f);
-    float bob = 0.12f * sinf(v->phase * 0.5f + p);
+    float bob = 0.05f * sinf(v->phase * 0.5f + p);
     t3_object_set_position(v->root, x, s->sy + bob, lane);
-    t3_object_set_rotation(v->root, v->spin, 0, s->vy * 0.035f - s->vx * 0.01f);
+    t3_object_set_rotation(v->root, v->spin, 0, s->vy * 0.012f - s->vx * 0.004f); /* a little climb and dive (sl_sim's SL_APART_Y room) */
     for (int k = 0; k < 4; k++)
       if (v->legs[k]) t3_object_set_rotation(v->legs[k], 0, 0, 0.55f * sinf(v->phase + (k >= 2 ? PI * 0.85f : 0) + (k & 1) * 0.35f));
     if (v->deer) t3_object_set_position(v->deer, 2.85f, 0.25f + 0.1f * sinf(v->phase * 2), 0);

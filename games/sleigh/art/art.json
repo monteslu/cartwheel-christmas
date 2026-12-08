@@ -5,8 +5,8 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Maple Lane: two sleighs light up the street" },
-    { "path": "shot-2.jpg", "label": "Town Square: four sleighs, geese and the big tree" },
+    { "path": "shot-1.jpg", "label": "Maple Lane: four sleighs light up the street" },
+    { "path": "shot-2.jpg", "label": "Town Square: four sleighs in two rows over the square" },
     { "path": "shot-3.jpg", "label": "Harbor Row: wind off the water bends each fall" },
     { "path": "shot-4.jpg", "label": "Frosty Farm: friendly rivals over the barns" }
   ]

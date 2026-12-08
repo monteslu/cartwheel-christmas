@@ -26,18 +26,29 @@
 #define SL_STREETS 5
 #define SL_DT (1.0f / 60.0f)
 
-/* flight band (the sleigh's runners), the screen band of the sleigh's offset from the scroll */
-#define SL_Y_MIN 9.6f
-#define SL_Y_MAX 13.6f
-#define SL_X_MIN -13.0f
-#define SL_X_MAX 7.0f
 /* the sleigh and its reindeer as drawn (src/world.c scales the models by it) and as they bump: big enough to read
  * across a room */
-#define SL_SLEIGH_K 1.6f
+#define SL_SLEIGH_K 1.5f
+/* the whole drawn sleigh and reindeer (sleigh.glb and reindeer.glb as world.c places them: the deer's nose and antlers,
+ * the driver's hat), from the origin: two sleighs never come closer than this, so none ever covers another on screen.
+ * SL_APART_X / SL_APART_Y: room left between them for the bob and the climb's tilt */
+#define SL_DRAW_X0 (-1.55f * SL_SLEIGH_K)
+#define SL_DRAW_X1 (4.62f * SL_SLEIGH_K)
+#define SL_DRAW_Y0 (-0.06f * SL_SLEIGH_K)
+#define SL_DRAW_Y1 (3.0f * SL_SLEIGH_K)
+#define SL_APART_X 0.3f
+#define SL_APART_Y 0.4f
+/* flight band (the sleigh's runners), the screen band of the sleigh's offset from the scroll: tall enough for one
+ * sleigh to pass over another (two rows), its top keeping the highest sleigh clear of the house bar at the top */
+#define SL_Y_MIN 9.6f
+#define SL_Y_MAX (SL_Y_MIN + SL_DRAW_Y1 - SL_DRAW_Y0 + SL_APART_Y + 0.05f)
+#define SL_X_MIN -13.0f
+#define SL_X_MAX 7.0f
 /* where a present leaves the sleigh (the sack), from the sleigh's origin */
 #define SL_DROP_DX (-0.4f * SL_SLEIGH_K)
 #define SL_DROP_DY (0.3f * SL_SLEIGH_K)
-/* the sleigh and reindeer's box, from the origin: x from SL_BOX_X0 to SL_BOX_X1, y from SL_BOX_Y0 to SL_BOX_Y1 */
+/* the sleigh and reindeer's box for bumps and pickups, from the origin: x from SL_BOX_X0 to SL_BOX_X1, y from SL_BOX_Y0
+ * to SL_BOX_Y1 */
 #define SL_BOX_X0 (-1.2f * SL_SLEIGH_K)
 #define SL_BOX_X1 (4.0f * SL_SLEIGH_K)
 #define SL_BOX_Y0 (0.2f * SL_SLEIGH_K)
@@ -145,4 +156,6 @@ int sl_stars(const sl_world *w);
 extern const char *const SL_MEDAL[6];
 void sl_medals(const sl_world *w, int out[SL_MAXP]);
 float sl_wind_at(const sl_world *w, float x);
+/* 1: sleighs only ease apart and may still cover one another (the rules test's control) */
+extern int sl_apart_soft_only;
 #endif

@@ -109,11 +109,13 @@ lights it up when you fly through it, snow clouds over the farm.
   in a celebration with one to three stars. Aim help (Big, Small, Off) curves a near miss into the chimney.
 - Each sleigh shows where its present will land, a star, heart, tree or bell in its colour, turning gold over a
   chimney or a stocking.
-- Sleighs never crash into each other; two that meet ease apart. A snow cloud frosts a sleigh white for a moment.
+- Sleighs never crash into each other or cover one another on screen: two that meet ease apart, one over the other
+  or side by side. A snow cloud frosts a sleigh white for a moment.
 - Controls: stick or d-pad to fly, any face button to drop a present.
 
 Tests: `node tests/sleigh-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file sleigh-gates.json`
-(CPU streets on GL and WebGPU, an idle seat, grounding, a newcomer from cues alone, flashes, a five-street soak).
+(CPU streets on GL and WebGPU, an idle seat, grounding, a newcomer from cues alone, flashes, a five-street soak, the
+frame time of four sleighs over Town Square on High and Very Low).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
 ## License

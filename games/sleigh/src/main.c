@@ -324,7 +324,8 @@ static void fixed_update(void *user, double dt) {
   if (G.art_pose) /* the launcher art's flock: every sleigh calm, one above and ahead of the next */
     for (int p = 0; p < W.players; p++) {
       sl_sleigh *s = &W.sleighs[p];
-      s->sx = -13.0f + 7.6f * (float)p, s->sy = SL_Y_MIN + 0.2f + 1.25f * (float)p;
+      /* one sleigh's length apart (SL_DRAW_*, SL_APART_X): no reindeer reaches the sleigh ahead */
+      s->sx = -15.0f + (SL_DRAW_X1 - SL_DRAW_X0 + SL_APART_X + 0.4f) * (float)p, s->sy = SL_Y_MIN + 0.25f + 1.05f * (float)p;
       if (G.art_pose == 2 && p > 0) s->sx = 40.0f; /* artpose 2: the red sleigh alone (the icon) */
       s->vx = 0, s->vy = 0.6f, s->wobble = 0, s->frost = 0;
     }
@@ -474,15 +475,15 @@ static void hud_play(cw_vec2 cv, float size) {
       text_l(s, x + size * 1.1f, y - size * 0.05f, size * 1.2f, cw_rgba(1, 1, 1, 1));
     }
   }
-  /* each sleigh's own shape above it, so everyone finds theirs */
+  /* each sleigh's own shape over its sack, so everyone finds theirs (inside the sleigh's own room: SL_DRAW_Y1) */
   for (int p = 0; p < W.players; p++) {
     const sl_sleigh *sl = &W.sleighs[p];
     bool ok;
-    cw_vec2 at = project((t3_vec3){ W.scroll + sl->sx + 0.2f, sl->sy + SL_BOX_Y1 + 1.0f, 0.5f - 0.35f * p }, &ok);
+    cw_vec2 at = project((t3_vec3){ W.scroll + sl->sx - 0.6f * SL_SLEIGH_K, sl->sy + SL_DRAW_Y1 - 0.2f, 0.5f - 0.35f * p }, &ok);
     if (!ok) continue;
     player_shape(p, at, size * 0.45f, 0.9f);
-    /* a person's sleigh over a chimney shows the drop button */
-    if (!G.cpu[p] && G.cue_on[p] && !W.done) cw_prompt_action(a_drop, p, cw_v2(at.x - size * 0.5f, at.y - size * 1.9f), size * 1.1f, (cw_color){ 0 });
+    /* a person's sleigh over a chimney shows the drop button, behind the sleigh (never up under the house bar) */
+    if (!G.cpu[p] && G.cue_on[p] && !W.done) cw_prompt_action(a_drop, p, cw_v2(at.x - size * 2.2f, at.y - size * 0.55f), size * 1.1f, (cw_color){ 0 });
   }
   /* stars popping up where presents land */
   for (int i = 0; i < G.npop; i++) {
@@ -657,10 +658,15 @@ static void draw_title_logo(cw_vec2 cv) {
   float size = cv.y * 0.125f;
   const char *name = TITLE;
   cw_text_style st = { .size = size, .color = cw_rgba(1.0f, 0.93f, 0.66f, 1), .outline_width = size * 0.085f,
-                       .outline_color = cw_rgba(0.08f, 0.07f, 0.22f, 1), .shadow_color = cw_rgba(1.0f, 0.72f, 0.2f, 0.55f),
-                       .shadow_spread = size * 0.06f, .shadow_softness = size * 0.12f, .fixed_size = true };
+                       .outline_color = cw_rgba(0.08f, 0.07f, 0.22f, 1), .shadow_color = cw_rgba(1.0f, 0.78f, 0.3f, 0.95f),
+                       .shadow_spread = size * 0.1f, .shadow_softness = size * 0.1f, .fixed_size = true };
   cw_text_metrics m = cw_font_measure(logo_font, name, &st);
   float x = cv.x * 0.5f - m.width * 0.5f, y = cv.y * 0.07f;
+  /* the warm glow: a wide soft gold halo under the name, then a closer brighter one (the name's own shadow) */
+  cw_text_style halo = st;
+  halo.color = cw_rgba(1, 0.8f, 0.35f, 0), halo.outline_width = 0;
+  halo.shadow_color = cw_rgba(1.0f, 0.62f, 0.12f, 0.75f), halo.shadow_spread = size * 0.12f, halo.shadow_softness = size * 0.2f;
+  cw_r2d_text(logo_font, name, cw_v2(x, y), &halo);
   cw_r2d_text(logo_font, name, cw_v2(x, y), &st);
   /* the star rides the top right of the name, a smaller one the left */
   star_shape(cw_v2(x + m.width + size * 0.12f, y + size * 0.22f), size * 0.36f, cw_rgba(0.08f, 0.07f, 0.22f, 1));
@@ -686,7 +692,7 @@ static void title_flight(void) {
     /* each loops across the view from left to right at its own height, now and then dipping to a roof */
     float u = ph - floorf(ph);
     s->sx = -34.0f + 66.0f * u;
-    s->sy = 9.7f + 0.8f * (float)(p % 2) + 0.35f * sinf(t * 0.02f + p);
+    s->sy = 10.8f + 0.8f * (float)(p % 2) + 0.35f * sinf(t * 0.02f + p);
     s->vy = 0.5f * cosf(t * 0.02f + p) * 0.02f * 60;
     s->vx = 2.0f;
     s->mark_kind = PS_POOF, s->narc = 0;
@@ -833,7 +839,7 @@ static void init(void *user) {
   };
   for (int p = 0; p < SL_MAXP; p++) d.seat_names[p] = SEAT_NAMES[p], d.seat_colors[p] = col_hex(PLAYER_COLOR[p], 1);
   font = cw_font_load("fonts/Fredoka-Bold.ttf", NULL);
-  logo_font = cw_font_load("fonts/Fredoka-Bold.ttf", &(cw_font_desc){ .mode = CW_FONT_SDF, .bake_size = 64, .sdf_padding = 14 });
+  logo_font = cw_font_load("fonts/Fredoka-Bold.ttf", &(cw_font_desc){ .mode = CW_FONT_SDF, .bake_size = 64, .sdf_padding = 22 });
   d.font = font;
   cw_shell_init(&d);
   a_accept = cw_action_find("ui_accept"), a_uileft = cw_action_find("ui_left"), a_uiright = cw_action_find("ui_right");
