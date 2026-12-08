@@ -2,6 +2,15 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.3.0
+
+- **Snowpal Scramble**: a camera that follows the snowmen close and low, a snug yard with packed paths, little
+  decorated firs as cover, candy canes and lights, and a log cottage under deep snow. Snowmen pat broken walls back up,
+  their faces go "oh!" when hit and then grin, the storm greys the sky and brings soft fog, the pond is glossy ice, and
+  the results put every snowman on a podium with its award. Name tags and pop-ups never pile up.
+- **Starlight Sleigh**: sleighs twice the size on screen, a glowing night with warm windows and lit string lights,
+  dressed yards, and computer helpers that leave the houses to the people playing.
+
 ## 0.2.0
 
 The fourth game.
