@@ -8,9 +8,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # only the newest commit builds: a new push to main (or to a pull request branch) cancels the run before it
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # every push to main gets its own run (a release tag waits for its commit's green run, so a later push must not
+  # cancel it); a new push to a pull request branch cancels the run before it
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The game list is games.txt (scripts/games.sh reads it); nothing here names a game.
 jobs:
