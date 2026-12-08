@@ -554,21 +554,66 @@ t3_object *model_snowball(float r, int seed) {
   return g;
 }
 
-t3_object *model_brick(float hx, float hy, float hz, int seed) {
-  t3_object *g = group(NULL, 0, 0, 0);
-  mb b;
-  mb_init(&b);
-  int f = mb_rbox(&b, hx, hy, hz, 0.55f, 6);
-  /* packed snow: pushed about a little, the top a touch rounder */
-  for (int i = f; i < b.nv; i++) {
-    float *p = &b.pos[i * 3];
-    float n = mb_noise3(p[0] * 7, p[1] * 7, p[2] * 7, seed);
-    p[0] *= 1 + n * 0.05f, p[1] *= 1 + n * 0.05f, p[2] *= 1 + n * 0.05f;
-    float k = 0.85f + 0.15f * (p[1] / hy * 0.5f + 0.5f);
-    b.col[i * 3] = k, b.col[i * 3 + 1] = k * 0.98f + 0.02f, b.col[i * 3 + 2] = 1;
+/* the packed-snow blocks, built in Blender (tools/build-blocks.py): four bricks for the walls and the podium's block.
+ * Each glTF mesh is copied into a geometry of the same layout as the game's own models (positions, normals, uvs,
+ * rgb colours) and drawn with the game's snow material, so the blocks glint like the rest of the snow. */
+static const char *const BLOCK_NAME[5] = { "brick0", "brick1", "brick2", "brick3", "podium" };
+static const float BLOCK_HALF[5][3] = { { 0.23f, 0.17f, 0.3f }, { 0.23f, 0.17f, 0.3f }, { 0.23f, 0.17f, 0.3f }, { 0.23f, 0.17f, 0.3f }, { 0.66f, 0.5f, 0.58f } };
+static t3_geometry *BLOCK[5];
+
+static float attr_at(const t3_attribute *a, int i, int c) {
+  int k = i * a->item_size + c;
+  switch (a->type) {
+  case T3_FLOAT32: return ((const float *)a->array)[k];
+  case T3_UINT16: return a->normalized ? (float)((const uint16_t *)a->array)[k] / 65535.0f : (float)((const uint16_t *)a->array)[k];
+  default: return (float)((const uint32_t *)a->array)[k];
   }
-  uv_scale(&b, f, 1, 1);
-  add_mesh(g, &b, M.brick_snow, true);
+}
+
+static t3_mesh *first_mesh(t3_object *o) {
+  if (o->type == T3_MESH) return (t3_mesh *)o;
+  for (int i = 0; i < o->child_count; i++) {
+    t3_mesh *m = first_mesh(o->children[i]);
+    if (m) return m;
+  }
+  return NULL;
+}
+
+static void load_blocks(void) {
+  cw_res r = cw_res_load("models/blocks.glb", CW_RES_GLTF);
+  if (!cw_res_is_ready(r)) CW_FATAL("snowball: models/blocks.glb did not load");
+  t3_object *t = cw_gltf_instantiate(r);
+  for (int k = 0; k < 5; k++) {
+    t3_object *o = t3_object_get_by_name(t, BLOCK_NAME[k]);
+    t3_mesh *me = o ? first_mesh(o) : NULL;
+    if (!me) CW_FATAL("snowball: models/blocks.glb has no mesh %s", BLOCK_NAME[k]);
+    t3_geometry *g = me->geometry;
+    t3_attribute *P = g->attributes[T3_ATTR_POSITION], *N = g->attributes[T3_ATTR_NORMAL], *U = g->attributes[T3_ATTR_UV], *C = g->attributes[T3_ATTR_COLOR];
+    if (!P || !N || !U || !C || !g->index) CW_FATAL("snowball: block %s wants positions, normals, uvs, colours and an index", BLOCK_NAME[k]);
+    mb b;
+    mb_init(&b);
+    for (int i = 0; i < P->count; i++) {
+      mb_color(&b, attr_at(C, i, 0), attr_at(C, i, 1), attr_at(C, i, 2));
+      mb_vertex(&b, attr_at(P, i, 0), attr_at(P, i, 1), attr_at(P, i, 2), attr_at(N, i, 0), attr_at(N, i, 1), attr_at(N, i, 2), attr_at(U, i, 0), attr_at(U, i, 1));
+    }
+    for (int i = 0; i + 2 < g->index->count; i += 3) mb_tri(&b, (int)attr_at(g->index, i, 0), (int)attr_at(g->index, i + 1, 0), (int)attr_at(g->index, i + 2, 0));
+    BLOCK[k] = mb_geometry(&b, false);
+    mb_free(&b);
+  }
+  t3_release(t);
+}
+
+/* a packed-snow block of these half sizes: a brick (one of four, by seed), or the podium's block for a big one */
+t3_object *model_brick(float hx, float hy, float hz, int seed) {
+  if (!BLOCK[0]) load_blocks();
+  int k = hy > 0.3f ? 4 : (int)((unsigned)seed * 2654435761u >> 30);
+  t3_object *g = group(NULL, 0, 0, 0);
+  t3_mesh *me = t3_mesh_new(BLOCK[k], M.brick_snow);
+  me->base.scale = (t3_vec3){ hx / BLOCK_HALF[k][0], hy / BLOCK_HALF[k][1], hz / BLOCK_HALF[k][2] };
+  if (seed & 1) t3_object_set_rotation(&me->base, 0, PI_F, 0); /* turned round: the other face toward the yard */
+  me->base.cast_shadow = me->base.receive_shadow = true;
+  t3_object_add(g, &me->base);
+  t3_release(me);
   return g;
 }
 

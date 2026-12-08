@@ -87,3 +87,11 @@ standard+shadow+senv+ds+l2201+s100
 standard+shadow+senv+ds+l2201+s100+xplain
 standard+vcol+shadow+senv+ds+l2201+s100
 standard+vcol+shadow+senv+ds+l2201+s100+xplain
+# surveyed (tools/programs.mjs): 4 state(s) the runs drew
+depth+instbig+xplain_sparkle
+physical+vcol+instbig+nmap+shadow+senv+fog2+sheen+l2201+s100+xplain_sparkle
+depth+instbig+xsparkle
+physical+vcol+instbig+nmap+shadow+senv+fog2+sheen+l2201+s100+xsparkle
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+physical+vcol+instbig+nmap+shadow+senv+sheen+l2201+s100+xplain_sparkle
+physical+vcol+instbig+nmap+shadow+senv+sheen+l2201+s100+xsparkle

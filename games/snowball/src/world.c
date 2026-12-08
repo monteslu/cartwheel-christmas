@@ -3,6 +3,7 @@
  * yard, its dressing, the snowmen, the snowballs, the stars and the gifts are built here from models.c. */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cartwheel/core.h"
@@ -15,6 +16,7 @@
 #include "cartwheel/surface.h"
 #include "mesh.h"
 #include "world.h"
+#include "hud.h"
 
 #define PI_F 3.14159265f
 #define PRINTS 192
@@ -66,7 +68,8 @@ static struct {
 #define CAM_PITCH 0.68f   /* radians below level */
 #define CAM_NEAR 8.2f     /* the closest it comes (the snowmen big) */
 #define PODIUM_Z 3.95f  /* the awards' podium: in front of the near wall, the yard behind it */
-#define CAM_FAR 17.0f     /* the whole yard */
+#define CAM_FAR 13.8f     /* the widest it goes: snowmen far apart stay big enough to read; one out of the frame gets a
+                           * chip at the screen's edge (hud.c) */
 
 static t3_object *put(t3_object *o, float x, float y, float z, float yaw, float s) {
   o->position = (t3_vec3){ x, y, z };
@@ -133,12 +136,34 @@ static float path_amount(float x, float z) {
   return p * (0.75f + 0.25f * mb_noise3(x * 2.2f, 5, z * 2.2f, 41));
 }
 
+/* the cottage's windows: warm lamplight inside, glowing amber (the glass material of tools/build-cottage.py) */
+static void warm_windows(t3_object *o, int *n) {
+  if (o->type == T3_MESH) {
+    t3_mesh *m = (t3_mesh *)o;
+    for (int k = 0; k < m->material_count; k++) {
+      t3_material *mt = m->materials[k];
+      if (!mt->name || strcmp(mt->name, "glass") != 0) continue;
+      /* a deep amber base, so the sun cannot wash it pale, and a lamp-warm glow that keeps its colour */
+      mt->color = (t3_color){ 0.06f, 0.025f, 0.0f };
+      mt->emissive = (t3_color){ 1.0f, 0.4f, 0.06f };
+      mt->emissive_intensity = 1.25f;
+      mt->roughness = 0.6f;
+      mt->version++;
+      (*n)++;
+    }
+  }
+  for (int i = 0; i < o->child_count; i++) warm_windows(o->children[i], n);
+}
+
 /* the cottage: built in Blender (tools/build-cottage.py), its floor at y = 0, its front toward the yard */
 static t3_object *cottage(void) {
   cw_res r = cw_res_load("models/cottage.glb", CW_RES_GLTF);
   if (!cw_res_is_ready(r)) CW_FATAL("snowball: models/cottage.glb did not load");
   t3_object *t = cw_gltf_instantiate(r);
   shadows(t, true, true);
+  int n = 0;
+  warm_windows(t, &n);
+  if (!n) CW_FATAL("snowball: models/cottage.glb has no glass material");
   return t;
 }
 
@@ -615,7 +640,7 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   if (W.glow[i] > (float)g_fx_flash_max / 100.0f) g_fx_flash_max = (int32_t)(W.glow[i] * 100);
 }
 
-/* the storm: the light greys and softens, the sky hazes over and a soft fog comes in, eased over a few seconds
+/* the storm: the light greys and softens, the sky hazes over and a light fog comes in, eased over a few seconds
  * (no flash); it clears the same way when a new round starts */
 static void storm_light(const sim *s, float dt) {
   float want = s->storm && !W.awards ? 1.0f : 0.0f, was = W.storm_k;
@@ -628,7 +653,17 @@ static void storm_light(const sim *s, float dt) {
   cw_node_set(W.sky, "sky_energy", cw_val_float(lerpf(1.0f, 0.8f, k)));
   cw_node_set(W.fill, "energy", cw_val_float(lerpf(0.9f, 1.6f, k)));
   cw_node_set(W.env, "hemi_energy", cw_val_float(lerpf(0.55f, 0.85f, k)));
-  cw_node_set(W.env, "fog_density", cw_val_float(lerpf(0.0f, 0.028f, k)));
+  /* a light fog: the storm's mood is its grey light and its snow; every snowman and its ring stay readable at the far
+   * side of the yard (the rings glow a little brighter in the storm) */
+  cw_node_set(W.env, "fog_density", cw_val_float(lerpf(0.0f, 0.016f, k)));
+  for (int i = 0; i < MAXP; i++) {
+    t3_object *g = W.ring[i];
+    if (!g || g->child_count < 1 || g->children[0]->type != T3_MESH) continue;
+    t3_material *m = ((t3_mesh *)g->children[0])->materials[0];
+    m->emissive_intensity = lerpf(0.35f, 0.9f, k);
+    m->opacity = lerpf(0.85f, 0.97f, k);
+    m->version++;
+  }
   cw_node_set(W.env, "fog_color", cw_val_color(lerpf(0.75f, 0.66f, k), lerpf(0.82f, 0.72f, k), 0.92f, 1));
 }
 
@@ -657,10 +692,31 @@ static void camera_update(const sim *s, float dt) {
     }
     if (!n) x0 = -HX, x1 = HX, z0 = -HZ, z1 = HZ;
     at = (t3_vec3){ (x0 + x1) * 0.5f, 0.7f, (z0 + z1) * 0.5f + 0.2f };
+    { /* people first: when the snowmen are too far apart for the widest view, the centre moves toward the people's own
+       * snowmen so they stay in the frame (a computer snowman out of it gets the edge chip) */
+      float hx0 = 1e9f, hx1 = -1e9f, hz0 = 1e9f, hz1 = -1e9f;
+      for (int i = 0; i < s->players; i++) {
+        if (!s->p[i].on || !G.human[i]) continue;
+        t3_vec3 p = W.sm[i].root->position;
+        hx0 = fminf(hx0, p.x), hx1 = fmaxf(hx1, p.x), hz0 = fminf(hz0, p.z), hz1 = fmaxf(hz1, p.z);
+      }
+      if (hx0 <= hx1) {
+        float hw = 5.3f, hd = 2.9f; /* about the half width and half depth of the yard the widest view shows */
+        if (hx1 - hx0 < 2 * hw) at.x = cw_clampf(at.x, hx1 - hw, hx0 + hw);
+        if (hz1 - hz0 < 2 * hd) at.z = cw_clampf(at.z, hz1 - hd + 0.2f, hz0 + hd + 0.2f);
+      }
+    }
     /* keep the view on the yard: the centre stays inside the yard's middle */
     at.x = cw_clampf(at.x, -HX * 0.45f, HX * 0.45f), at.z = cw_clampf(at.z, -HZ * 0.4f, HZ * 0.35f);
     /* the nearest distance at which every snowman, feet to tag, is inside the frame (the cards at the foot kept clear) */
-    float sp = sinf(CAM_PITCH), cp = cosf(CAM_PITCH), lo = CAM_NEAR, hi = CAM_FAR;
+    float far = CAM_FAR;
+    { /* test switch (the framing check's control): SNOWBALL_CAM_FAR=<m>, another widest view */
+      const char *v = cw_test_env("SNOWBALL_CAM_FAR");
+      if (v && *v) far = (float)atof(v);
+      if (!(far >= CAM_NEAR)) CW_FATAL("SNOWBALL_CAM_FAR=%s: want metres, at least %.1f", v, (double)CAM_NEAR);
+    }
+    float sp = sinf(CAM_PITCH), cp = cosf(CAM_PITCH), lo = CAM_NEAR, hi = far;
+    float ytop = s->state == ST_COUNT && s->hold ? 0.5f : 0.84f; /* the ready card's how-to sits at the top: leave it room */
     for (int it = 0; it < 14; it++) {
       float d = (lo + hi) * 0.5f;
       t3_vec3 eye = { at.x, at.y + sp * d, at.z + cp * d };
@@ -671,7 +727,7 @@ static void camera_update(const sim *s, float dt) {
         for (int k = 0; k < 2 && fits; k++) {
           float rx = p.x - eye.x, ry = (k ? 2.75f : -0.1f) - eye.y, rz = p.z + (k ? 0 : 0.7f) - eye.z;
           float zc = -(ry * sp + rz * cp), xn = (fabsf(rx) + 0.75f) / (zc * th * aspect), yn = (ry * cp - rz * sp) / (zc * th); /* its arms too */
-          if (zc < 0.5f || fabsf(xn) > 0.84f || yn > 0.84f || yn < -0.7f) fits = false;
+          if (zc < 0.5f || fabsf(xn) > 0.84f || yn > ytop || yn < -0.7f) fits = false;
         }
       }
       if (fits) hi = d; else lo = d;
@@ -826,4 +882,14 @@ bool world_head_on_screen(int who, cw_vec2 canvas, cw_vec2 *out) {
 bool world_feet_on_screen(int who, cw_vec2 canvas, cw_vec2 *out) {
   if (who < 0 || who >= MAXP || !W.sm[who].root->visible) return false;
   return world_point_on_screen(W.sm[who].root->position, canvas, out);
+}
+
+bool world_snowman_screen(int who, cw_vec2 canvas, cw_vec2 *feet, cw_vec2 *top) {
+  if (who < 0 || who >= MAXP || !W.sm[who].root->visible) return false;
+  t3_vec3 p = W.sm[who].root->position;
+  float d0, d1;
+  *feet = cw_camera3d_world_to_screen(W.camera, (cw_rect){ 0, 0, canvas.x, canvas.y }, p, &d0);
+  p.y += W.sm[who].ball[2]->position.y < 1.0f ? 1.1f : 2.15f;
+  *top = cw_camera3d_world_to_screen(W.camera, (cw_rect){ 0, 0, canvas.x, canvas.y }, p, &d1);
+  return d0 > 0 && d1 > 0;
 }

@@ -31,6 +31,7 @@ static struct {
   int go_t;           /* ticks since GO */
   int throws[MAXP], slides[MAXP];
   float time;
+  int32_t view_size[MAXP], view_out[MAXP], view_box[MAXP * 4], view_pond[4], ready_panel[4];
   int32_t cue_throw[MAXP], cue_ready[MAXP], cue_target[MAXP * 2], cue_marker[MAXP * 2], awards_shown, ready_shown;
 } H;
 
@@ -58,6 +59,13 @@ void hud_debug_fields(void) {
   cw_debug_field("cue.ready", H.cue_ready, CW_DBG_I32, MAXP);
   cw_debug_field("cue.target", H.cue_target, CW_DBG_I32, MAXP * 2);
   cw_debug_field("cue.marker", H.cue_marker, CW_DBG_I32, MAXP * 2);
+  /* each snowman's height on the screen (feet to hat, pixels of a 1080-line frame) and whether it is out of the frame
+   * (its chip at the screen's edge is up): the framing check reads these */
+  cw_debug_field("view.size", H.view_size, CW_DBG_I32, MAXP);
+  cw_debug_field("view.out", H.view_out, CW_DBG_I32, MAXP);
+  cw_debug_field("view.box", H.view_box, CW_DBG_I32, MAXP * 4); /* each snowman's box on the screen: x0, y0, x1, y1 */
+  cw_debug_field("view.pond", H.view_pond, CW_DBG_I32, 4);     /* the frozen pond's box on the screen */
+  cw_debug_field("ready.panel", H.ready_panel, CW_DBG_I32, 4);  /* the ready card's how-to panel: x, y, w, h */
   cw_debug_i32("hud.awards_shown", &H.awards_shown);
   cw_debug_i32("hud.ready_shown", &H.ready_shown);
 }
@@ -320,6 +328,47 @@ static float place_box(cw_rect r, float dir, float gap) {
   return r.y - y0;
 }
 
+/* a snowman the camera does not show (the snowmen are far apart): a round chip in its colour at the screen's edge with
+ * its tag, pointing toward it, so nobody loses their snowman */
+static void snowman_chips(cw_vec2 cs) {
+  const sim *s = &G.S;
+  float u = cs.y / 1080.0f, mx = 80 * u, top = 80 * u, bot = cs.y - 200 * u;
+  for (int i = 0; i < MAXP; i++) H.view_size[i] = 0, H.view_out[i] = 0;
+  for (int i = 0; i < MAXP * 4; i++) H.view_box[i] = -1;
+  { /* the pond's box: its four extremes on the screen */
+    cw_vec2 q[4];
+    world_point_on_screen((t3_vec3){ -POND_RX, 0, 0 }, cs, &q[0]), world_point_on_screen((t3_vec3){ POND_RX, 0, 0 }, cs, &q[1]);
+    world_point_on_screen((t3_vec3){ 0, 0, -POND_RZ }, cs, &q[2]), world_point_on_screen((t3_vec3){ 0, 0, POND_RZ }, cs, &q[3]);
+    H.view_pond[0] = (int32_t)q[0].x, H.view_pond[1] = (int32_t)q[2].y, H.view_pond[2] = (int32_t)q[1].x, H.view_pond[3] = (int32_t)q[3].y;
+  }
+  for (int i = 0; i < s->players; i++) {
+    cw_vec2 f, t;
+    if (!world_snowman_screen(i, cs, &f, &t)) continue;
+    H.view_size[i] = (int32_t)((f.y - t.y) / u);
+    { float hw = (f.y - t.y) * 0.32f; /* about the body's half width, the arms in */
+      H.view_box[i * 4] = (int32_t)(f.x - hw), H.view_box[i * 4 + 1] = (int32_t)t.y, H.view_box[i * 4 + 2] = (int32_t)(f.x + hw), H.view_box[i * 4 + 3] = (int32_t)f.y; }
+    bool seen = t.y > -10 * u && f.y < cs.y - 110 * u && f.x > 30 * u && f.x < cs.x - 30 * u;
+    if (seen) continue;
+    H.view_out[i] = 1;
+    cw_vec2 p = cw_v2(f.x, (f.y + t.y) * 0.5f);
+    cw_vec2 c = cw_v2(cw_clampf(p.x, mx, cs.x - mx), cw_clampf(p.y, top, bot));
+    float dx = p.x - c.x, dy = p.y - c.y, l = sqrtf(dx * dx + dy * dy);
+    if (l < 1) dx = 0, dy = 1, l = 1;
+    dx /= l, dy /= l;
+    float r = 40 * u, pulse = 1 + 0.05f * sinf(H.time * 3 + (float)i);
+    cw_color col = seat_col(i, 1);
+    cw_vec2 tip = cw_v2(c.x + dx * r * 1.7f, c.y + dy * r * 1.7f);
+    cw_vec2 tri[3] = { tip, cw_v2(c.x - dy * r * 0.62f + dx * r * 0.7f, c.y + dx * r * 0.62f + dy * r * 0.7f), cw_v2(c.x + dy * r * 0.62f + dx * r * 0.7f, c.y - dx * r * 0.62f + dy * r * 0.7f) };
+    cw_r2d_polygon(tri, 3, col);
+    cw_r2d_circle(cw_v2(c.x + 3 * u, c.y + 5 * u), r * pulse, 28, rgba(0.05f, 0.12f, 0.3f, 0.3f));
+    cw_r2d_circle(c, r * pulse, 28, rgba(1, 1, 1, 0.97f));
+    cw_r2d_circle(c, r * pulse - 6 * u, 28, col);
+    char tag[8];
+    snprintf(tag, sizeof tag, G.cpu[i] >= 0 ? "CPU" : "P%d", i + 1);
+    text(F_TITLE, tag, c.x, c.y - (G.cpu[i] >= 0 ? 14 : 18) * u, (G.cpu[i] >= 0 ? 24 : 32) * u, WHITE, CW_ALIGN_CENTER, 2 * u);
+  }
+}
+
 static void markers(cw_vec2 cs) {
   const sim *s = &G.S;
   float u = cs.y / 1080.0f;
@@ -465,6 +514,18 @@ static void edge_pointers(cw_vec2 cs) {
   }
 }
 
+/* a ribbon: a solid band with folded tails each side and a white edge (the awards' line, "Time!", the storm) */
+static void ribbon(cw_rect r, cw_color fill, float a, float u) {
+  float cx = r.x + r.w * 0.5f, k = r.h / 132.0f;
+  for (int side = -1; side <= 1; side += 2) { /* the folded tails */
+    float tx = cx + (float)side * (r.w * 0.5f + 10 * u);
+    cw_vec2 tail[5] = { cw_v2(tx - (float)side * 60 * u * k, r.y + 30 * u * k), cw_v2(tx + (float)side * 90 * u * k, r.y + 30 * u * k), cw_v2(tx + (float)side * 55 * u * k, r.y + 30 * u * k + r.h * 0.5f),
+                        cw_v2(tx + (float)side * 90 * u * k, r.y + r.h + 30 * u * k), cw_v2(tx - (float)side * 60 * u * k, r.y + r.h + 30 * u * k) };
+    cw_r2d_polygon(tail, 5, darker(fill, 0.72f));
+  }
+  panel(r, 30 * u * k, fill, rgba(1, 1, 1, 0.9f * a), a);
+}
+
 static void center_banner(cw_vec2 cs, const char *s, float size, float a, cw_color c) {
   float u = cs.y / 1080.0f;
   text(F_TITLE, s, cs.x * 0.5f, cs.y * 0.36f - size * 0.5f, size * u, c, CW_ALIGN_CENTER, 8 * u);
@@ -478,6 +539,7 @@ void hud_draw_play(cw_vec2 cs) {
   H.time += 1.0f / 60.0f;
   const sim *s = &G.S;
   markers(cs);
+  snowman_chips(cs);
   popups(cs, dt);
   if (s->state == ST_PLAY) edge_pointers(cs);
   player_cards(cs, 1);
@@ -494,15 +556,22 @@ void hud_draw_play(cw_vec2 cs) {
   }
   if (H.banner_t >= 0 && H.banner_t < 4) {
     H.banner_t += dt;
-    float t = H.banner_t, a = t < 0.4f ? t / 0.4f : t > 3.2f ? 1 - (t - 3.2f) / 0.8f : 1;
-    float u = cs.y / 1080.0f;
-    text(F_TITLE, "Snow storm!", cs.x * 0.5f, cs.y * 0.22f, 96 * u, rgba(0.85f, 0.93f, 1, a), CW_ALIGN_CENTER, 7 * u);
-    hud_star(cs.x * 0.5f - 60 * u, cs.y * 0.22f + 150 * u, 34 * u, rgba(1, 0.8f, 0.15f, a), 0);
-    text(F_TITLE, "x2", cs.x * 0.5f - 10 * u, cs.y * 0.22f + 118 * u, 60 * u, rgba(1, 0.85f, 0.2f, a), CW_ALIGN_LEFT, 5 * u);
+    /* on a solid ribbon from its first frame: it swells from a little smaller (no fade in), and fades out at the end */
+    float t = H.banner_t, a = t > 3.2f ? 1 - (t - 3.2f) / 0.8f : 1, e = 1 + 0.12f * expf(-t * 7) - 0.1f * fmaxf(0, 1 - t * 6);
+    float u = cs.y / 1080.0f, y = cs.y * 0.17f;
+    float bw = 760 * u * e, bh = 210 * u * e;
+    ribbon(cw_rect_make(cs.x * 0.5f - bw * 0.5f, y, bw, bh), rgba(0.16f, 0.42f, 0.86f, a), a, u);
+    text(F_TITLE, "Snow storm!", cs.x * 0.5f, y + 14 * u * e, 96 * u * e, rgba(1, 1, 1, a), CW_ALIGN_CENTER, 7 * u);
+    hud_star(cs.x * 0.5f - 50 * u * e, y + 160 * u * e, 34 * u * e, rgba(1, 0.8f, 0.15f, a), 0);
+    text(F_TITLE, "x2", cs.x * 0.5f, y + 124 * u * e, 64 * u * e, rgba(1, 0.85f, 0.2f, a), CW_ALIGN_LEFT, 5 * u);
   }
   if (s->state == ST_END) {
     float t = (float)s->state_ticks / 30.0f;
-    center_banner(cs, "Time!", 200 * (1 + 0.3f * expf(-t * 4)), 1, rgba(1, 1, 1, fminf(1, t * 2)));
+    /* "Time!" on a solid ribbon from its first frame (it swells in, no fade) */
+    float u = cs.y / 1080.0f, e = 1 + 0.15f * expf(-t * 4), size = 170 * e;
+    float bw = 640 * u * e, bh = 200 * u * e, by = cs.y * 0.36f - size * u * 0.5f - 10 * u * e;
+    ribbon(cw_rect_make(cs.x * 0.5f - bw * 0.5f, by, bw, bh), rgba(0.85f, 0.16f, 0.14f, 1), 1, u);
+    text(F_TITLE, "Time!", cs.x * 0.5f, by + 2 * u * e, size * u, WHITE, CW_ALIGN_CENTER, 8 * u);
   }
 }
 
@@ -517,6 +586,7 @@ void hud_draw_ready(cw_vec2 cs) {
   /* who is who: each snowman's tag, and "Ready?" over each person who has not said so */
   for (int i = 0; i < MAXP; i++) H.cue_ready[i] = 0;
   markers(cs);
+  snowman_chips(cs);
   for (int i = 0; i < s->players; i++) {
     cw_vec2 h;
     if (!head_xy(i, cs, &h)) continue;
@@ -541,23 +611,22 @@ void hud_draw_ready(cw_vec2 cs) {
     cw_r2d_circle_lines(cw_v2(h.x + 30 * u, ay + 18 * u), big ? 20 * u : 9 * u, 4 * u, 24, seat_col(i, 1));
     cw_r2d_circle(cw_v2(h.x + 30 * u, ay + 18 * u), 4 * u, 8, seat_col(i, 1));
   }
-  /* the middle: how to play, in pictures and button prompts */
-  cw_rect r = cw_rect_make(W * 0.5f - 330 * u, cs.y * 0.3f, 660 * u, 380 * u);
-  panel(r, 34 * u, NAVY, rgba(0.6f, 0.8f, 1, 1), 1);
-  text(F_TITLE, "Snowball fight!", W * 0.5f, r.y + 22 * u, 58 * u, WHITE, CW_ALIGN_CENTER, 0);
-  float y = r.y + 112 * u, lx = r.x + 70 * u;
-  snowball_icon(lx, y + 20 * u, 18 * u, 1, true);
-  cw_prompt_text(F_BOLD, "{throw} throw", -1, cw_v2(lx + 50 * u, y), 36 * u, WHITE, CW_ALIGN_LEFT);
-  y += 66 * u;
-  snowball_icon(lx, y + 20 * u, 28 * u, 1, true);
-  cw_prompt_text(F_BOLD, "hold {throw} big snowball", -1, cw_v2(lx + 50 * u, y), 36 * u, WHITE, CW_ALIGN_LEFT);
-  y += 66 * u;
-  cw_r2d_line(cw_v2(lx - 24 * u, y + 20 * u), cw_v2(lx + 20 * u, y + 20 * u), 8 * u, rgba(0.5f, 0.72f, 1, 1));
-  cw_prompt_text(F_BOLD, "{slide} slide away", -1, cw_v2(lx + 50 * u, y), 36 * u, WHITE, CW_ALIGN_LEFT);
-  y += 66 * u;
-  hud_star(lx - 6 * u, y + 20 * u, 22 * u, rgba(1, 0.78f, 0.12f, 1), 0);
-  gift_icon(lx + 26 * u, y + 24 * u, 15 * u, 0, 1);
-  text(F_BOLD, "grab stars and gifts", lx + 50 * u, y, 36 * u, WHITE, CW_ALIGN_LEFT, 0);
+  /* how to play, in pictures and button prompts: a compact card at the top (the camera leaves the top clear for it while
+   * the card is up), two by two, so the yard, the pond and the snowmen stay in sight */
+  cw_rect r = cw_rect_make(W * 0.5f - 450 * u, 16 * u, 900 * u, 192 * u);
+  panel(r, 30 * u, NAVY, rgba(0.6f, 0.8f, 1, 1), 1);
+  H.ready_panel[0] = (int32_t)r.x, H.ready_panel[1] = (int32_t)r.y, H.ready_panel[2] = (int32_t)r.w, H.ready_panel[3] = (int32_t)r.h;
+  text(F_TITLE, "Snowball fight!", W * 0.5f, r.y + 8 * u, 46 * u, WHITE, CW_ALIGN_CENTER, 0);
+  float sz = 32 * u, x0 = r.x + 58 * u, x1 = r.x + 488 * u, y0 = r.y + 76 * u, y1 = r.y + 132 * u;
+  snowball_icon(x0, y0 + 18 * u, 15 * u, 1, true);
+  cw_prompt_text(F_BOLD, "{throw} throw", -1, cw_v2(x0 + 40 * u, y0), sz, WHITE, CW_ALIGN_LEFT);
+  snowball_icon(x1, y0 + 18 * u, 23 * u, 1, true);
+  cw_prompt_text(F_BOLD, "hold {throw} big snowball", -1, cw_v2(x1 + 40 * u, y0), sz, WHITE, CW_ALIGN_LEFT);
+  cw_r2d_line(cw_v2(x0 - 20 * u, y1 + 18 * u), cw_v2(x0 + 18 * u, y1 + 18 * u), 7 * u, rgba(0.5f, 0.72f, 1, 1));
+  cw_prompt_text(F_BOLD, "{slide} slide away", -1, cw_v2(x0 + 40 * u, y1), sz, WHITE, CW_ALIGN_LEFT);
+  hud_star(x1 - 8 * u, y1 + 18 * u, 19 * u, rgba(1, 0.78f, 0.12f, 1), 0);
+  gift_icon(x1 + 18 * u, y1 + 22 * u, 13 * u, 0, 1);
+  text(F_BOLD, "grab stars and gifts", x1 + 40 * u, y1, sz, WHITE, CW_ALIGN_LEFT, 0);
 }
 
 /* ── the awards ── */
@@ -623,13 +692,7 @@ void hud_draw_awards(cw_vec2 cs) {
     char line[48];
     cw_color rc = s->winner >= 0 ? seat_col(s->winner, k) : rgba(0.97f, 0.72f, 0.1f, k);
     float bw = 860 * u * e, bh = 132 * u * e, bx = W * 0.5f - bw * 0.5f, by = 34 * u;
-    for (int side = -1; side <= 1; side += 2) { /* the ribbon's folded tails */
-      float tx = W * 0.5f + (float)side * (bw * 0.5f + 10 * u);
-      cw_vec2 tail[5] = { cw_v2(tx - (float)side * 60 * u, by + 30 * u), cw_v2(tx + (float)side * 90 * u, by + 30 * u), cw_v2(tx + (float)side * 55 * u, by + 30 * u + bh * 0.5f),
-                          cw_v2(tx + (float)side * 90 * u, by + bh + 30 * u), cw_v2(tx - (float)side * 60 * u, by + bh + 30 * u) };
-      cw_r2d_polygon(tail, 5, darker(rc, 0.72f));
-    }
-    panel(cw_rect_make(bx, by, bw, bh), 30 * u, rc, rgba(1, 1, 1, 0.9f * k), k);
+    ribbon(cw_rect_make(bx, by, bw, bh), rc, k, u);
     text(F_TITLE, winner_line(line, sizeof line), W * 0.5f, by + 10 * u, 104 * u * e, rgba(1, 1, 1, k), CW_ALIGN_CENTER, 8 * u);
     for (int q = 0; q < 6; q++) { /* little stars round it, swelling and fading slowly */
       float ang = (float)q / 6 * 2 * PI_F + H.time * 0.3f, rr = 1 + 0.15f * sinf(H.time * 2 + (float)q);

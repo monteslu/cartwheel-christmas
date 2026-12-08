@@ -339,6 +339,30 @@ static void push_out_of_trees(sim *s, snowman *p) {
   }
 }
 
+/* the snowmen stay near each other, so the camera can keep them all big on the screen: a step that takes a snowman
+ * farther than SPAN_X / SPAN_Z from the farthest other snowman is eased, its outward part fading to a stop over
+ * SPAN_SOFT metres (walking back in, or along, is never held) */
+#define SPAN_X 10.5f
+#define SPAN_Z 5.6f
+#define SPAN_SOFT 0.6f
+static float leash_axis(float was, float now, float lo, float hi, float span) {
+  float sn = fmaxf(now - lo, hi - now), so = fmaxf(was - lo, hi - was);
+  if (sn <= span || sn <= so) return now;
+  return was + (now - was) * cw_clampf(1 - (sn - span) / SPAN_SOFT, 0, 1);
+}
+static void leash(const sim *s, int i, float ox, float oz, snowman *p) {
+  if (s->no_leash) return;
+  float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+  for (int k = 0; k < s->players; k++) {
+    if (k == i || !s->p[k].on) continue;
+    x0 = fminf(x0, s->p[k].x), x1 = fmaxf(x1, s->p[k].x), z0 = fminf(z0, s->p[k].z), z1 = fmaxf(z1, s->p[k].z);
+  }
+  if (x0 > x1) return;
+  float nx = leash_axis(ox, p->x, x0, x1, SPAN_X), nz = leash_axis(oz, p->z, z0, z1, SPAN_Z);
+  if (nx != p->x) p->vx = (nx - ox) / DT, p->x = nx; /* held back: it slows (the walk eases too) */
+  if (nz != p->z) p->vz = (nz - oz) / DT, p->z = nz;
+}
+
 static void step_player(sim *s, int i, const sb_input *in) {
   snowman *p = &s->p[i];
   if (!p->on) return;
@@ -391,6 +415,7 @@ static void step_player(sim *s, int i, const sb_input *in) {
   p->x += p->vx * DT, p->z += p->vz * DT;
   p->x = cw_clampf(p->x, -HX + BODY_R, HX - BODY_R);
   p->z = cw_clampf(p->z, -HZ + BODY_R, HZ - BODY_R);
+  leash(s, i, ox, oz, p);
   push_out_of_forts(s, p);
   push_out_of_trees(s, p);
   /* building: walking into a broken wall packs it back up, a layer at a time */

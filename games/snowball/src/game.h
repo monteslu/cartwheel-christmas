@@ -145,6 +145,7 @@ typedef struct sim {
   int leader;       /* the crown (-1 none) */
   bool storm;
   bool hold;        /* ST_COUNT waits (the ready card is up): snowmen walk, nobody throws, the count does not start */
+  bool no_leash;    /* test switch (the framing check's control): the snowmen may walk as far apart as they like */
   int award[MAXP];  /* ST_END: each player's award (AWARD_*) */
   int winner;       /* -1 a tie */
   int ev_n;

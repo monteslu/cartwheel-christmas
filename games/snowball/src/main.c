@@ -7,7 +7,7 @@
  *   snowball_auto plays itself: computer snowmen in every seat, round after round.
  * Test switches (cw_test_env): SNOWBALL_SEATS=p,c0,c0,c0 starts from the title with those seats (p a person on the
  * next pad, c0..c2 a computer snowman); SNOWBALL_NO_HUD=1 draws the yard alone (art); SNOWBALL_COVER=ex,ey,ez,tx,ty,tz[,fov]
- * puts the camera there (art); SNOWBALL_ROUND=<seconds> sets the round's length; SNOWBALL_SEED=<n> the round's seed. */
+ * puts the camera there (art); SNOWBALL_CAM_FAR=<m> the round camera's widest view and SNOWBALL_NO_LEASH=1 lets the snowmen walk apart freely (the framing check's control); SNOWBALL_ROUND=<seconds> sets the round's length; SNOWBALL_SEED=<n> the round's seed. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,6 +70,7 @@ static void new_round(bool ready_card) {
     G.ready[i] = G.cpu[i] >= 0;
   }
   G.S.hold = ready_card;
+  { const char *v = cw_test_env("SNOWBALL_NO_LEASH"); G.S.no_leash = v && *v && strcmp(v, "0") != 0; }
   G.P = G.S;
   G.mode = ready_card ? M_READY : M_PLAY;
   G.mode_ticks = 0;

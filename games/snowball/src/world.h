@@ -63,6 +63,8 @@ void world_events(const sim *s);
 /* where a snowman's head is on the screen (canvas units), for the HUD; false when off screen */
 bool world_head_on_screen(int who, cw_vec2 canvas, cw_vec2 *out);
 bool world_feet_on_screen(int who, cw_vec2 canvas, cw_vec2 *out);
+/* a snowman's feet and the top of its hat on the screen (canvas units, unclamped); false when behind the camera */
+bool world_snowman_screen(int who, cw_vec2 canvas, cw_vec2 *feet, cw_vec2 *top);
 bool world_point_on_screen(t3_vec3 p, cw_vec2 canvas, cw_vec2 *out);
 void world_cover_pose(int pose);
 void world_set_awards(const sim *s, bool on); /* the snowmen hop onto the podium (on), or back to the round */
