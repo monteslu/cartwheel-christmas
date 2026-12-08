@@ -27,22 +27,22 @@ static const hill_def HILL[HILLS] = {
     .pts = { { 0, -20 }, { 0, 60 }, { 26, 170 }, { -18, 290 }, { -58, 390 }, { -16, 510 }, { 46, 610 }, { 40, 730 }, { -18, 840 },
              { -30, 950 }, { -4, 1060 }, { 0, 1180 } },
     .ngrade = 7, .grade = { { 0, 0.12f }, { 0.15f, 0.2f }, { 0.35f, 0.15f }, { 0.5f, 0.22f }, { 0.7f, 0.14f }, { 0.85f, 0.19f }, { 1, 0.12f } },
-    .w = 9.0f, .nramps = 2, .ramps = { { 0.30f, 8, 0.9f, -9, 9 }, { 0.72f, 9, 1.2f, -9, 9 } },
-    .present_every = 96, .snowmen = 10, .gates = 4 },
+    .w = 7.2f, .nramps = 2, .ramps = { { 0.30f, 8, 0.9f, -7.2f, 7.2f }, { 0.72f, 9, 1.2f, -7.2f, 7.2f } },
+    .present_every = 64, .snowmen = 10, .gates = 8 },
   { /* Pinewood Run: through the firs, tighter, golden afternoon */
     .name = "Pinewood Run", .npts = 14,
     .pts = { { 0, -20 }, { 0, 50 }, { 40, 140 }, { 70, 240 }, { 20, 330 }, { -50, 400 }, { -70, 500 }, { -20, 590 }, { 50, 660 },
              { 60, 780 }, { 0, 880 }, { -40, 990 }, { -10, 1110 }, { -6, 1230 } },
     .ngrade = 8, .grade = { { 0, 0.14f }, { 0.12f, 0.22f }, { 0.3f, 0.16f }, { 0.45f, 0.24f }, { 0.6f, 0.17f }, { 0.75f, 0.26f }, { 0.9f, 0.18f }, { 1, 0.13f } },
-    .w = 7.5f, .nramps = 3, .ramps = { { 0.22f, 8, 0.9f, -7.5f, 0.5f }, { 0.22f, 10, 1.6f, 1.5f, 7.5f }, { 0.64f, 10, 1.4f, -7.5f, 7.5f } },
-    .present_every = 92, .snowmen = 12, .gates = 6 },
+    .w = 6.4f, .nramps = 3, .ramps = { { 0.22f, 8, 0.9f, -6.4f, 0.4f }, { 0.22f, 10, 1.6f, 1.3f, 6.4f }, { 0.64f, 10, 1.4f, -6.4f, 6.4f } },
+    .present_every = 60, .snowmen = 12, .gates = 9 },
   { /* Lantern Ridge: the longest, sunset, string lights and the giant jump */
     .name = "Lantern Ridge", .npts = 15,
     .pts = { { 0, -20 }, { 0, 50 }, { -30, 150 }, { -80, 240 }, { -60, 350 }, { 10, 420 }, { 70, 500 }, { 60, 610 }, { 0, 700 },
              { -40, 800 }, { -20, 900 }, { 40, 990 }, { 50, 1100 }, { 10, 1200 }, { 6, 1320 } },
     .ngrade = 9, .grade = { { 0, 0.13f }, { 0.1f, 0.2f }, { 0.25f, 0.17f }, { 0.4f, 0.24f }, { 0.52f, 0.15f }, { 0.65f, 0.22f }, { 0.78f, 0.16f }, { 0.9f, 0.25f }, { 1, 0.13f } },
-    .w = 8.0f, .nramps = 4, .ramps = { { 0.18f, 8, 1.0f, -8, 8 }, { 0.42f, 10, 1.5f, -8, -0.5f }, { 0.42f, 8, 0.9f, 0.5f, 8 }, { 0.80f, 12, 2.0f, -8, 8 } },
-    .present_every = 100, .snowmen = 12, .gates = 6 },
+    .w = 6.8f, .nramps = 4, .ramps = { { 0.18f, 8, 1.0f, -6.8f, 6.8f }, { 0.42f, 10, 1.5f, -6.8f, -0.4f }, { 0.42f, 8, 0.9f, 0.4f, 6.8f }, { 0.80f, 12, 2.0f, -6.8f, 6.8f } },
+    .present_every = 66, .snowmen = 12, .gates = 10 },
 };
 
 const char *sim_hill_name(int id) { return HILL[id < 0 || id >= HILLS ? 0 : id].name; }
@@ -300,7 +300,7 @@ void sim_build_hill(sim_hill *h, int id) {
       float k = fabsf(h->k[i]);
       bool clear = !NEAR_RAMP(s, 20, 30);
       for (int q = 0; q < h->gates && clear; q++)
-        if (fabsf(h->gate[q].s - s) < 110) clear = false;
+        if (fabsf(h->gate[q].s - s) < 70) clear = false;
       if (clear && k > best) best = k, bs = s;
     }
     if (bs < 0) break;

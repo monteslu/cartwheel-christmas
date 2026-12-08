@@ -153,6 +153,14 @@ void fx_init(cw_node root) {
   cw_node3d_set_position(F.storm, (t3_vec3){ -3, 9, 0 });
 }
 
+/* lumps of snow: up, or flung along dir */
+static void chunk_dir(t3_vec3 at, t3_vec3 dir) {
+  cw_node n = F.chunks[F.chunks_i++ % 6];
+  cw_node_set(n, "direction", cw_val_vec3(dir.x, dir.y, dir.z));
+  burst(n, at);
+}
+static void chunk(t3_vec3 at) { chunk_dir(at, (t3_vec3){ 0, 1, 0 }); }
+
 static void rumble(const sim *s, int who, float lo, float hi, int ms) {
   (void)s;
   if (quiet) return;
@@ -171,14 +179,21 @@ void fx_events(const sim *s) {
       break;
     case EV_HIT:
       play(S.hit, 0.8f, v->x);
-      burst(F.chunks[F.chunks_i++ % 6], (t3_vec3){ v->x, 1.1f, v->z });
+      if (!s->old_throw) { /* a chunk of the snowman's snow flies off the way the ball was going */
+        const snowman *q = &s->p[v->a];
+        chunk_dir((t3_vec3){ v->x - q->hdx * 0.3f, 1.05f, v->z - q->hdz * 0.3f }, (t3_vec3){ q->hdx, 0.9f, q->hdz });
+        chunk((t3_vec3){ v->x - q->hdx * 0.35f, 1.0f, v->z - q->hdz * 0.35f });
+        burst(F.cloud[F.cloud_i++ % 6], (t3_vec3){ v->x - q->hdx * 0.35f, 1.1f, v->z - q->hdz * 0.35f });
+        break;
+      }
+      chunk((t3_vec3){ v->x, 1.1f, v->z });
       burst(F.cloud[F.cloud_i++ % 6], (t3_vec3){ v->x, 1.1f, v->z });
       rumble(s, v->a, 0.35f, 0.5f, 140);
       break;
     case EV_FLOP:
       play(S.flop, 0.9f, v->x);
       burst(F.cloud[F.cloud_i++ % 6], (t3_vec3){ v->x, 0.6f, v->z });
-      burst(F.chunks[F.chunks_i++ % 6], (t3_vec3){ v->x, 0.8f, v->z });
+      chunk((t3_vec3){ v->x, 0.8f, v->z });
       rumble(s, v->a, 0.6f, 0.4f, 260);
       break;
     case EV_REBUILD:
@@ -188,8 +203,15 @@ void fx_events(const sim *s) {
       break;
     case EV_SPLAT:
       play(S.splat, 0.45f, v->x);
+      if (!s->old_throw) { /* a splat a child sees: a puff of powder and lumps where the ball came down */
+        float y = cw_clampf((float)v->c / 100.0f, 0.1f, 2.4f);
+        chunk((t3_vec3){ v->x, y, v->z });
+        burst(F.cloud[F.cloud_i++ % 6], (t3_vec3){ v->x, y, v->z });
+        burst(F.small[F.small_i++ % 6], (t3_vec3){ v->x, 0.1f, v->z });
+        break;
+      }
       burst(F.small[F.small_i++ % 6], (t3_vec3){ v->x, v->a ? 0.6f : 0.1f, v->z });
-      if (v->a) burst(F.chunks[F.chunks_i++ % 6], (t3_vec3){ v->x, 0.6f, v->z });
+      if (v->a) chunk((t3_vec3){ v->x, 0.6f, v->z });
       break;
     case EV_FORT:
       if (v->b == 0) { play(S.splat_big, 0.7f, v->x); burst(F.cloud[F.cloud_i++ % 6], (t3_vec3){ v->x, 0.4f, v->z }); }

@@ -158,6 +158,21 @@
     "note": "romdev: every prop on every hill (trees, snowmen, presents, gates, cabins, lanterns, fences, arches, the podium) placed with its base on the snow; the control lifts every prop (SLED_LIFT=1) and must fail."
   },
   {
+    "name": "sledrace-jump",
+    "script": "tests/sledrace-jump.mjs",
+    "note": "romdev, GL and WebGPU: a race on Lantern Ridge, and the most any racer flew: at least 0.7 s in the air, a metre over the snow under the sled, and a whole turn of the rider and the sled in one trick. The control flattens every kicker (SLED_FLAT=1) and must fail."
+  },
+  {
+    "name": "sledrace-programs",
+    "script": "tests/sledrace-programs.mjs",
+    "note": "romdev, GL and WebGPU: the release cart loaded unseeded (as a player's host loads it), played with a pad through the title, the join, the hill picker and the line-up, a race on each hill to its podium, the graphics preset switched through every one and back each way; fails on any state with no program (cw.three.missing_states), a missing program in the log or the engine's red banner in a frame. Its control (--control) builds the game from the table with one line taken out, which must fail."
+  },
+  {
+    "name": "sledrace-contrast",
+    "script": "tests/sledrace-contrast.mjs",
+    "note": "romdev, GL and WebGPU: every text the game draws (race HUD, countdown, pop-up words, jump sign, prompts, line-up, finish, podium tags and award pills, the course map), as the game's audit notes it (SLED_CONTRAST_AUDIT=1), at 4.5:1 against what it sits on in the frame, 3:1 from 42 px at 1080 lines. The control draws the award pills as they were (SLED_PILL_OLD=1) and must fail."
+  },
+  {
     "name": "sledrace-frametime",
     "script": "tests/sledrace-frametime.mjs",
     "note": "romdev, GL and WebGPU on the integrated GPU: the GPU frame time mid-race against the 60 fps budget: one view on High, four split views on High and on Medium; the control is the same numbers against a tenth of the budget, which must fail."

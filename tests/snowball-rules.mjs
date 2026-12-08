@@ -1,4 +1,4 @@
-// snowball's rules headless (games/snowball/tools/snowball_test.c): determinism, scoring, whole rounds of computer
+// snowball's rules headless (games/snowball/tools/snowball_test.c): determinism, scoring, a throw with nobody ahead going to the nearest snowman, whole rounds of computer
 // snowmen at every level (each ends; nobody is out past the two-second rebuild, outside the yard or inside a wall;
 // every player gets an award), walls packed back up by walking into them, aim help that helps, hard beating easy, no ganging up on a person, gifts coming up near
 // whoever trails; each family with a control that must fail.
@@ -20,5 +20,5 @@ const out = `${r.stdout || ''}${r.stderr || ''}`;
 process.stdout.write(out);
 const controls = (out.match(/^CONTROL .* caught$/gm) || []).length;
 if (r.status !== 0) fail(`snowball rules (exit ${r.status ?? r.signal})`);
-if (controls < 8) fail(`snowball rules: ${controls} controls caught, expected 8`);
+if (controls < 9) fail(`snowball rules: ${controls} controls caught, expected 9`);
 console.log(`ok   snowball rules (${controls} controls caught)`);

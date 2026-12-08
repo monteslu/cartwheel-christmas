@@ -103,7 +103,7 @@ sb_input cpu_think(const sim *s, int me, int level, cpu_mem *m, const bool human
   if (lv < 0) lv = 0;
 
   if (--m->next_think > 0) { in.slide = false; m->held.slide = false; return in; }
-  static const int THINK[3] = { 50, 30, 18 };
+  static const int THINK[3] = { 40, 30, 18 };
   m->next_think = THINK[lv] + (int)(rnd(m) % 8u);
 
   /* a ball coming: slide out of its way, some of the time */
@@ -180,10 +180,10 @@ sb_input cpu_think(const sim *s, int me, int level, cpu_mem *m, const bool human
   /* throw: in reach, nothing in the way, with an aim error by level */
   if (m->hold_ticks == 0) in.ax = in.az = 0;
   static const float ERR[3] = { 0.5f, 0.2f, 0.07f };
-  static const float WANT[3] = { 0.3f, 0.45f, 0.65f };
+  static const float WANT[3] = { 0.55f, 0.5f, 0.65f };
   bool cannon = p->gift == GIFT_CANNON;
-  if (s->state == ST_PLAY && tgt >= 0 && (p->ammo > 0 || cannon) && td < (lv == 0 ? 7.5f : 9.5f) && !blocked(s, p->x, p->z, tx, tz) &&
-      (lv > 0 || p->ammo == MAX_AMMO || td < 4) && rndf(m) < WANT[lv] && m->hold_ticks == 0) {
+  if (s->state == ST_PLAY && tgt >= 0 && (p->ammo > 0 || cannon) && td < (lv == 0 ? 9.0f : 9.5f) && !blocked(s, p->x, p->z, tx, tz) &&
+      (lv > 0 || p->ammo >= MAX_AMMO - 1 || td < 5) && rndf(m) < WANT[lv] && m->hold_ticks == 0) {
     const snowman *q = &s->p[tgt];
     float lead = td / 15.0f;
     float a = cw_atan2(q->z + q->vz * lead - p->z, q->x + q->vx * lead - p->x) + (rndf(m) * 2 - 1) * ERR[lv];

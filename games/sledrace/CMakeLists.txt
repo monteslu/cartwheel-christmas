@@ -10,6 +10,13 @@ cw_add_app(sledrace SOURCES ${SLED_SRC} PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/pro
 cw_add_app(sledrace_auto SOURCES ${SLED_SRC} PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/sledrace.txt PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt TITLE "Sled Dash self-playing" DESCRIPTION "Sled Dash raced by the computer kids." AUTHOR "Luis Montes")
 target_compile_definitions(sledrace_auto PRIVATE SLEDRACE_AUTOPILOT=1)
 add_dependencies(sledrace_auto_pack sledrace_pack)
+# the program gate's control (tests/sledrace-programs.mjs --control): the release game built from a program table with a
+# line taken out, which must show the missing program. Only when SLED_PROGRAMS_CONTROL names that table.
+if(SLED_PROGRAMS_CONTROL)
+  cw_add_app(sledrace_progctl SOURCES ${SLED_SRC} PROGRAMS ${SLED_PROGRAMS_CONTROL} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt TITLE "Sled Dash program control" DESCRIPTION "Sled Dash with a program left out." AUTHOR "Luis Montes")
+  add_dependencies(sledrace_progctl_pack sledrace_pack)
+  target_compile_options(sledrace_progctl PRIVATE -ffp-contract=off -Wall)
+endif()
 foreach(t sledrace sledrace_auto)
   target_compile_options(${t} PRIVATE -ffp-contract=off -Wall)
 endforeach()

@@ -11,16 +11,16 @@ set(EB_SRC src/main.c src/project.c src/view.c src/elves.c src/dress.c src/geo.c
 set(EB_PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/elfbowl.txt)
 set(EB_DESC "Bowl a shiny ornament at ten wobbly elves who tumble, giggle and hop back up. Aim, power and a curve meter for grown-ups, bumpers and an easy roll for little ones. One to four players take turns, with computer bowlers for empty seats. Short or full games.")
 cw_add_app(elfbowl SOURCES ${EB_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt PROGRAMS ${EB_PROGRAMS}
-  ART ${CMAKE_CURRENT_SOURCE_DIR}/art DESCRIPTION "${EB_DESC}" AUTHOR "Luis Montes")
+  ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Jingle Pins" DESCRIPTION "${EB_DESC}" AUTHOR "Luis Montes")
 cw_add_app(elfbowl_auto SOURCES ${EB_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt PROGRAMS ${EB_PROGRAMS}
-  ART ${CMAKE_CURRENT_SOURCE_DIR}/art DESCRIPTION "${EB_DESC}" AUTHOR "Luis Montes")
+  ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Jingle Pins" DESCRIPTION "${EB_DESC}" AUTHOR "Luis Montes")
 target_compile_definitions(elfbowl_auto PRIVATE ELFBOWL_AUTOPILOT=1)
 add_dependencies(elfbowl_auto_pack elfbowl_pack)
 # elfbowl_noprog: tests/elfbowl-programs.mjs's control, the game with one line of its program table left out (only when
 # ELFBOWL_CONTROL_PROGRAMS names that table: tests/elfbowl-programs-control.sh makes it and builds the cart)
 if(ELFBOWL_CONTROL_PROGRAMS)
   cw_add_app(elfbowl_noprog SOURCES ${EB_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt PROGRAMS ${ELFBOWL_CONTROL_PROGRAMS}
-    ART ${CMAKE_CURRENT_SOURCE_DIR}/art DESCRIPTION "${EB_DESC}" AUTHOR "Luis Montes")
+    ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Jingle Pins" DESCRIPTION "${EB_DESC}" AUTHOR "Luis Montes")
   add_dependencies(elfbowl_noprog_pack elfbowl_pack)
 endif()
 if(NOT CW_CART)

@@ -28,7 +28,13 @@ behind the snow walls and the little firs, and walk into a broken wall to pack i
 flops into a pile of snow and builds itself back up two seconds later: nobody is ever out. Whoever has the most
 stars when the time is up wins, and everyone climbs onto the podium for an award.
 
-- One to four people on pads; computer snowmen (Easy, Normal or Hard) fill the other seats.
+- One to four people on pads; computer snowmen (Easy, Normal or Hard) fill the other seats. On the join screen the
+  seats a person does not take already hold Easy computer snowmen, so a child playing alone has three snowmen to throw
+  at; a person who joins takes one over, and up or down on a seat changes its level or empties it. A round never
+  starts with fewer than three snowmen.
+- A throw winds up, lobs a big snowball high over the yard with its shadow on the snow under it and a puff of powder
+  behind, and comes down on the snowman the ring marks (with nobody ahead, it turns to the nearest snowman). A hit
+  rocks the snowman back and knocks a chunk of snow off it; a big snowball knocks it sliding.
 - Each person picks big or small aim help on the ready card, so a young child and a grown-up can play together.
 - The player in the lead wears a crown, and a hit on the crown is worth more. Gifts come up near whoever is behind.
 - Rounds are 1, 1.5 or 2 minutes (Settings). The last 20 seconds are a snow storm with stars worth double.
@@ -68,13 +74,15 @@ Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/e
 ![Sled Dash: four players in split screen on Lantern Ridge](docs/screenshots/sledrace.jpg)
 
 A sledding race down snowy Christmas hills for one to four players, with computer kids in every other sled. Six
-kids race on toboggans, runner sleds, saucers and snow tubes past decorated firs, snowmen, gingerbread houses and
-candy-cane gates, under arches of lights: grab presents and ride through the gates for a burst of speed, fly off the
+kids race on toboggans, runner sleds, saucers and snow tubes down a groomed lane with candy-striped kerbs, between
+candy canes and lamp posts strung with coloured bulbs and bunting, past cheering kids, snowmen, decorated firs and
+gingerbread houses, under an arch of lights every few seconds: grab presents and ride through the gates for a burst of speed, fly off the
 jumps with spins, flips and grabs, and land them for a boost. Three hills (Cocoa Bend on a bright morning with
 candy canes and strings of lights, Pinewood Run through a forest of dressed firs in the golden afternoon, Lantern
 Ridge under paper lanterns at sunset with the giant jump) or the Holiday Cup over all three, and a crowd of kids
 cheering at the finish. Each person gets their own view (side by side for two, in
-quadrants for three and four).
+quadrants for three and four, with a map of the whole hill in the spare quadrant for three); the camera swings out on
+the turns to show each kid's face, and a kid grins back over their shoulder after a boost or a pass.
 
 Kind to young players: the sled goes down the hill by itself, and with the stick let go the steering help follows the
 good line; nobody crashes out (a snowman is a poof of snow, a landing mid-trick a wobble); whoever is behind gets a
@@ -111,14 +119,21 @@ lights it up when you fly through it, snow clouds over the farm.
 - Nothing fails: a present on a roof slides down to the doorstep, a bump only spins the sleigh, and every street ends
   in a celebration with one to three stars. Aim help (Big, Small, Off) curves a near miss into the chimney.
 - Each sleigh shows where its present will land, a star, heart, tree or bell in its colour, turning gold over a
-  chimney or a stocking.
+  chimney or a stocking. With Big aim help a present dropped over the gold marker, or a moment after it moves on,
+  goes where it showed.
+- Presents are big wrapped boxes with a ribbon, in the sleigh's colour, turning as they fall with a trail of
+  sparkles. Every delivery celebrates where it lands: the house swells warm and lights up, stars pop up and fly to the
+  score, which counts it at once, with a chime and a puff of snow. A chimney is the biggest, sparkles pouring out of
+  it; a present on a roof counts as it lands and slides down and hops onto the doorstep.
 - Sleighs never crash into each other or cover one another on screen: two that meet ease apart, one over the other
   or side by side. A snow cloud frosts a sleigh white for a moment.
 - Controls: stick or d-pad to fly, any face button to drop a present.
 
 Tests: `node tests/sleigh-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file sleigh-gates.json`
 (CPU streets on GL and WebGPU, an idle seat, grounding, a newcomer from cues alone, flashes, a five-street soak, the
-frame time of four sleighs over Town Square on High and Very Low).
+frame time of four sleighs over Town Square on High and Very Low, a present's size and a delivery's feedback against
+the v0.6.0 cart, every text at 4.5:1 against what it sits on, and no "no program" banner on any preset through a
+player's whole path).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
 ## License

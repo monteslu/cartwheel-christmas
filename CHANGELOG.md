@@ -2,6 +2,40 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.9.1
+
+- Launchers show every game by its name: Starlight Sleigh's cart had no title and Jingle Pins' cart was titled
+  "elfbowl". The art check now fails a cart with no title or one titled with its id.
+
+## 0.9.0
+
+- **Sled Dash**: the hill dressed for Christmas: candy-striped kerbs and runner tracks down the lane, lamp posts and
+  candy canes with strings of bulbs along the berms, bunting, piles of presents, cheering kids and snowmen, arches over
+  the lane and more presents and candy-cane gates to chase. The chase camera sits closer and higher, swings out on
+  turns and lets the kid climb the frame off a jump; kids grin back over a shoulder after a present, gate, trick or
+  pass. New Blender-built props (snowman, gingerbread house, log cabin, arches, lamp post, trophy, saucer, snow tube).
+  Pop-up words swell in and out instead of fading. Three-player games show a map of the hill in the spare corner.
+  Podium award pills and medal numbers now read clearly. Four views on High stay under 15.5 ms at the 95th percentile.
+  New gates for jumps, missing programs on both renderers and text contrast.
+
+## 0.8.0
+
+- **Snowpal Scramble**: a child playing alone gets three computer snowmen (CPU Easy seats on the join screen, which
+  a person takes over or changes); a round never starts with fewer than three snowmen. The throw winds up and follows
+  through, lobs a bigger ball with a shadow and a powder trail onto the snowman it was thrown at, and splats with
+  lumps; with nobody ahead it turns to the nearest snowman; a lob clears your own wall. A hit rocks the snowman away
+  and knocks snow off; a big ball sends it sliding. Every HUD word reads on snow. New gates for solo play, the throw,
+  missing programs on every preset and text contrast.
+
+## 0.7.0
+
+- **Starlight Sleigh**: dropping a present feels like delivering one: presents twice the size, wrapped in the sleigh's
+  colour, turning with a sparkle trail and a squash on landing; every landing lights the house at once, pops stars that
+  fly to the score and chimes; a chimney landing pours gold sparkles out of the chimney; a roof landing counts at once
+  and slides visibly to the doorstep; a press over the gold marker always lands; prompts on dark pills that read on
+  snow. New gates for the delivery, for a missing-program banner on every preset, and for text contrast.
+- Every game's gates file is checked as a list the engine runner can read.
+
 ## 0.6.0
 
 - **Starlight Sleigh**: sleighs keep a whole sleigh apart and four fly as two neat rows under the house bar; every

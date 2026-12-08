@@ -1,7 +1,7 @@
 // Every release cart carries its launcher art: the manifest's `art` names an
 // icon, a cover, a background, a logo, a title screen and 3 to 6 labelled
 // screenshots, each one in the cart and the shape wasmcart's describeArtProblems
-// expects, with a description and an author beside them.
+// expects, with a title (the game's name, not its id), a description and an author beside them.
 // CONTROL that must fail: the same check on a manifest missing its cover.
 //
 //   node tests/cart-art.mjs [game ...]     (default: every release game)
@@ -26,6 +26,8 @@ function problems(manifest, read) {
   if (!manifest) return ['no manifest.json'];
   if (typeof manifest.description !== 'string' || !manifest.description.trim()) out.push('no description');
   else if (manifest.description.length > 300) out.push(`description is ${manifest.description.length} characters (over 300)`);
+  if (typeof manifest.title !== 'string' || !manifest.title.trim()) out.push('no title');
+  else if (manifest.title === manifest.name) out.push(`title is the cart id ${manifest.name}, not the game's name`);
   if (typeof manifest.author !== 'string' || !manifest.author.trim()) out.push('no author');
   const art = manifest.art;
   if (!art) return [...out, 'no art'];
@@ -62,5 +64,7 @@ if (control) {
   delete art.cover;
   const p = problems({ ...control.manifest, art }, control.read);
   if (!p.some((x) => /cover/.test(x))) { failed++; console.log('FAIL control: a cart with no cover passed'); } else console.log('ok   control: a cart with no cover is caught');
+  const t = problems({ ...control.manifest, title: control.manifest.name }, control.read);
+  if (!t.some((x) => /title/.test(x))) { failed++; console.log('FAIL control: a cart titled with its id passed'); } else console.log('ok   control: a cart titled with its id is caught');
 }
 process.exit(failed ? 1 : 0);

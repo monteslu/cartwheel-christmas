@@ -116,6 +116,40 @@ static int random_flock(sl_world *w, uint32_t seed, int ticks) {
   return bad;
 }
 
+/* A child's press over the gold marker: on every street, a sleigh held at one spot (three heights, two places along the
+ * band), and each time its marker turns gold the child presses `delay` ticks later. Counts the drops and how many
+ * went down a chimney or into a stocking (*roof: how many landed on a roof instead). */
+static int gold_drops(int help, int delay, int *presses, int *roof) {
+  static const float HY[3] = { SL_Y_MIN + 0.3f, 12.5f, SL_Y_MAX - 0.3f }, HX[2] = { -8.0f, -3.0f };
+  int hits = 0;
+  *presses = 0, *roof = 0;
+  for (int street = 0; street < SL_STREETS; street++)
+    for (int a = 0; a < 3; a++)
+      for (int b = 0; b < 2; b++) {
+        sl_start(&W, street, 1, 5 + (uint32_t)street, 0, help);
+        sl_sleigh *s = &W.sleighs[0];
+        s->sx = HX[b], s->sy = HY[a];
+        int was_on = 0, wait = -1;
+        while (!W.done) {
+          sl_input in[SL_MAXP] = { 0 };
+          in[0].mx = (HX[b] - s->sx) * 0.6f, in[0].my = (HY[a] - s->sy) * 0.6f;
+          if (wait == 0) in[0].drop = 1;
+          if (wait >= 0) wait--;
+          sl_tick(&W, in);
+          for (int i = 0; i < W.nevents; i++) {
+            int k = W.events[i].kind;
+            if (k == EV_DROP) (*presses)++; /* a press in the cooldown after another drops nothing */
+            if (k == EV_CHIMNEY || k == EV_STOCKING) hits++;
+            if (k == EV_ROOF) (*roof)++;
+          }
+          int on = s->mark_kind == PS_CHIMNEY || s->mark_kind == PS_STOCKING;
+          if (on && !was_on && wait < 0) wait = delay;
+          was_on = on;
+        }
+      }
+  return hits;
+}
+
 int main(void) {
   /* 1. every street, every player count, CPU seats at each level: the street ends, most houses get a present */
   for (int street = 0; street < SL_STREETS; street++)
@@ -253,6 +287,46 @@ int main(void) {
   }
   printf("four helpers over the busiest street: sleighs overlap on %d of %d ticks\n", busy, ticks);
   CHECK(busy == 0, "four helpers overlap on %d of %d ticks", busy, ticks);
+
+  /* 8. a roof landing counts the moment it touches the roof and lights the house, then slides down to the doorstep */
+  sl_start(&W, 0, 1, 3, 0, 0);
+  {
+    const sl_house *h0 = &W.houses[0];
+    const sl_house_dims *m0 = &SL_DIMS[h0->kind];
+    W.help = 0, W.speed = 0, W.scroll = h0->x - m0->half_w + 0.6f;
+    sl_sleigh *s = &W.sleighs[0];
+    s->sx = -SL_DROP_DX, s->sy = 15 - SL_DROP_DY;
+    sl_input in[SL_MAXP] = { { 0, 0, 1 } };
+    int t_roof = -1, t_door = -1, score_at_roof = -1, lit_at_roof = -1;
+    for (int t = 0; t < 400 && t_door < 0; t++) {
+      sl_tick(&W, in);
+      in[0].drop = 0;
+      for (int i = 0; i < W.nevents; i++) {
+        if (W.events[i].kind == EV_ROOF) t_roof = t, score_at_roof = W.team_score, lit_at_roof = W.houses[0].delivered != 0;
+        if (W.events[i].kind == EV_DOOR) t_door = t;
+      }
+    }
+    printf("a roof landing: counted %d star(s) and lit=%d as it touched the roof, on the doorstep %d ticks later\n", score_at_roof, lit_at_roof, t_door - t_roof);
+    CHECK(t_roof >= 0 && score_at_roof == 1 && lit_at_roof == 1, "a roof landing counts and lights the house at once (score %d, lit %d)", score_at_roof, lit_at_roof);
+    CHECK(t_door > t_roof && t_door - t_roof <= 32, "the present reaches the doorstep %d ticks after the roof", t_door - t_roof);
+    CHECK(W.team_score == 1, "the doorstep arrival adds nothing more (score %d)", W.team_score);
+  }
+  /* 9. a first-time child's presses over the gold marker land, at the default (Big) help: pressing at once, and pressing
+   * a quarter second late (a child's reaction); the control is no help, where the late press misses */
+  {
+    int n0, r0, n1, r1, n2, r2;
+    int h0 = gold_drops(2, 1, &n0, &r0), h1 = gold_drops(2, 15, &n1, &r1), h2 = gold_drops(0, 15, &n2, &r2);
+    printf("presses over the gold marker, Big help: at once %d of %d land (%d on a roof), a quarter second late %d of %d (%d on a roof); no help, late: %d of %d\n",
+           h0, n0, r0, h1, n1, r1, h2, n2);
+    CHECK(n0 > 40 && h0 == n0, "Big help, pressed at once: %d of %d presses over a gold marker land", h0, n0);
+    CHECK(n1 > 40 && h1 == n1, "Big help, pressed a quarter second late: %d of %d land", h1, n1);
+    CONTROL(h2 * 100 < n2 * 97, "with no help a late press over the gold marker misses");
+    sl_gold_lock_off = 1;
+    int n3, r3, h3 = gold_drops(2, 1, &n3, &r3), n4, r4, h4 = gold_drops(2, 15, &n4, &r4);
+    sl_gold_lock_off = 0;
+    printf("the same without keeping to the gold target: at once %d of %d, late %d of %d\n", h3, n3, h4, n4);
+    CONTROL(h3 < n3 && h4 < n4, "without keeping to the gold target some presses over the gold marker miss");
+  }
 
   printf("%s: %d failures, %d controls caught\n", fails ? "FAIL" : "ok", fails, controls);
   return fails ? 1 : 0;

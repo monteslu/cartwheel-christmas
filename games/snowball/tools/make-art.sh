@@ -16,7 +16,7 @@ shot() { node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" "snowball-a
 
 if [ "${1:-}" != --compose-only ]; then
   AUTO="$CARTS/snowball_auto.wasc"; GAME="$CARTS/snowball.wasc"
-  # the cover, the icon and the title (sky above them for the name): the awards, four snowmen cheering on the podium of snow (Red and Blue tie this round, Red on the cover)
+  # the cover, the icon and the title (sky above them for the name): the awards, four snowmen cheering on the podium of snow (this round's winner in the middle)
   PODIUM=(SNOWBALL_SEATS=c1,c2,c1,c0 SNOWBALL_SEED=21 SNOWBALL_ROUND=40 SNOWBALL_NO_HUD=1)
   shot "$AUTO" 2990 "$OUT/stage-cover.png" --size 3840x2160 "${PODIUM[@]}" "SNOWBALL_COVER=0,2.45,9.85,0,2.2,3.95,40"
   shot "$AUTO" 2990 "$OUT/stage-icon.png" --size 3840x2160 "${PODIUM[@]}" "SNOWBALL_COVER=-0.75,2.75,6.45,-0.75,2.65,3.95,40"

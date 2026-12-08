@@ -1,7 +1,10 @@
 sledrace
 
 Code, hills, kids, sleds, snowmen, presents, gates, cabins, lanterns, arches, the podium and every sound and piece of
-music: made by this game's own code and tools (games/sledrace/tools/), MIT like the rest of this repository.
+music: made by this game's own code and tools (games/sledrace/tools/), MIT like the rest of this repository. The
+snowman, gingerbread house, log cabin, arches, lamp post, trophy, saucer and snow tube are built by
+tools/blender/props.py in Blender (GPL-3.0-or-later, https://www.blender.org, used as a tool only: none of its code is
+in the game; the script and its output are MIT).
 
 Kids: sculpted in code by tools/chars/make-kids.mjs with the signed distance modeller of this repository's elfbowl
 game (tools/chars/sdf.mjs, MIT, same author); its glTF writer and texture helpers (gltf-writer.mjs, texlib.mjs) come

@@ -66,6 +66,7 @@ typedef struct sl_house_dims {
   float chim_dz;          /* the chimney's depth offset (the model's -Y), for drawing */
   float door_dx, door_z;  /* the doorstep, for drawing */
   float yard;             /* half the yard's width (a present in it is on the doorstep) */
+  float eave_y, eave_z;   /* the front eave's snow (height, depth toward the camera): where a present sliding off the roof leaves it */
 } sl_house_dims;
 extern const sl_house_dims SL_DIMS[HK_COUNT];
 
@@ -90,6 +91,7 @@ typedef struct sl_bg { int kind, palette; float x, z, scale; } sl_bg;
 typedef enum { PS_FREE, PS_FALL, PS_SLIDE, PS_CHIMNEY, PS_STOCKING, PS_DOOR, PS_POOF } sl_present_state;
 typedef struct sl_present {
   int state, owner, house, stocking, age, glow;
+  int lock;      /* dropped over a gold marker: it keeps to that chimney or stocking (house / stocking) */
   float x, y, vx, vy;
   float z;       /* drawn depth (slides toward the camera off a roof) */
   float spin;
@@ -106,6 +108,7 @@ typedef struct sl_sleigh {
   int mark_kind;     /* PS_* of the outcome (PS_POOF: the street) */
   int mark_target;   /* house or stocking index */
   float arc[12][2];  /* points along the predicted fall, for the dotted arc */
+  int gold_kind, gold_target, gold_age; /* the chimney or stocking the marker last showed gold over, ticks since */
   int narc;
   /* tallies */
   int score, chimneys, stockings, doorsteps, stars, dropped, streak, best_streak;
@@ -114,8 +117,11 @@ typedef struct sl_sleigh {
   float aim_err;
 } sl_sleigh;
 
-typedef enum { EV_CHIMNEY, EV_STOCKING, EV_DOOR, EV_POOF, EV_DROP, EV_BUMP_TREE, EV_BUMP_GOOSE, EV_CLOUD, EV_STAR, EV_TREE_STAR, EV_HOUSE_LIT, EV_STREET_DONE, EV_PERFECT } sl_event_kind;
-typedef struct sl_event { int kind, player, index, streak; float x, y, z; } sl_event;
+/* EV_ROOF: a present touched a roof; it counts (a doorstep, 1 star) and lights the house at once, then slides down and
+ * hops onto the doorstep, where EV_DOOR marks its arrival (a present landing in a yard gives EV_DOOR alone) */
+typedef enum { EV_CHIMNEY, EV_STOCKING, EV_DOOR, EV_POOF, EV_DROP, EV_BUMP_TREE, EV_BUMP_GOOSE, EV_CLOUD, EV_STAR, EV_TREE_STAR, EV_HOUSE_LIT, EV_STREET_DONE, EV_PERFECT, EV_ROOF } sl_event_kind;
+/* arrived: an EV_DOOR of a present that slid down from the roof (counted at EV_ROOF) */
+typedef struct sl_event { int kind, player, index, streak, arrived; float x, y, z; } sl_event;
 
 /* the pad as the rules read it, one seat, one tick */
 typedef struct sl_input { float mx, my; int drop; } sl_input;
@@ -158,4 +164,6 @@ void sl_medals(const sl_world *w, int out[SL_MAXP]);
 float sl_wind_at(const sl_world *w, float x);
 /* 1: sleighs only ease apart and may still cover one another (the rules test's control) */
 extern int sl_apart_soft_only;
+/* 1: a present dropped over a gold marker is not kept to its target (the rules test's control) */
+extern int sl_gold_lock_off;
 #endif

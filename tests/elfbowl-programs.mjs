@@ -22,7 +22,7 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const PRESETS = opt('--presets', 'verylow,low,medium,high,ultra').split(',');
 const LOOK = 90, MAX_FRAMES = 26000;
-const FIELDS = ['shell.screen_now', 'shell.join_kind', 'game.state', 'game.done', 'game.cursor', 'game.nframes', 'game.strikes', 'game.balls', 'cw.three.missing'];
+const FIELDS = ['shell.screen_now', 'shell.join_kind', 'game.state', 'game.done', 'game.cursor', 'game.nframes', 'game.strikes', 'game.balls'];
 
 // the bot: South on the title; on the join screen Up until the first seat is a Hard computer (join_kind 4), then
 // Start; on the setup card Up to the length row, Right to 10 frames, Down to Bowl! and South; in the match nothing
@@ -62,6 +62,11 @@ async function run(app, gpu, preset, dir) {
   const h = await openCart(app, { gpu, seed: null, tag: `prog-${preset}` });
   try {
     await call('wasm', { op: 'command', text: `quality ${preset}` }, h.session);
+    // the title as it first shows (the loading screen, then the alley behind the menu): the engine's fields come with
+    // the first 3D frame
+    await call('frame', { op: 'step', frames: 120 }, h.session);
+    const names = JSON.stringify(await call('wasm', { op: 'debugState' }, h.session));
+    if (!names.includes('cw.three.missing')) throw new Error(`${app}: no cw.three.missing debug field after 120 frames`);
     const looks = [];
     for (let f = LOOK; f <= MAX_FRAMES; f += LOOK) looks.push({ frame: f, fields: ['cw.three.missing'], shot: { path: join(dir, `${app}-${gpu}-${preset}-${String(f).padStart(5, '0')}.png`), crop: { x: 0, y: 0, w: 1920, h: 88 } } });
     const r = await call('input', { op: 'policy', script: BOT, fields: FIELDS, every: 4, maxFrames: MAX_FRAMES, looks }, h.session, { timeoutMs: 3600000 });

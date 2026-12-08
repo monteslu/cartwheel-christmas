@@ -178,6 +178,9 @@ typedef struct house_vis {
   t3_object *root;
   t3_material *glow, *bulb[4];
   float lit;               /* 0..1 as drawn */
+  int cel_tick;            /* V.ticks a present last landed on it (-1: never) */
+  float cel_k;             /* how big that celebration is (a chimney is the biggest) */
+  bool cel_seen;           /* its glow has reached the top since (world_celebrate_delay) */
   t3_color bulb_base[4];
   t3_object *door_pile[8];
   int ndoor;
@@ -217,6 +220,11 @@ static struct {
   cw_node smoke[SL_MAX_HOUSES]; int nsmoke;
   t3_object *kid_arm[64]; int kid_house[64]; float kid_phase[64]; int nkids;
   int built_street, built_seed;
+  /* the chimney fountains: sparkles keep pouring out of a chimney for a moment after a present goes down it */
+  struct { float x, y, z; int sys, age; } fount[12]; int nfount;
+  int present_land[SL_MAX_PRESENTS];  /* ticks since each present landed (its squash), -1 while it falls */
+  int present_state[SL_MAX_PRESENTS];
+  int cel_delay, cel_count;           /* the last landing-to-lit time (ticks), and how many were seen */
   float glow_level, tree_level;
   float lift;
   int ticks;
@@ -564,6 +572,9 @@ static void free_street(void) {
   V.ngrounded = 0;
   V.nboats = 0;
   memset(V.houses, 0, sizeof V.houses);
+  for (int i = 0; i < SL_MAX_HOUSES; i++) V.houses[i].cel_tick = -1;
+  V.nfount = 0;
+  for (int k = 0; k < SL_MAX_PRESENTS; k++) V.present_land[k] = -1, V.present_state[k] = PS_FREE;
   memset(V.trees, 0, sizeof V.trees);
   memset(V.tree_bulbs, 0, sizeof V.tree_bulbs);
   memset(V.tree_lit, 0, sizeof V.tree_lit);
@@ -1105,7 +1116,7 @@ void world_build(const sl_world *w) {
   for (int i = 0; i < w->nwind; i++) make_wind(&w->wind[i]);
   /* presents in flight (a wrap per player, a glowing one for star power) */
   for (int k = 0; k < SL_MAX_PRESENTS; k++) {
-    t3_object *o = place(S, M_PRESENT, 0, -50, 0, 0, 0.75f, NULL, 0, NULL);
+    t3_object *o = place(S, M_PRESENT, 0, -50, 0, 0, WORLD_PRESENT_K, NULL, 0, NULL);
     V.presents[k] = o;
     if (o) o->visible = false;
   }
@@ -1118,7 +1129,12 @@ void world_build(const sl_world *w) {
         for (int k = 0; k < ((t3_mesh *)c)->material_count; k++)
           if (name_is(((t3_mesh *)c)->materials[k], "Wrap")) src = ((t3_mesh *)c)->materials[k];
     }
-    for (int p = 0; p < SL_MAXP && src; p++) V.wrap[p] = recolour(src, PLAYER_COLOR[p]);
+    for (int p = 0; p < SL_MAXP && src; p++) {
+      /* each player's colour, glowing a little of itself so a present reads against the night from across a room */
+      V.wrap[p] = recolour(src, PLAYER_COLOR[p]);
+      V.wrap[p]->emissive = hexc(PLAYER_COLOR[p]), V.wrap[p]->emissive_intensity = 0.45f;
+      V.wrap[p]->version++;
+    }
     if (src) {
       V.wrap_glow = t3_material_clone(src);
       V.wrap_glow->color = hexc(0xFFD34A);
@@ -1158,6 +1174,21 @@ static void burst(int system, float x, float y, float z) {
   cw_particles_burst(node(name), (t3_vec3){ x, y, z }, (t3_vec3){ 0, 1, 0 });
 }
 static void puff(float x, float y, float z) { cw_particles_burst(node("Puffs"), (t3_vec3){ x, y, z }, (t3_vec3){ 0, 1, 0 }); }
+/* a soft sparkle left behind a falling present, and the big sparkles that pour out of a chimney */
+static void trail(float x, float y, float z) { cw_particles_burst(node("Trail"), (t3_vec3){ x, y, z }, (t3_vec3){ 0, 1, 0 }); }
+static void fountain(float x, float y, float z) { cw_particles_burst(node("Fountain"), (t3_vec3){ x, y, z }, (t3_vec3){ 0, 1, 0 }); }
+/* a present landed on house i: its windows, porch and string lights swell warm (k: how big), then settle lit */
+static void celebrate(int i, float k) {
+  if (i < 0 || i >= SL_MAX_HOUSES) return;
+  house_vis *hv = &V.houses[i];
+  hv->cel_tick = V.ticks, hv->cel_k = k, hv->cel_seen = false;
+}
+/* the swell's shape: up over 8 ticks, then down slowly over about a second (a swell, never a flash) */
+static float swell_at(const house_vis *hv) {
+  if (hv->cel_tick < 0) return 0;
+  float t = (float)(V.ticks - hv->cel_tick);
+  return hv->cel_k * (t < 8 ? t / 8.0f : expf(-(t - 8) / 30.0f));
+}
 
 static float ease(float a, float b, float k) { return a + (b - a) * k; }
 
@@ -1168,22 +1199,34 @@ void world_tick(const sl_world *w) {
     const sl_event *e = &w->events[i];
     int sys = e->player >= 0 && e->player < SL_MAXP ? e->player : 4;
     switch (e->kind) {
-    case EV_CHIMNEY: burst(sys, e->x, e->y + 0.3f, e->z); burst(4, e->x, e->y + 0.6f, e->z); break;
+    case EV_CHIMNEY:
+      /* the biggest: sparkles pour up out of the chimney for half a second, snow puffs off the roof, the house swells */
+      burst(sys, e->x, e->y + 0.3f, e->z); burst(4, e->x, e->y + 0.6f, e->z);
+      if (V.nfount < 12) V.fount[V.nfount++] = (typeof(V.fount[0])){ e->x, e->y + 0.2f, e->z, sys, 0 };
+      puff(e->x - 0.9f, e->y - 0.6f, e->z + 0.9f), puff(e->x + 0.9f, e->y - 0.6f, e->z + 0.9f);
+      celebrate(e->index, 1.0f);
+      break;
+    case EV_ROOF:
+      /* on the roof: a puff of snow where it touched, and the house swells warm while it slides down to the door */
+      puff(e->x, e->y + 0.2f, 0.4f), puff(e->x, e->y + 0.2f, 1.2f);
+      celebrate(e->index, 0.7f);
+      break;
     case EV_STOCKING:
       burst(sys, e->x, e->y, 0.4f);
       if (e->index >= 0 && V.stocking_fill[e->index]) V.stocking_fill[e->index]->visible = true, V.stocking_swell[e->index] = 1;
       break;
     case EV_DOOR: {
-      puff(e->x, 0.3f, e->z);
-      burst(sys, e->x, 0.8f, e->z);
+      puff(e->x, 0.3f, e->z), puff(e->x, 0.5f, e->z + 0.6f);
+      burst(sys, e->x, 0.8f, e->z); burst(4, e->x, 1.2f, e->z);
+      if (!e->arrived) celebrate(e->index, 0.7f); /* in the yard (one down from the roof swelled it already) */
       house_vis *hv = e->index >= 0 ? &V.houses[e->index] : NULL;
       if (hv && hv->root && hv->ndoor < 8) {
         /* the present stays on the doorstep: a little pile grows */
         const sl_house *h = &w->houses[e->index];
         const sl_house_dims *d = &SL_DIMS[h->kind];
         int k = hv->ndoor++;
-        float ox = (k % 4 - 1.5f) * 0.42f, oy = (float)(k / 4) * 0.36f;
-        t3_object *o = place(V.street, M_PRESENT, h->x + d->door_dx + ox, 0.2f + oy + (d->door_z > 4 ? 0.0f : 0.0f), d->door_z - 1.5f, (float)k * 0.7f, 0.5f, NULL, 0, NULL);
+        float ox = (k % 4 - 1.5f) * 0.62f, oy = (float)(k / 4) * 0.55f;
+        t3_object *o = place(V.street, M_PRESENT, h->x + d->door_dx + ox, 0.3f + oy, d->door_z - 1.3f, (float)k * 0.7f, 0.8f, NULL, 0, NULL);
         set_present_wrap(o, V.wrap[sys < 4 ? sys : 0]);
         hv->door_pile[k] = o;
       }
@@ -1197,26 +1240,39 @@ void world_tick(const sl_world *w) {
     default: break;
     }
   }
-  /* houses: a lit house's windows swell warm and its string lights come on */
+  /* chimney fountains: a burst every third tick for half a second */
+  for (int i = 0; i < V.nfount; i++) {
+    typeof(V.fount[0]) *f = &V.fount[i];
+    if (f->age % 3 == 0) fountain(f->x, f->y, f->z);
+    if (f->age % 9 == 4) burst(f->sys, f->x, f->y + 0.4f, f->z);
+    if (++f->age > 30) V.fount[i--] = V.fount[--V.nfount];
+  }
+  /* houses: a lit house's windows swell warm and its string lights come on; each present that lands on one swells it
+   * again, warm on the snow in front, then it settles lit */
   float glow = 0;
   for (int i = 0; i < w->nhouses; i++) {
     house_vis *hv = &V.houses[i];
     float want = w->houses[i].delivered ? 1.0f : 0.0f;
-    float before = hv->lit;
-    hv->lit = want > hv->lit ? fminf(want, hv->lit + 1.0f / 24.0f) : hv->lit;
-    if (hv->lit != before) glow = fmaxf(glow, hv->lit);
+    hv->lit = want > hv->lit ? fminf(want, hv->lit + 1.0f / 10.0f) : hv->lit;
+    float sw = swell_at(hv);
+    bool active = hv->cel_tick >= 0 && V.ticks - hv->cel_tick < 200;
+    /* how much light the house gives now, for the flash meter: the settled glow and the swell on top */
+    if (active) glow = fmaxf(glow, fminf(1, 0.6f * hv->lit + 0.4f * sw));
+    if (hv->cel_tick >= 0 && !hv->cel_seen && hv->lit >= 0.9f && sw >= 0.9f * hv->cel_k) {
+      hv->cel_seen = true, V.cel_delay = V.ticks - hv->cel_tick, V.cel_count++;
+    }
     if (hv->glow) {
       /* dark glass until the house gets its present, then warm gold */
       t3_color dark = { 0.035f, 0.045f, 0.09f }, warm = { 1.0f, 0.68f, 0.3f };
       hv->glow->color = (t3_color){ dark.r + (warm.r - dark.r) * hv->lit, dark.g + (warm.g - dark.g) * hv->lit, dark.b + (warm.b - dark.b) * hv->lit };
-      hv->glow->emissive_intensity = 0.02f + 5.4f * hv->lit;
+      hv->glow->emissive_intensity = 0.02f + 5.4f * hv->lit + 5.0f * sw;
       hv->glow->version++;
     }
-    if (hv->porch.id) cw_node_set(hv->porch, "energy", cw_val_float(16.0f * hv->lit));
-    if (hv->window.id) cw_node_set(hv->window, "energy", cw_val_float(10.0f * hv->lit));
-    if (hv->pool) { hv->pool->color = (t3_color){ hv->lit, hv->lit, hv->lit }; hv->pool->version++; }
+    if (hv->porch.id) cw_node_set(hv->porch, "energy", cw_val_float(16.0f * hv->lit + 30.0f * sw));
+    if (hv->window.id) cw_node_set(hv->window, "energy", cw_val_float(10.0f * hv->lit + 16.0f * sw));
+    if (hv->pool) { float l = hv->lit + 0.9f * sw; hv->pool->color = (t3_color){ l, l, l }; hv->pool->version++; }
     for (int b = 0; b < 4; b++)
-      if (hv->bulb[b]) { hv->bulb[b]->emissive_intensity = 7.0f * hv->lit; hv->bulb[b]->version++; }
+      if (hv->bulb[b]) { hv->bulb[b]->emissive_intensity = 7.0f * hv->lit + 6.0f * sw; hv->bulb[b]->version++; }
   }
   V.glow_level = glow;
   /* the big tree lights up when its star is flown through */
@@ -1262,21 +1318,38 @@ void world_tick(const sl_world *w) {
   }
   for (int i = 0; i < V.nboats; i++)
     if (V.boats[i]) t3_object_set_rotation(V.boats[i], 0.03f * sinf(V.ticks * 0.03f + i), V.boats[i]->rotation.y, 0.04f * sinf(V.ticks * 0.025f + i * 2));
-  /* presents in flight */
+  /* presents in flight: big, in the player's colour, turning slowly as they fall with a soft sparkle trail; a squash
+   * where they land; down a roof they slide and hop onto the doorstep */
   for (int k = 0; k < SL_MAX_PRESENTS; k++) {
     t3_object *o = V.presents[k];
     const sl_present *pr = &w->presents[k];
     if (!o) continue;
-    bool show = pr->state == PS_FALL || pr->state == PS_SLIDE || (pr->state == PS_CHIMNEY && pr->age < 14) || (pr->state == PS_POOF && pr->age < 40);
+    if (pr->state != V.present_state[k]) {
+      /* it landed (on a roof, down a chimney, in a stocking, in the snow) or set off: the squash starts */
+      V.present_land[k] = pr->state == PS_FALL || pr->state == PS_FREE ? -1 : 0;
+      V.present_state[k] = pr->state;
+    } else if (V.present_land[k] >= 0) V.present_land[k]++;
+    bool show = pr->state == PS_FALL || pr->state == PS_SLIDE || (pr->state == PS_CHIMNEY && pr->age < 16) || (pr->state == PS_POOF && pr->age < 40);
     o->visible = show;
     if (!show) continue;
     set_present_wrap(o, pr->glow ? V.wrap_glow : V.wrap[pr->owner & 3]);
-    float y = pr->y, z = pr->state == PS_FALL ? 0.2f : pr->z;
-    if (pr->state == PS_CHIMNEY) y -= pr->age * 0.05f;
-    if (pr->state == PS_POOF) y = 0.25f - pr->age * 0.006f;
+    float half = WORLD_PRESENT_SIZE * 0.5f;
+    float y = pr->y + half * 0.85f, z = pr->state == PS_FALL ? 0.2f : pr->z;
+    if (pr->state == PS_CHIMNEY) y = pr->y + half - pr->age * 0.09f; /* sinks into the flue */
+    if (pr->state == PS_POOF) y = 0.25f + half * 0.85f - pr->age * 0.006f;
     t3_object_set_position(o, pr->x, y, z);
-    float spin = pr->state == PS_FALL ? pr->age * 0.12f * (pr->owner & 1 ? 1 : -1) : 0;
-    t3_object_set_rotation(o, spin * 0.4f, spin, spin * 0.25f);
+    float spin = 0, tip = 0;
+    if (pr->state == PS_FALL) spin = pr->age * 0.07f * (pr->owner & 1 ? 1 : -1), tip = 0.25f * sinf(pr->age * 0.11f + k);
+    if (pr->state == PS_SLIDE) tip = pr->age > 16 ? (pr->age - 16) * 0.35f : -0.35f; /* tipped down the slope, then a tumble off the eave */
+    t3_object_set_rotation(o, tip, spin, tip * 0.4f);
+    /* the squash: flattened and wide the moment it lands, back to its shape with a little bounce */
+    float sq = 0, s = WORLD_PRESENT_K;
+    int la = V.present_land[k];
+    if (la >= 0 && la < 14) sq = 0.38f * cosf(la * 0.45f) * expf(-la / 5.0f);
+    if (pr->state == PS_CHIMNEY) s *= fmaxf(0.55f, 1.0f - pr->age / 28.0f);
+    t3_object_set_scale(o, s * (1 + 0.6f * sq), s * (1 - sq), s * (1 + 0.6f * sq));
+    /* the trail: a few soft sparkles every other tick while it falls */
+    if (pr->state == PS_FALL && (pr->age + k) % 2 == 0) trail(pr->x, y, z - 0.3f);
   }
   /* the sleighs */
   for (int p = 0; p < w->players && p < SL_MAXP; p++) {
@@ -1351,4 +1424,6 @@ void world_view(const sl_world *w, float scroll) {
 }
 
 float world_glow_level(void) { return V.glow_level; }
+int world_celebrate_delay(void) { return V.cel_delay; }
+int world_celebrate_count(void) { return V.cel_count; }
 float world_tree_level(void) { return V.tree_level; }

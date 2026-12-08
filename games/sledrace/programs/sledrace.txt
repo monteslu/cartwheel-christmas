@@ -85,3 +85,8 @@ physical+vcol+skin+senv+sheen+l0001+xcsm_plain_skinshade
 basic+instbig
 standard+instbig+senv+icol+l0001+xcsm
 standard+instbig+senv+icol+l0001+xcsm_plain
+# surveyed (tools/programs.mjs): 4 state(s) the runs drew
+standard+vcol+senv+l0001+xcsm_plain
+standard+vcol+instbig+senv+l0001+xcsm_plain
+standard+vcol+senv+l0001+xcsm
+standard+vcol+instbig+senv+l0001+xcsm
