@@ -86,6 +86,30 @@ light, trick combos, and Speedy computer kids.
 
 Codename `sledrace` (`games/sledrace`); credits in [games/sledrace/CREDITS](games/sledrace/CREDITS).
 
+### Starlight Sleigh (`games/sleigh`)
+
+![Starlight Sleigh](docs/screenshots/sleigh.jpg)
+
+Fly a reindeer sleigh over a snowy town at night and drop presents down chimneys, into stockings hung between the
+houses and onto doorsteps. Every house that gets a present lights its windows and its string lights, and the goal is
+a lit street: five neighbourhoods across one night (Maple Lane, Pine Hill, Harbor Row, Town Square, Frosty Farm),
+each adding something new: tall trees and stocking lines, wind off the water, geese and the big town tree whose star
+lights it up when you fly through it, snow clouds over the farm.
+
+- One to four players on one screen; computer helpers (Easy, Normal, Hard) fill any seat, and leave the houses a
+  child is lined up on to the child.
+- Together (the default): one team score and streak. Friendly: each sleigh counts its own and everyone ends with a
+  medal (Chimney Champ, Stocking Star, Super Streak, Star Catcher, Busy Elf, Doorstep Hero).
+- Nothing fails: a present on a roof slides down to the doorstep, a bump only spins the sleigh, and every street ends
+  in a celebration with one to three stars. Aim help (Big, Small, Off) curves a near miss into the chimney.
+- Each sleigh shows where its present will land, a star, heart, tree or bell in its colour, turning gold over a
+  chimney or a stocking.
+- Controls: stick or d-pad to fly, any face button to drop a present.
+
+Tests: `node tests/sleigh-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file sleigh-gates.json`
+(CPU streets on GL and WebGPU, an idle seat, grounding, a newcomer from cues alone, flashes, a five-street soak).
+Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Each game's `CREDITS` lists the licences of its assets.

@@ -1,0 +1,767 @@
+/* sleigh: fly a reindeer sleigh over a snowy town at night and drop presents down chimneys, into stockings and onto
+ * doorsteps. One to four players on one screen; computer helpers fill the seats nobody takes.
+ *
+ * The rules are src/sim.c (plain C, tested headless); the town and everything that moves is src/world.c; the songs
+ * and sounds are synthesised in src/audio.c. This file is the app: the shell (title, join, settings, pause), the
+ * town map, a street, the results, the HUD, the CPU seats pressing their pads, and the debug fields the gates read.
+ *
+ * Game flow inside the shell's play: the town map (pick a street) -> the street (about a minute) -> the street lights
+ * up -> the results (stars; medals for everyone in a friendly street) -> back to the map, the next street picked.
+ *
+ * Builds: sleigh (the game) and sleigh_auto (straight into play with CPU seats, street after street: cart-smoke, the
+ * gates and the art). Test switches (cw_test_env, read from frame 2): SLEIGH_SEATS ("c1,c2", "p,c0": a person on the
+ * next pad or a CPU at a level), SLEIGH_STREET, SLEIGH_SEED, SLEIGH_FRIENDLY, SLEIGH_HELP (0..2), SLEIGH_LIFT (the
+ * grounding control lifts a house), SLEIGH_NOHUD, SLEIGH_AUTOSTREET (the map picks and flies on its own). */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cartwheel/audio.h"
+#include "cartwheel/core.h"
+#include "cartwheel/debug.h"
+#include "cartwheel/input.h"
+#include "cartwheel/pick3d.h"
+#include "cartwheel/project.h"
+#include "cartwheel/prompt.h"
+#include "cartwheel/quality.h"
+#include "cartwheel/render2d.h"
+#include "cartwheel/scene_file.h"
+#include "cartwheel/shell.h"
+#include "cartwheel/ui.h"
+
+#include "audio.h"
+#include "flash_meter.h"
+#include "sim.h"
+#include "world.h"
+
+#define TITLE "Starlight Sleigh"
+
+typedef struct save_data {
+  int8_t stars[SL_STREETS]; /* the best stars on each street (0: never flown) */
+  int32_t presents;         /* every present ever delivered */
+  int32_t streets_flown;
+} save_data;
+
+enum { ST_MAP, ST_PLAY, ST_RESULTS };
+
+static sl_world W;
+static struct {
+  int state, pick, players, state_ticks, ticks;
+  int cpu[SL_MAXP], cpu_level[SL_MAXP];
+  int friendly_setting, help_setting; /* the Settings rows: 0 Together / 1 Friendly; 0 Big, 1 Small, 2 Off */
+  int stars_now, medals[SL_MAXP], new_best;
+  uint32_t seed;
+  int32_t streets_done, total_lit, total_houses, bumps, poofs, drops, chimneys, stockings_filled, doorsteps, stars_caught, trees_lit;
+  int32_t human_drops, first_human_drop_tick;
+  float map_scroll;
+  int nohud, autostreet, art;
+  /* floating stars over each delivery: where, how many, when */
+  struct { float x, y, z; int stars, age, player; } pops[24];
+  int npop;
+  /* the cues a newcomer reads off the screen, per player (debug fields for the newcomer gate) */
+  float cue_dx[SL_MAXP];      /* metres from the marker to the next chimney ahead that has no present (+: ahead) */
+  int32_t cue_on[SL_MAXP];    /* the marker is gold (over a chimney or a stocking) */
+  float cue_sy[SL_MAXP];      /* the sleigh's height */
+  int32_t cue_prompt;         /* the drop prompt is on screen */
+  int32_t grounding_floating;
+  float grounding_worst;
+  float lift;
+} G;
+
+static cw_action a_left, a_right, a_up, a_down, a_drop, a_accept, a_uileft, a_uiright;
+static cw_font font;
+static flash_meter fl_glow, fl_tree, fl_pop;
+
+static const char *const SEAT_NAMES[SL_MAXP] = { "Red", "Blue", "Green", "Purple" };
+static const char *const PLAY_CHOICES[2] = { "Together", "Friendly" };
+static const char *const HELP_CHOICES[3] = { "Big", "Small", "Off" };
+
+static cw_color col_hex(uint32_t h, float a) { return cw_rgba(((h >> 16) & 255) / 255.0f, ((h >> 8) & 255) / 255.0f, (h & 255) / 255.0f, a); }
+static save_data *save(void) { return (save_data *)cw_shell_game_save(); }
+static bool world_ready;
+static void ensure_world(void);
+
+/* ── a street ───────────────────────────────────────────────────────── */
+
+static void start_street(int street) {
+  G.seed = G.seed * 1103515245u + 12345u;
+  const char *seed = cw_test_env("SLEIGH_SEED");
+  uint32_t s = seed ? (uint32_t)atoi(seed) + (uint32_t)street : G.seed;
+  const char *fr = cw_test_env("SLEIGH_FRIENDLY"), *hp = cw_test_env("SLEIGH_HELP");
+  int friendly = fr ? atoi(fr) : G.friendly_setting;
+  int help = hp ? atoi(hp) : 2 - G.help_setting;
+  sl_start(&W, street, G.players, s, friendly, help);
+  for (int p = 0; p < G.players; p++) W.sleighs[p].cpu = G.cpu[p], W.sleighs[p].cpu_level = G.cpu_level[p];
+  world_set_lift(G.lift);
+  world_build(&W);
+  G.grounding_floating = world_grounding(&G.grounding_worst);
+  G.state = ST_PLAY, G.state_ticks = 0, G.npop = 0;
+  G.human_drops = 0, G.first_human_drop_tick = -1;
+  audio_music(1);
+}
+
+static void show_map(int pick) {
+  G.state = ST_MAP, G.state_ticks = 0;
+  G.pick = pick < 0 ? 0 : pick >= SL_STREETS ? SL_STREETS - 1 : pick;
+  /* the map shows the picked street, quietly, with no one flying yet */
+  sl_start(&W, G.pick, 0, 77u + (uint32_t)G.pick, 0, 2);
+  world_build(&W);
+  G.map_scroll = 20;
+  audio_music(0);
+}
+
+static void finish_street(void) {
+  G.state = ST_RESULTS, G.state_ticks = 0;
+  G.stars_now = sl_stars(&W);
+  sl_medals(&W, G.medals);
+  save_data *sv = save();
+  G.new_best = G.stars_now > sv->stars[W.street];
+  if (G.new_best) sv->stars[W.street] = (int8_t)G.stars_now;
+  int delivered = 0;
+  for (int p = 0; p < W.players; p++) delivered += W.sleighs[p].chimneys + W.sleighs[p].stockings + W.sleighs[p].doorsteps;
+  sv->presents += delivered;
+  sv->streets_flown++;
+  cw_shell_save_commit();
+  G.streets_done++;
+  G.total_lit += W.lit, G.total_houses += W.nhouses;
+  audio_music(0);
+}
+
+/* ── the shell ──────────────────────────────────────────────────────── */
+
+static void start(int players, void *user) {
+  (void)user;
+  G.players = players > SL_MAXP ? SL_MAXP : players;
+  for (int p = 0; p < SL_MAXP; p++) {
+    cw_shell_cpu_level lv;
+    G.cpu[p] = p < G.players && cw_shell_seat_cpu(p, &lv);
+    G.cpu_level[p] = G.cpu[p] ? (int)lv : 0;
+  }
+  const char *st = cw_test_env("SLEIGH_STREET");
+  int first = st ? atoi(st) : 0;
+  /* a new player starts on the first street not yet flown; the map lets anyone pick any */
+  if (!st) for (first = 0; first < SL_STREETS - 1 && save()->stars[first] > 0; first++) {}
+  bool everyone_cpu = true;
+  for (int p = 0; p < G.players; p++) everyone_cpu &= G.cpu[p] != 0;
+  if (everyone_cpu || G.autostreet) start_street(first);
+  else show_map(first);
+}
+
+static void players_changed(int players, void *user) {
+  /* someone joined from the pause menu: a new sleigh flies in on the next street; this one keeps its seats */
+  (void)user;
+  int before = G.players;
+  G.players = players > SL_MAXP ? SL_MAXP : players;
+  for (int p = before; p < G.players; p++) {
+    cw_shell_cpu_level lv;
+    G.cpu[p] = cw_shell_seat_cpu(p, &lv);
+    G.cpu_level[p] = G.cpu[p] ? (int)lv : 0;
+    if (G.state == ST_PLAY && p < SL_MAXP) {
+      W.players = G.players;
+      sl_sleigh *s = &W.sleighs[p];
+      memset(s, 0, sizeof *s);
+      s->active = 1, s->sx = SL_X_MIN + 2, s->sy = 16, s->target = -1, s->cpu = G.cpu[p], s->cpu_level = G.cpu_level[p];
+    }
+  }
+  if (G.state == ST_PLAY && G.players != before) world_build(&W); /* the new sleigh's model */
+}
+
+static void pause_item(int index, void *user) {
+  (void)user;
+  if (index == 0) show_map(W.street);
+  else start_street(W.street);
+}
+
+static void shell_sound(cw_shell_sound s, void *user) {
+  (void)user;
+  audio_menu(s == CW_SHELL_SND_MOVE ? 0 : s == CW_SHELL_SND_BACK ? 2 : 1);
+}
+static void shell_screen(cw_shell_screen from, cw_shell_screen to, void *user) {
+  (void)from, (void)user;
+  if (to == CW_SHELL_TITLE) audio_music(0);
+  if (to != CW_SHELL_PLAY) audio_bells(0);
+}
+
+/* the 3D town shows behind every menu */
+static void draw_background(cw_shell_screen screen, cw_vec2 canvas, void *user) { (void)screen, (void)canvas, (void)user; }
+
+static void menu_update(cw_shell_screen screen, void *user) {
+  (void)user;
+  ensure_world();
+  /* the town drifts by behind the title */
+  G.map_scroll += 0.04f;
+  if (W.end_x > 0 && G.map_scroll > W.end_x - 10) G.map_scroll = 10;
+  if (world_ready) world_view(&W, G.map_scroll);
+  static bool started;
+  if (started || screen != CW_SHELL_TITLE) return;
+  const char *seats = cw_test_env("SLEIGH_SEATS");
+#ifdef SLEIGH_AUTO
+  if (!seats) seats = "c1,c2";
+#endif
+  if (!seats) return;
+  int cpu[SL_MAXP], n = 0;
+  for (const char *p = seats; *p && n < SL_MAXP; p++) {
+    if (*p == 'p') cpu[n++] = CW_SHELL_SEAT_PAD;
+    else if (*p == 'c') cpu[n++] = p[1] >= '0' && p[1] <= '2' ? p[1] - '0' : 1;
+  }
+  if (!n) return;
+  started = true;
+  const char *as = cw_test_env("SLEIGH_AUTOSTREET");
+  G.autostreet = as && atoi(as);
+  const char *lift = cw_test_env("SLEIGH_LIFT");
+  G.lift = lift ? (float)atof(lift) : 0;
+  cw_shell_start_seats(n, cpu);
+}
+
+/* the scene's tree is there from the first tick, not in init: the world is made then */
+static void ensure_world(void) {
+  if (world_ready || !cw_scene_app_tree() || !cw_node3d_object(world_node("Level"))) return;
+  world_ready = true;
+  world_init();
+  /* the title's backdrop: Maple Lane, quiet */
+  sl_start(&W, 0, 0, 77, 0, 2);
+  world_build(&W);
+  G.map_scroll = 12;
+  world_view(&W, G.map_scroll);
+}
+
+/* ── one tick ───────────────────────────────────────────────────────── */
+
+static void read_seat(int p, sl_input *in) {
+  if (G.cpu[p] && G.state == ST_PLAY) {
+    sl_input c = sl_cpu(&W, p);
+    cw_action_value v[5] = { { a_left, c.mx < 0 ? -c.mx : 0 }, { a_right, c.mx > 0 ? c.mx : 0 },
+                             { a_up, c.my > 0 ? c.my : 0 }, { a_down, c.my < 0 ? -c.my : 0 }, { a_drop, c.drop ? 1.0f : 0.0f } };
+    cw_input_set_actions(p, v, 5);
+  }
+  in->mx = cw_input_axis(p, a_left, a_right);
+  in->my = cw_input_axis(p, a_down, a_up);
+  in->drop = cw_action_pressed(p, a_drop);
+}
+
+static void update_cues(void) {
+  for (int p = 0; p < W.players && p < SL_MAXP; p++) {
+    const sl_sleigh *s = &W.sleighs[p];
+    float best = 1e9f;
+    for (int i = 0; i < W.nhouses; i++) {
+      const sl_house *h = &W.houses[i];
+      if (h->chimney_hits) continue;
+      float cx = h->x + SL_DIMS[h->kind].chim_dx, d = cx - s->mark_x;
+      /* the next chimney the marker can still reach: ahead of it, or a little behind */
+      if (cx < W.scroll + SL_X_MIN + 2) continue;
+      if (fabsf(d) < fabsf(best) && d > -2.5f) best = d;
+    }
+    G.cue_dx[p] = best > 1e8f ? 0 : best;
+    G.cue_on[p] = s->mark_kind == PS_CHIMNEY || s->mark_kind == PS_STOCKING;
+    G.cue_sy[p] = s->sy;
+  }
+}
+
+static void fixed_update(void *user, double dt) {
+  (void)user, (void)dt;
+  if (!cw_shell_update()) return;
+  G.ticks++, G.state_ticks++;
+  bool any_accept = false;
+  int any_lr = 0;
+  for (int p = 0; p < G.players; p++) {
+    if (G.cpu[p]) continue;
+    if (cw_action_just_pressed(p, a_drop) || cw_action_just_pressed(p, a_accept)) any_accept = true;
+    if (cw_action_just_pressed(p, a_uileft) || cw_action_just_pressed(p, a_left)) any_lr = -1;
+    if (cw_action_just_pressed(p, a_uiright) || cw_action_just_pressed(p, a_right)) any_lr = 1;
+  }
+  if (G.state == ST_MAP) {
+    G.map_scroll += 0.05f;
+    if (G.map_scroll > W.end_x - 10) G.map_scroll = 10;
+    world_view(&W, G.map_scroll);
+    if (any_lr && G.state_ticks > 6) {
+      int np = G.pick + any_lr;
+      if (np >= 0 && np < SL_STREETS) { show_map(np); audio_menu(0); }
+    }
+    if ((any_accept && G.state_ticks > 15) || (G.autostreet && G.state_ticks > 90)) { audio_menu(1); start_street(G.pick); }
+    return;
+  }
+  if (G.state == ST_RESULTS) {
+    world_tick(&W);
+    world_view(&W, W.scroll);
+    bool all_cpu = true;
+    for (int p = 0; p < G.players; p++) all_cpu &= G.cpu[p] != 0;
+    int next = (W.street + 1) % SL_STREETS;
+    if ((any_accept && G.state_ticks > 60) || ((all_cpu || G.autostreet) && G.state_ticks > 300)) {
+      audio_menu(1);
+      if (all_cpu || G.autostreet) start_street(next);
+      else show_map(next);
+    }
+    return;
+  }
+  /* a street */
+  sl_input in[SL_MAXP] = { 0 };
+  for (int p = 0; p < W.players; p++) read_seat(p, &in[p]);
+  sl_tick(&W, in);
+  for (int i = 0; i < W.nevents; i++) {
+    const sl_event *e = &W.events[i];
+    audio_event(e);
+    int stars = e->kind == EV_CHIMNEY ? 3 : e->kind == EV_STOCKING ? 2 : e->kind == EV_DOOR ? 1 : e->kind == EV_STAR ? 2 : e->kind == EV_TREE_STAR ? 5 : 0;
+    if (stars && G.npop < 24) G.pops[G.npop++] = (typeof(G.pops[0])){ e->x, e->y + 1.0f, e->z, stars, 0, e->player };
+    int p = e->player;
+    switch (e->kind) {
+    case EV_CHIMNEY: G.chimneys++; if (p >= 0) cw_input_rumble(p, 0.15f, 0.5f, 120); break;
+    case EV_STOCKING: G.stockings_filled++; if (p >= 0) cw_input_rumble(p, 0.1f, 0.4f, 100); break;
+    case EV_DOOR: G.doorsteps++; break;
+    case EV_POOF: G.poofs++; break;
+    case EV_DROP: G.drops++; if (p >= 0 && !G.cpu[p]) { G.human_drops++; if (G.first_human_drop_tick < 0) G.first_human_drop_tick = W.ticks; } break;
+    case EV_BUMP_TREE: case EV_BUMP_GOOSE: G.bumps++; if (p >= 0) cw_input_rumble(p, 0.6f, 0.3f, 220); break;
+    case EV_CLOUD: if (p >= 0) cw_input_rumble(p, 0.3f, 0.1f, 300); break;
+    case EV_STAR: G.stars_caught++; if (p >= 0) cw_input_rumble(p, 0.1f, 0.6f, 150); break;
+    case EV_TREE_STAR: G.trees_lit++; if (p >= 0) cw_input_rumble(p, 0.2f, 0.7f, 300); break;
+    default: break;
+    }
+  }
+  for (int i = 0; i < G.npop; i++)
+    if (++G.pops[i].age > 70) G.pops[i--] = G.pops[--G.npop];
+  world_tick(&W);
+  world_view(&W, W.scroll);
+  update_cues();
+  float flying = 0;
+  for (int p = 0; p < W.players; p++) flying += 0.25f;
+  audio_bells(W.done ? 0 : fminf(1, flying + 0.25f));
+  if (W.done && W.ticks - W.done_tick > 240) finish_street();
+}
+
+/* ── flash meters, fed each frame from what is drawn ────────────────── */
+
+static void meters(void) {
+  flash_meter_feed(&fl_glow, world_glow_level());
+  flash_meter_feed(&fl_tree, world_tree_level());
+  float pop = 0;
+  for (int i = 0; i < G.npop; i++) {
+    float a = G.pops[i].age < 8 ? G.pops[i].age / 8.0f : G.pops[i].age > 50 ? (70 - G.pops[i].age) / 20.0f : 1;
+    pop = fmaxf(pop, a);
+  }
+  flash_meter_feed(&fl_pop, pop);
+}
+
+/* ── drawing ────────────────────────────────────────────────────────── */
+
+static void text_c(const char *s, float x, float y, float size, cw_color c) {
+  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = cw_rgba(0.05f, 0.04f, 0.15f, 0.85f) };
+  cw_text_metrics m = cw_font_measure(font, s, &st);
+  cw_r2d_text(font, s, cw_v2(x - m.width * 0.5f, y), &st);
+}
+static void text_l(const char *s, float x, float y, float size, cw_color c) {
+  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = cw_rgba(0.05f, 0.04f, 0.15f, 0.85f) };
+  cw_r2d_text(font, s, cw_v2(x, y), &st);
+}
+
+static void star_shape(cw_vec2 c, float r, cw_color fill) {
+  cw_vec2 pts[10];
+  for (int i = 0; i < 10; i++) {
+    float a = -1.5708f + i * 0.6283f, rr = i % 2 ? r * 0.45f : r;
+    pts[i] = cw_v2(c.x + rr * cosf(a), c.y + rr * sinf(a));
+  }
+  cw_r2d_fan(c, pts, 10, true, fill);
+}
+static void heart_shape(cw_vec2 c, float r, cw_color fill) {
+  cw_vec2 pts[40];
+  for (int i = 0; i < 40; i++) {
+    float t = i / 40.0f * 6.2832f;
+    float x = 16 * powf(sinf(t), 3), y = 13 * cosf(t) - 5 * cosf(2 * t) - 2 * cosf(3 * t) - cosf(4 * t);
+    pts[i] = cw_v2(c.x + x * r / 17, c.y - y * r / 17);
+  }
+  cw_r2d_fan(c, pts, 40, true, fill);
+}
+static void tree_shape(cw_vec2 c, float r, cw_color fill) {
+  cw_vec2 a[3] = { cw_v2(c.x, c.y - r), cw_v2(c.x + r * 0.6f, c.y - r * 0.05f), cw_v2(c.x - r * 0.6f, c.y - r * 0.05f) };
+  cw_vec2 b[3] = { cw_v2(c.x, c.y - r * 0.5f), cw_v2(c.x + r * 0.85f, c.y + r * 0.55f), cw_v2(c.x - r * 0.85f, c.y + r * 0.55f) };
+  cw_r2d_polygon(a, 3, fill), cw_r2d_polygon(b, 3, fill);
+  cw_r2d_rect((cw_rect){ c.x - r * 0.15f, c.y + r * 0.55f, r * 0.3f, r * 0.4f }, fill);
+}
+static void bell_shape(cw_vec2 c, float r, cw_color fill) {
+  cw_r2d_circle(cw_v2(c.x, c.y - r * 0.2f), r * 0.55f, 24, fill);
+  cw_vec2 p[4] = { cw_v2(c.x - r * 0.55f, c.y - r * 0.2f), cw_v2(c.x + r * 0.55f, c.y - r * 0.2f), cw_v2(c.x + r * 0.85f, c.y + r * 0.55f), cw_v2(c.x - r * 0.85f, c.y + r * 0.55f) };
+  cw_r2d_polygon(p, 4, fill);
+  cw_r2d_circle(cw_v2(c.x, c.y + r * 0.72f), r * 0.2f, 12, fill);
+}
+static void player_shape(int p, cw_vec2 c, float r, float alpha) {
+  cw_color dark = cw_rgba(0.05f, 0.04f, 0.15f, 0.8f * alpha), fill = col_hex(PLAYER_COLOR[p], alpha);
+  void (*fn)(cw_vec2, float, cw_color) = p == 0 ? star_shape : p == 1 ? heart_shape : p == 2 ? tree_shape : bell_shape;
+  fn(c, r * 1.18f, dark);
+  fn(c, r, fill);
+}
+static void house_icon(cw_vec2 c, float s, bool lit, cw_color wall) {
+  cw_color roof = lit ? cw_rgba(0.95f, 0.97f, 1, 1) : cw_rgba(0.55f, 0.6f, 0.78f, 0.9f);
+  cw_r2d_rect((cw_rect){ c.x - s * 0.42f, c.y - s * 0.1f, s * 0.84f, s * 0.6f }, lit ? wall : cw_rgba(0.2f, 0.24f, 0.4f, 0.85f));
+  cw_vec2 t[3] = { cw_v2(c.x - s * 0.55f, c.y - s * 0.08f), cw_v2(c.x + s * 0.55f, c.y - s * 0.08f), cw_v2(c.x, c.y - s * 0.55f) };
+  cw_r2d_polygon(t, 3, roof);
+  cw_r2d_rect((cw_rect){ c.x + s * 0.18f, c.y - s * 0.5f, s * 0.14f, s * 0.26f }, lit ? cw_rgba(0.75f, 0.3f, 0.25f, 1) : cw_rgba(0.3f, 0.3f, 0.45f, 0.9f));
+  cw_r2d_rect((cw_rect){ c.x - s * 0.12f, c.y + s * 0.05f, s * 0.24f, s * 0.22f }, lit ? cw_rgba(1, 0.85f, 0.45f, 1) : cw_rgba(0.12f, 0.14f, 0.28f, 1));
+}
+static void present_icon(cw_vec2 c, float s, cw_color wrap) {
+  cw_r2d_round_rect((cw_rect){ c.x - s * 0.5f, c.y - s * 0.4f, s, s * 0.85f }, s * 0.08f, 4, wrap);
+  cw_r2d_rect((cw_rect){ c.x - s * 0.08f, c.y - s * 0.4f, s * 0.16f, s * 0.85f }, cw_rgba(1, 0.95f, 0.8f, 1));
+  cw_r2d_rect((cw_rect){ c.x - s * 0.5f, c.y - s * 0.05f, s, s * 0.14f }, cw_rgba(1, 0.95f, 0.8f, 1));
+  cw_r2d_circle(cw_v2(c.x - s * 0.16f, c.y - s * 0.5f), s * 0.14f, 12, cw_rgba(1, 0.95f, 0.8f, 1));
+  cw_r2d_circle(cw_v2(c.x + s * 0.16f, c.y - s * 0.5f), s * 0.14f, 12, cw_rgba(1, 0.95f, 0.8f, 1));
+}
+
+static cw_vec2 project(t3_vec3 p, bool *ok) {
+  float depth = 0;
+  cw_vec2 c = cw_r2d_canvas_size();
+  cw_vec2 s = cw_camera3d_world_to_screen(world_camera(), (cw_rect){ 0, 0, c.x, c.y }, p, &depth);
+  if (ok) *ok = depth > 0;
+  return s;
+}
+
+static void hud_play(cw_vec2 cv, float size) {
+  /* the street's houses as a row of little houses, lit as they get presents */
+  int n = W.nhouses;
+  float iw = fminf(size * 1.5f, cv.x * 0.5f / (float)n), x0 = cv.x * 0.5f - iw * n * 0.5f;
+  cw_r2d_round_rect((cw_rect){ x0 - iw * 0.6f, size * 0.35f, iw * (n + 1.2f), iw * 1.5f }, iw * 0.4f, 8, cw_rgba(0.05f, 0.05f, 0.18f, 0.55f));
+  for (int i = 0; i < n; i++) {
+    const sl_house *h = &W.houses[i];
+    house_icon(cw_v2(x0 + iw * (i + 0.5f), size * 0.35f + iw * 0.8f), iw * 0.85f, h->delivered != 0, cw_rgba(0.95f, 0.55f, 0.35f, 1));
+  }
+  /* the team's presents and streak (together), or each sleigh's (friendly) */
+  char s[48];
+  if (!W.friendly) {
+    present_icon(cw_v2(size * 1.4f, size * 1.4f), size * 1.3f, cw_rgba(0.85f, 0.2f, 0.25f, 1));
+    snprintf(s, sizeof s, "%d", W.team_score);
+    text_l(s, size * 2.4f, size * 0.55f, size * 1.4f, cw_rgba(1, 0.92f, 0.6f, 1));
+    if (W.team_streak >= 2) {
+      snprintf(s, sizeof s, "x%d", W.team_streak);
+      bell_shape(cw_v2(size * 1.4f, size * 3.4f), size * 0.6f, cw_rgba(1, 0.8f, 0.3f, 1));
+      text_l(s, size * 2.2f, size * 2.75f, size * 1.1f, cw_rgba(1, 0.85f, 0.4f, 1));
+    }
+  } else {
+    for (int p = 0; p < W.players; p++) {
+      float x = p < 2 ? size * 1.2f : cv.x - size * 5.5f, y = (p % 2) ? cv.y - size * 2.4f : size * 1.4f;
+      if (p < 2 && p == 1) y = size * 3.6f;
+      if (p >= 2) y = p == 2 ? size * 1.4f : size * 3.6f;
+      player_shape(p, cw_v2(x, y + size * 0.6f), size * 0.75f, 1);
+      snprintf(s, sizeof s, "%d", W.sleighs[p].score);
+      text_l(s, x + size * 1.1f, y - size * 0.05f, size * 1.2f, cw_rgba(1, 1, 1, 1));
+    }
+  }
+  /* each sleigh's own shape above it, so everyone finds theirs */
+  for (int p = 0; p < W.players; p++) {
+    const sl_sleigh *sl = &W.sleighs[p];
+    bool ok;
+    cw_vec2 at = project((t3_vec3){ W.scroll + sl->sx + 0.2f, sl->sy + 3.4f, 0.5f - 0.35f * p }, &ok);
+    if (!ok) continue;
+    player_shape(p, at, size * 0.45f, 0.9f);
+    /* a person's sleigh over a chimney shows the drop button */
+    if (!G.cpu[p] && G.cue_on[p] && !W.done) cw_prompt_action(a_drop, p, cw_v2(at.x - size * 0.5f, at.y - size * 1.9f), size * 1.1f, (cw_color){ 0 });
+  }
+  /* stars popping up where presents land */
+  for (int i = 0; i < G.npop; i++) {
+    float a = G.pops[i].age < 8 ? G.pops[i].age / 8.0f : G.pops[i].age > 50 ? (70 - G.pops[i].age) / 20.0f : 1;
+    bool ok;
+    cw_vec2 at = project((t3_vec3){ G.pops[i].x, G.pops[i].y + G.pops[i].age * 0.03f, G.pops[i].z }, &ok);
+    if (!ok) continue;
+    for (int k = 0; k < G.pops[i].stars && k < 5; k++)
+      star_shape(cw_v2(at.x + (k - (G.pops[i].stars - 1) * 0.5f) * size * 0.9f, at.y), size * 0.45f, cw_rgba(1, 0.85f, 0.3f, a));
+  }
+  /* the controls, while a person has not dropped yet or for the first seconds */
+  bool any_person = false;
+  for (int p = 0; p < W.players; p++) any_person |= !G.cpu[p];
+  G.cue_prompt = any_person && !W.done && (W.ticks < 60 * 8 || G.human_drops < 3);
+  if (G.cue_prompt)
+    cw_prompt_text(font, "{fly_left|fly_right|fly_up|fly_down} fly      {drop} drop a present", -1, cw_v2(cv.x * 0.5f, cv.y - size * 2.2f), size * 1.05f,
+                   (cw_color){ 0 }, CW_ALIGN_CENTER);
+  /* the street's name as it begins */
+  if (W.ticks < 200) {
+    float a = W.ticks < 20 ? W.ticks / 20.0f : W.ticks > 160 ? (200 - W.ticks) / 40.0f : 1;
+    text_c(SL_STREET_NAME[W.street], cv.x * 0.5f, cv.y * 0.22f, size * 2.2f, cw_rgba(1, 0.95f, 0.8f, a));
+  }
+  if (W.done) {
+    float t = (float)(W.ticks - W.done_tick), a = fminf(1, t / 30.0f);
+    text_c(W.lit == W.nhouses ? "Every house got a present!" : "The street is lit!", cv.x * 0.5f, cv.y * 0.24f, size * 2.0f, cw_rgba(1, 0.92f, 0.55f, a));
+  }
+}
+
+static void hud_results(cw_vec2 cv, float size) {
+  cw_rect panel = { cv.x * 0.5f - size * 15, cv.y * 0.16f, size * 30, size * 17 };
+  cw_r2d_round_rect(panel, size * 0.8f, 10, cw_rgba(0.06f, 0.06f, 0.2f, 0.78f));
+  float cx = cv.x * 0.5f;
+  text_c(SL_STREET_NAME[W.street], cx, panel.y + size * 0.7f, size * 1.7f, cw_rgba(1, 0.95f, 0.8f, 1));
+  /* stars: the street's, filled one by one */
+  for (int k = 0; k < 3; k++) {
+    float show = (G.state_ticks - 20 - k * 25) / 12.0f;
+    cw_vec2 c = cw_v2(cx + (k - 1) * size * 3.2f, panel.y + size * 4.4f);
+    star_shape(c, size * 1.45f, cw_rgba(0.2f, 0.22f, 0.4f, 1));
+    if (k < G.stars_now && show > 0) star_shape(c, size * 1.3f * fminf(1, show), cw_rgba(1, 0.82f, 0.28f, 1));
+  }
+  char s[64];
+  /* the houses lit, as pictures and a count */
+  snprintf(s, sizeof s, "%d / %d", W.lit, W.nhouses);
+  house_icon(cw_v2(cx - size * 2.2f, panel.y + size * 7.6f), size * 1.6f, true, cw_rgba(0.95f, 0.55f, 0.35f, 1));
+  text_l(s, cx - size * 1.0f, panel.y + size * 6.9f, size * 1.4f, cw_rgba(1, 1, 1, 1));
+  if (!W.friendly) {
+    present_icon(cw_v2(cx - size * 2.2f, panel.y + size * 10.0f), size * 1.3f, cw_rgba(0.85f, 0.2f, 0.25f, 1));
+    snprintf(s, sizeof s, "%d", W.team_score);
+    text_l(s, cx - size * 1.0f, panel.y + size * 9.3f, size * 1.4f, cw_rgba(1, 0.92f, 0.6f, 1));
+    /* every sleigh with its own tally of presents */
+    for (int p = 0; p < W.players; p++) {
+      float x = cx + (p - (W.players - 1) * 0.5f) * size * 6;
+      player_shape(p, cw_v2(x - size * 1.0f, panel.y + size * 13.2f), size * 0.7f, 1);
+      snprintf(s, sizeof s, "%d", W.sleighs[p].chimneys + W.sleighs[p].stockings + W.sleighs[p].doorsteps);
+      text_l(s, x - size * 0.1f, panel.y + size * 12.5f, size * 1.2f, cw_rgba(1, 1, 1, 1));
+    }
+  } else {
+    /* a medal for everyone */
+    for (int p = 0; p < W.players; p++) {
+      float y = panel.y + size * (9.6f + p * 1.7f);
+      player_shape(p, cw_v2(cx - size * 8.5f, y + size * 0.6f), size * 0.65f, 1);
+      cw_r2d_circle(cw_v2(cx - size * 6.6f, y + size * 0.6f), size * 0.6f, 24, cw_rgba(1, 0.8f, 0.3f, 1));
+      star_shape(cw_v2(cx - size * 6.6f, y + size * 0.6f), size * 0.4f, cw_rgba(0.8f, 0.45f, 0.1f, 1));
+      text_l(G.medals[p] >= 0 ? SL_MEDAL[G.medals[p]] : "", cx - size * 5.4f, y, size * 1.05f, cw_rgba(1, 0.92f, 0.6f, 1));
+      snprintf(s, sizeof s, "%d", W.sleighs[p].score);
+      text_l(s, cx + size * 6.5f, y, size * 1.05f, cw_rgba(1, 1, 1, 1));
+    }
+  }
+  if (G.state_ticks > 60) {
+    bool all_cpu = true;
+    for (int p = 0; p < G.players; p++) all_cpu &= G.cpu[p] != 0;
+    if (!all_cpu) cw_prompt_text(font, "{drop} next street", -1, cw_v2(cx, panel.y + panel.h - size * 1.9f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  }
+}
+
+static void street_icon(int i, cw_vec2 c, float s) {
+  switch (i) {
+  case 0: house_icon(c, s, true, cw_rgba(0.3f, 0.65f, 0.7f, 1)); break;
+  case 1: tree_shape(cw_v2(c.x - s * 0.3f, c.y), s * 0.5f, cw_rgba(0.2f, 0.6f, 0.35f, 1)); tree_shape(cw_v2(c.x + s * 0.3f, c.y + s * 0.1f), s * 0.42f, cw_rgba(0.25f, 0.7f, 0.4f, 1)); break;
+  case 2: {
+    cw_r2d_rect((cw_rect){ c.x - s * 0.16f, c.y - s * 0.4f, s * 0.32f, s * 0.8f }, cw_rgba(0.9f, 0.25f, 0.3f, 1));
+    cw_r2d_rect((cw_rect){ c.x - s * 0.16f, c.y - s * 0.1f, s * 0.32f, s * 0.16f }, cw_rgba(1, 1, 1, 1));
+    cw_r2d_circle(cw_v2(c.x, c.y - s * 0.5f), s * 0.16f, 16, cw_rgba(1, 0.9f, 0.5f, 1));
+    cw_r2d_rect((cw_rect){ c.x - s * 0.6f, c.y + s * 0.4f, s * 1.2f, s * 0.12f }, cw_rgba(0.3f, 0.45f, 0.85f, 1));
+    break;
+  }
+  case 3: tree_shape(c, s * 0.62f, cw_rgba(0.2f, 0.6f, 0.35f, 1)); star_shape(cw_v2(c.x, c.y - s * 0.66f), s * 0.18f, cw_rgba(1, 0.85f, 0.3f, 1)); break;
+  default: {
+    cw_r2d_rect((cw_rect){ c.x - s * 0.45f, c.y - s * 0.1f, s * 0.9f, s * 0.55f }, cw_rgba(0.8f, 0.2f, 0.18f, 1));
+    cw_vec2 r[5] = { cw_v2(c.x - s * 0.55f, c.y - s * 0.08f), cw_v2(c.x - s * 0.35f, c.y - s * 0.4f), cw_v2(c.x, c.y - s * 0.55f), cw_v2(c.x + s * 0.35f, c.y - s * 0.4f), cw_v2(c.x + s * 0.55f, c.y - s * 0.08f) };
+    cw_r2d_polygon(r, 5, cw_rgba(0.95f, 0.97f, 1, 1));
+    cw_r2d_rect((cw_rect){ c.x - s * 0.15f, c.y + s * 0.1f, s * 0.3f, s * 0.35f }, cw_rgba(1, 1, 1, 1));
+    break;
+  }
+  }
+}
+
+static void hud_map(cw_vec2 cv, float size) {
+  text_c("Pick a street", cv.x * 0.5f, cv.y * 0.1f, size * 1.6f, cw_rgba(1, 0.95f, 0.8f, 1));
+  float cw = size * 7.2f, gap = size * 0.8f, x0 = cv.x * 0.5f - (cw * SL_STREETS + gap * (SL_STREETS - 1)) * 0.5f;
+  for (int i = 0; i < SL_STREETS; i++) {
+    bool sel = i == G.pick;
+    float lift = sel ? size * 0.7f : 0;
+    cw_rect r = { x0 + i * (cw + gap), cv.y * 0.32f - lift, cw, size * 9.5f };
+    if (sel) cw_r2d_round_rect((cw_rect){ r.x - size * 0.25f, r.y - size * 0.25f, r.w + size * 0.5f, r.h + size * 0.5f }, size * 0.8f, 8, cw_rgba(1, 0.82f, 0.3f, 0.95f));
+    cw_r2d_round_rect(r, size * 0.6f, 8, sel ? cw_rgba(0.1f, 0.12f, 0.36f, 0.95f) : cw_rgba(0.06f, 0.07f, 0.22f, 0.8f));
+    street_icon(i, cw_v2(r.x + r.w * 0.5f, r.y + size * 3.0f), size * 3.2f);
+    text_c(SL_STREET_NAME[i], r.x + r.w * 0.5f, r.y + size * 5.3f, size * 0.95f, cw_rgba(1, 1, 1, 1));
+    int got = save()->stars[i];
+    for (int k = 0; k < 3; k++) {
+      cw_vec2 c = cw_v2(r.x + r.w * 0.5f + (k - 1) * size * 1.7f, r.y + size * 7.8f);
+      star_shape(c, size * 0.7f, cw_rgba(0.25f, 0.27f, 0.45f, 1));
+      if (k < got) star_shape(c, size * 0.6f, cw_rgba(1, 0.82f, 0.28f, 1));
+    }
+  }
+  cw_prompt_text(font, "{fly_left|fly_right} pick      {drop} fly!", -1, cw_v2(cv.x * 0.5f, cv.y * 0.32f + size * 11.0f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+}
+
+/* the title items: how to play (pictures) and credits */
+static void draw_page(int index, cw_vec2 cv, void *user) {
+  (void)user;
+  float size = cv.y * 0.034f;
+  cw_r2d_round_rect((cw_rect){ cv.x * 0.12f, cv.y * 0.1f, cv.x * 0.76f, cv.y * 0.75f }, size, 10, cw_rgba(0.05f, 0.06f, 0.2f, 0.85f));
+  if (index == 0) {
+    text_c("How to play", cv.x * 0.5f, cv.y * 0.13f, size * 1.6f, cw_rgba(1, 0.95f, 0.8f, 1));
+    float y = cv.y * 0.28f;
+    cw_prompt_text(font, "{fly_left|fly_right|fly_up|fly_down} fly your sleigh", -1, cw_v2(cv.x * 0.5f, y), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+    cw_prompt_text(font, "{drop} drop a present", -1, cw_v2(cv.x * 0.5f, y + size * 2.4f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+    float row = y + size * 5.4f;
+    house_icon(cw_v2(cv.x * 0.32f, row + size), size * 2.2f, true, cw_rgba(0.3f, 0.65f, 0.7f, 1));
+    for (int k = 0; k < 3; k++) star_shape(cw_v2(cv.x * 0.32f + (k - 1) * size * 1.1f, row + size * 3.2f), size * 0.5f, cw_rgba(1, 0.82f, 0.28f, 1));
+    text_c("chimney", cv.x * 0.32f, row + size * 4.1f, size, cw_rgba(1, 1, 1, 1));
+    player_shape(0, cw_v2(cv.x * 0.5f, row + size), size * 1.2f, 1);
+    for (int k = 0; k < 2; k++) star_shape(cw_v2(cv.x * 0.5f + (k - 0.5f) * size * 1.1f, row + size * 3.2f), size * 0.5f, cw_rgba(1, 0.82f, 0.28f, 1));
+    text_c("stocking", cv.x * 0.5f, row + size * 4.1f, size, cw_rgba(1, 1, 1, 1));
+    present_icon(cw_v2(cv.x * 0.68f, row + size), size * 1.8f, cw_rgba(0.85f, 0.2f, 0.25f, 1));
+    star_shape(cw_v2(cv.x * 0.68f, row + size * 3.2f), size * 0.5f, cw_rgba(1, 0.82f, 0.28f, 1));
+    text_c("doorstep", cv.x * 0.68f, row + size * 4.1f, size, cw_rgba(1, 1, 1, 1));
+    text_c("Light up every house!", cv.x * 0.5f, row + size * 6.2f, size * 1.2f, cw_rgba(1, 0.9f, 0.5f, 1));
+  } else {
+    text_c("Credits", cv.x * 0.5f, cv.y * 0.13f, size * 1.6f, cw_rgba(1, 0.95f, 0.8f, 1));
+    static const char *const L[] = {
+      "Made with the cartwheel engine (MIT)",
+      "Models made for this game in Blender",
+      "Songs: our arrangements of two traditional carols",
+      "Font: Fredoka (SIL Open Font License)",
+      "Flash meter from the cartwheel starter (MIT)",
+    };
+    for (int i = 0; i < 5; i++) text_c(L[i], cv.x * 0.5f, cv.y * 0.27f + i * size * 2.0f, size, cw_rgba(1, 1, 1, 1));
+  }
+}
+
+/* a keyboard player reads the pad's glyphs (the keyboard is pad 0 on every host) */
+static void prompts_as_pad(void) {
+  static bool as_pad[CW_INPUT_MAX_PLAYERS];
+  for (int p = 0; p < CW_INPUT_MAX_PLAYERS; p++) {
+    if (as_pad[p] && cw_prompt_device_of(p) == CW_PROMPT_PAD) cw_prompt_force_device(p, CW_PROMPT_NONE);
+    as_pad[p] = false;
+    cw_prompt_device d = cw_prompt_device_of(p);
+    if (d == CW_PROMPT_KEYBOARD || d == CW_PROMPT_MOUSE) cw_prompt_force_device(p, CW_PROMPT_PAD), as_pad[p] = true;
+  }
+}
+
+static void render(void *user, double alpha) {
+  (void)user, (void)alpha;
+  cw_quality_auto_measure(cw_shell_hud_shown());
+  meters();
+  prompts_as_pad();
+  if (cw_shell_hud_shown() && !G.nohud && !G.art) {
+    cw_r2d_begin(NULL);
+    cw_vec2 cv = cw_r2d_canvas_size();
+    float size = cv.y * 0.034f;
+    if (G.state == ST_PLAY) hud_play(cv, size);
+    else if (G.state == ST_RESULTS) hud_results(cv, size);
+    else hud_map(cv, size);
+    cw_r2d_end();
+  }
+  cw_shell_draw();
+}
+
+/* ── debug requests ─────────────────────────────────────────────────── */
+
+static int want_street = -1;
+static void cmd_street(int argc, const char **argv, cw_reply *r) {
+  want_street = argc > 1 ? atoi(argv[1]) : 0;
+  cw_reply_printf(r, "{\"street\":%d}", want_street);
+}
+static void cmd_grounding(int argc, const char **argv, cw_reply *r) {
+  (void)argc, (void)argv;
+  float worst = 0;
+  int n = world_grounding(&worst);
+  cw_reply_printf(r, "{\"floating\":%d,\"worst\":%.3f}", n, worst);
+}
+static void cmd_dims(int argc, const char **argv, cw_reply *r) {
+  (void)argc, (void)argv;
+  char rep[512];
+  int bad = world_dims_check(rep, sizeof rep);
+  cw_reply_printf(r, "{\"bad\":%d,\"report\":\"%s\"}", bad, rep);
+}
+/* art staging: hide the HUD and hold the scroll still at x (screenshots for the launcher art) */
+static void cmd_art(int argc, const char **argv, cw_reply *r) {
+  G.art = argc > 1 ? atoi(argv[1]) : 1;
+  world_set_markers(G.art < 2); /* art 2: no markers either */
+  cw_reply_printf(r, "{\"art\":%d}", G.art);
+}
+/* artcam px py pz tx ty tz (x relative to the scroll), or artcam off */
+static void cmd_artcam(int argc, const char **argv, cw_reply *r) {
+  if (argc >= 7) world_set_camera(true, (t3_vec3){ (float)atof(argv[1]), (float)atof(argv[2]), (float)atof(argv[3]) }, (t3_vec3){ (float)atof(argv[4]), (float)atof(argv[5]), (float)atof(argv[6]) });
+  else world_set_camera(false, (t3_vec3){ 0 }, (t3_vec3){ 0 });
+  cw_reply_printf(r, "{\"artcam\":%d}", argc >= 7);
+}
+
+static void init(void *user) {
+  (void)user;
+  cw_project_load_input();
+  a_left = cw_action_find("fly_left"), a_right = cw_action_find("fly_right");
+  a_up = cw_action_find("fly_up"), a_down = cw_action_find("fly_down"), a_drop = cw_action_find("drop");
+  cw_quality_auto(true, 0);
+  static const cw_shell_setting rows[2] = {
+    { "Play", "play", &G.friendly_setting, PLAY_CHOICES, 2 },
+    { "Aim help", "help", &G.help_setting, HELP_CHOICES, 3 },
+  };
+  cw_shell_desc d = {
+    .title = TITLE,
+    .subtitle = "deliver a present to every house",
+    .max_players = SL_MAXP,
+    .shared_screen = true,
+    .cpu_seats = true,
+    .game_save_size = sizeof(save_data),
+    .game_save_version = 1,
+    .start = start,
+    .players_changed = players_changed,
+    .pause_items = { "Town map", "Fly this street again" },
+    .pause_item = pause_item,
+    .settings_items = rows,
+    .settings_item_count = 2,
+    .sound = shell_sound,
+    .screen_changed = shell_screen,
+    .draw_background = draw_background,
+    .title_items = { "How to play", "Credits" },
+    .draw_page = draw_page,
+    .menu_update = menu_update,
+    .accent = { 1, 0.82f, 0.3f, 1 },
+  };
+  for (int p = 0; p < SL_MAXP; p++) d.seat_names[p] = SEAT_NAMES[p], d.seat_colors[p] = col_hex(PLAYER_COLOR[p], 1);
+  font = cw_font_load("fonts/Fredoka-Bold.ttf", NULL);
+  d.font = font;
+  cw_shell_init(&d);
+  a_accept = cw_action_find("ui_accept"), a_uileft = cw_action_find("ui_left"), a_uiright = cw_action_find("ui_right");
+  audio_init();
+  G.seed = 20261224u;
+  cw_debug_i32("sl.state", &G.state);
+  cw_debug_i32("sl.street", &W.street);
+  cw_debug_i32("sl.players", &W.players);
+  cw_debug_i32("sl.ticks", &W.ticks);
+  cw_debug_f32("sl.scroll", &W.scroll);
+  cw_debug_f32("sl.end", &W.end_x);
+  cw_debug_i32("sl.done", &W.done);
+  cw_debug_i32("sl.lit", &W.lit);
+  cw_debug_i32("sl.houses", &W.nhouses);
+  cw_debug_i32("sl.chimney_houses", &W.chimney_houses);
+  cw_debug_i32("sl.score", &W.team_score);
+  cw_debug_u32("sl.hash", &W.hash);
+  cw_debug_i32("sl.stars", &G.stars_now);
+  cw_debug_i32("sl.streets_done", &G.streets_done);
+  cw_debug_i32("sl.total_lit", &G.total_lit);
+  cw_debug_i32("sl.total_houses", &G.total_houses);
+  cw_debug_i32("sl.drops", &G.drops);
+  cw_debug_i32("sl.human_drops", &G.human_drops);
+  cw_debug_i32("sl.chimneys", &G.chimneys);
+  cw_debug_i32("sl.stockings", &G.stockings_filled);
+  cw_debug_i32("sl.doorsteps", &G.doorsteps);
+  cw_debug_i32("sl.poofs", &G.poofs);
+  cw_debug_i32("sl.bumps", &G.bumps);
+  cw_debug_i32("sl.stars_caught", &G.stars_caught);
+  cw_debug_i32("sl.trees_lit", &G.trees_lit);
+  cw_debug_i32("sl.pick", &G.pick);
+  cw_debug_i32("sl.grounding_floating", &G.grounding_floating);
+  cw_debug_f32("sl.grounding_worst", &G.grounding_worst);
+  cw_debug_f32_array("cue.dx", G.cue_dx, SL_MAXP);
+  cw_debug_field("cue.on", G.cue_on, CW_DBG_I32, SL_MAXP);
+  cw_debug_f32_array("cue.sy", G.cue_sy, SL_MAXP);
+  cw_debug_i32("cue.prompt", &G.cue_prompt);
+  cw_debug_command("street", "street <n>: fly street n (0..4) now", cmd_street);
+  cw_debug_command("grounding", "grounding: how many houses, trees, lamps, fences and posts float above the ground", cmd_grounding);
+  cw_debug_command("dims", "dims: the house models' marks against the rules' table", cmd_dims);
+  cw_debug_command("art", "art <0|1>: hide the HUD for launcher art", cmd_art);
+  cw_debug_command("artcam", "artcam px py pz tx ty tz | off: a camera for launcher art (x relative to the scroll)", cmd_artcam);
+  flash_meter_init(&fl_glow, "glow");
+  flash_meter_init(&fl_tree, "tree");
+  flash_meter_init(&fl_pop, "pop");
+  flash_meter_register(&fl_glow);
+  flash_meter_register(&fl_tree);
+  flash_meter_register(&fl_pop);
+}
+
+static void tick_hook(void *user, double dt) {
+  ensure_world();
+  /* a street asked for by the debug channel starts here, a tick after the request */
+  if (want_street >= 0 && cw_shell_hud_shown()) { start_street(want_street); want_street = -1; }
+  const char *nh = cw_test_env("SLEIGH_NOHUD");
+  G.nohud = nh && atoi(nh);
+  fixed_update(user, dt);
+}
+
+cw_app_desc cw_main(int argc, char **argv) {
+  (void)argc, (void)argv;
+  cw_scene_register_builtin_types();
+  static cw_app_desc app = { .width = 1920, .height = 1080, .debug = true, .init = init, .fixed_update = tick_hook, .render = render };
+  cw_project_apply_app(&app);
+  app.save = cw_shell_save_region();
+  app.save_size = cw_shell_save_region_size();
+  return cw_scene_app("main.cwscene", &app);
+}

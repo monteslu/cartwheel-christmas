@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Starlight Sleigh's launcher art, all from the game's own frames: the sleigh_auto CART through romdev
+# (scripts/romdev-shot.mjs; no native game runs for the art), inside the GPU suite lock.
+#   - the key frame: four sleighs over a lit Town Square, the HUD and the markers hidden (`art 2`), a camera brought in
+#     close on the sleighs (`artcam`), 3840x2160: the cover (its middle cropped to 2:3), the background and the title
+#   - the icon: a close frame of one sleigh and its reindeer, cropped square
+#   - the screenshots: whole frames as a player sees them, HUD and all, on four streets
+#   - the logo: the game's name set in its own font (Fredoka, assets/fonts) with a star
+#   - docs/screenshots/sleigh.jpg (1600x900) for the README
+#   games/sleigh/tools/make-art.sh [--compose-only]   (--compose-only: the frames already in out/art/sleigh)
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+OUT="$ROOT/out/art/sleigh"; ART="$ROOT/games/sleigh/art"; FONT="$ROOT/games/sleigh/assets/fonts/Fredoka-Bold.ttf"
+CART="$ROOT/build/cart-wgpu/carts/sleigh_auto.wasc"
+mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
+shot() { # <frames> <out> [args...]
+  node "$ROOT/scripts/romdev-shot.mjs" "$CART" "$@"
+}
+if [ "${1:-}" != --compose-only ]; then
+  [ -f "$CART" ] || { echo "no $CART: scripts/build.sh sleigh_auto" >&2; exit 1; }
+  if [ -z "${CW_SUITE_LOCK_HELD:-}" ]; then
+    exec node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" sleigh-art "$0" "$@"
+  fi
+  SEATS=SLEIGH_SEATS=c2,c1,c2,c1
+  # the key frame (cover, background, title)
+  shot "${SLEIGH_ART_KEY:-1640}" "$OUT/key.png" --size 3840x2160 --cmd "art 2" --cmd "artcam ${SLEIGH_ART_CAM:--2 15 20 -1.5 11.5 0}" \
+    $SEATS SLEIGH_SEED=5 SLEIGH_STREET=3
+  # the icon: one sleigh close up
+  shot "${SLEIGH_ART_ICON:-700}" "$OUT/icon.png" --size 2880x1620 --cmd "art 2" --cmd "artcam ${SLEIGH_ART_ICON_CAM:--4 15 9 -4 13.5 0}" \
+    SLEIGH_SEATS=c1 SLEIGH_SEED=3 SLEIGH_STREET=0
+  # screenshots as a player sees them
+  shot 1500 "$OUT/shot-1.png" $SEATS SLEIGH_SEED=3 SLEIGH_STREET=0
+  shot 1900 "$OUT/shot-2.png" $SEATS SLEIGH_SEED=5 SLEIGH_STREET=3
+  shot 1700 "$OUT/shot-3.png" SLEIGH_SEATS=c1,c2 SLEIGH_SEED=9 SLEIGH_STREET=2
+  shot 2100 "$OUT/shot-4.png" SLEIGH_SEATS=c2,c0,c1 SLEIGH_SEED=7 SLEIGH_STREET=4 SLEIGH_FRIENDLY=1
+fi
+# the logo: the name in the game's font, cream with a gold glow and a dark outline
+convert -size 2400x600 xc:none -font "$FONT" -pointsize 300 -gravity center \
+  -stroke '#141a3a' -strokewidth 36 -fill '#141a3a' -annotate +0+20 'Starlight Sleigh' \
+  -stroke none -fill '#FFE7A0' -annotate +0+20 'Starlight Sleigh' -trim +repage \
+  \( +clone -background '#FFC94A' -shadow 70x14+0+0 \) +swap -background none -layers merge +repage "$ART/logo.png"
+convert "$OUT/key.png" -resize 1920x1080! -quality 90 "$ART/background.jpg"
+convert "$OUT/key.png" -resize 1920x1080! \( "$ART/logo.png" -resize 1300x \) -gravity north -geometry +0+70 -composite -quality 90 "$ART/title.jpg"
+convert "$OUT/key.png" -gravity center -crop 1440x2160+0+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
+"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
+convert "$OUT/icon.png" -gravity center -crop 1300x1300+0+0 +repage -resize 512x512! "$ART/icon.png"
+for i in 1 2 3 4; do convert "$OUT/shot-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$i.jpg"; done
+convert "$OUT/shot-2.png" -resize 1600x900! -quality 85 "$ROOT/docs/screenshots/sleigh.jpg"
+cat > "$ART/art.json" <<'EOF'
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Maple Lane: two sleighs light up the street" },
+    { "path": "shot-2.jpg", "label": "Town Square: four sleighs, geese and the big tree" },
+    { "path": "shot-3.jpg", "label": "Harbor Row: wind off the water bends each fall" },
+    { "path": "shot-4.jpg", "label": "Frosty Farm: friendly rivals over the barns" }
+  ]
+}
+EOF
+ls -la "$ART"
