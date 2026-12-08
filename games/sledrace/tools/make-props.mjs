@@ -85,10 +85,10 @@ const textures = {
     const cu = (u * 8) % 1 - 0.5, cv = (v * 8 + (Math.floor(u * 8) % 2) * 0.5) % 1 - 0.5, d = Math.hypot(cu, cv) < 0.16;
     o.c = d ? [1, 1, 1] : [0.55, 0.55, 0.55]; o.r = 0.55; o.h = d ? 0.1 : 0;
   }, 1),
-  paper_stripes: () => bake('paper_stripes', 256, (u, v, o) => { const s = ((u + v) * 6) % 1 < 0.3; o.c = s ? [1, 1, 1] : [0.55, 0.55, 0.55]; o.r = 0.55; }, 1),
+  paper_stripes: () => bake('paper_stripes', 256, (u, v, o) => { const s = ((u + v) * 6) % 1 < 0.3; o.c = s ? [0.62, 0.62, 0.62] : [1, 1, 1]; o.r = 0.55; }, 1),
   paper_stars: () => bake('paper_stars', 256, (u, v, o) => {
     const cu = (u * 6) % 1 - 0.5, cv = (v * 6) % 1 - 0.5, a = Math.atan2(cv, cu), r = Math.hypot(cu, cv), star = r < 0.22 * (0.55 + 0.45 * Math.cos(a * 5));
-    o.c = star ? [1, 0.95, 0.75] : [0.55, 0.55, 0.55]; o.r = 0.5; o.m = star ? 0.4 : 0; o.h = star ? 0.15 : 0;
+    o.c = star ? [0.65, 0.62, 0.5] : [1, 1, 1]; o.r = 0.5; o.m = star ? 0.4 : 0; o.h = star ? 0.15 : 0;
   }, 1),
   // satin ribbon: a sheen across it
   ribbon: () => bake('ribbon', 128, (u, v, o) => { const s = 0.85 + 0.15 * Math.cos(v * TAU); o.c = [s, s, s]; o.r = 0.3; }, 1),
@@ -96,7 +96,7 @@ const textures = {
   // fir needles: dark blue-green sprays with lighter tips, streaked down the bough
   needles: () => bake('needles', 256, (u, v, o) => {
     const n = fbm(u * 2, v * 8, 16, 4, 31), streak = fbm(u * 12, v * 2, 24, 3, 7);
-    o.c = mix(srgb(0x1c4a2c), srgb(0x3a7a44), n * 0.6 + streak * 0.4); o.h = n * 0.7 + streak * 0.3; o.r = 0.95; o.ao = 0.7 + 0.3 * n;
+    o.c = mix(srgb(0x37482a), srgb(0x5d7040), n * 0.6 + streak * 0.4); o.h = n * 0.7 + streak * 0.3; o.r = 0.95; o.ao = 0.7 + 0.3 * n;
   }, 3),
   // candy stripes: diagonal (a spiral round a post), red over white
   candy: () => bake('candy', 256, (u, v, o) => {
@@ -281,7 +281,7 @@ function present(name, pat, size) {
     rib.sweep([[0, 2 * hy + 0.02, 0], [sx * 0.05, 2 * hy + 0.01, 0.06], [sx * 0.08, 2 * hy - 0.02, 0.1]], 0.012, { seg: 6 });
   }
   rib.ellipsoid([0, 2 * hy + 0.035, 0], [0.03, 0.025, 0.03], { seg: 10, rings: 6 });
-  const paper = glb.pbr('paint', TEX, pat, { rough: 1, normal: 0.3 }), ribbon = glb.pbr('ribbon', TEX, 'ribbon', { rough: 1 });
+  const paper = glb.pbr('paint', TEX, pat, { rough: 1, normal: 0.3 }), ribbon = glb.pbr('ribbon', TEX, 'ribbon', { tint: lin(srgb(0xf2c84a)), rough: 1, metal: 0.3 });
   write(name, [[box, paper], [rib, ribbon]], glb);
 }
 
@@ -289,10 +289,11 @@ function present(name, pat, size) {
 function candycane() {
   const glb = glbOf();
   const cane = new Mesh();
-  const p = [];
-  for (let i = 0; i <= 40; i++) { const y = i / 40 * 2.4; p.push([0, y - 0.3, 0]); }
-  for (let i = 1; i <= 24; i++) { const a = i / 24 * Math.PI; p.push([-0.28 + Math.cos(a) * 0.28 + 0.0, 2.1 + Math.sin(a) * 0.28, 0].map((x, k) => (k === 0 ? 0.28 - 0.28 * Math.cos(a) * -1 - 0.56 + 0.28 : x))); }
-  cane.sweep(p, 0.07, { seg: 16, us: 1, vs: 10 });
+  // a straight shaft 3 m tall (0.4 of it in the snow), then a hook curling over toward +x and down
+  const p = [], R = 0.34, top = 2.65;
+  for (let i = 0; i <= 40; i++) p.push([0, -0.4 + i / 40 * (top + 0.4), 0]);
+  for (let i = 1; i <= 28; i++) { const a = i / 28 * Math.PI * 1.15; p.push([R - Math.cos(a) * R, top + Math.sin(a) * R, 0]); }
+  cane.sweep(p, 0.11, { seg: 18, us: 1, vs: 14 });
   write('candycane', [[cane, glb.pbr('candy', TEX, 'candy', { rough: 1, normal: 0.2 })]], glb);
 }
 
@@ -455,9 +456,19 @@ function firLo() {
     const rag = (a) => 1 + 0.12 * Math.sin(a * 9 + k) + 0.06 * Math.sin(a * 23 + k * 3);
     needles.grid((u, v) => { const a = u * TAU, rr = r * rag(a) * (1 - v) + 0.05, droop = v < 0.25 ? -0.35 * (1 - v / 0.25) : 0; return [Math.sin(a) * rr, y0 + v * h + droop, Math.cos(a) * rr]; }, 18, 3, { us: 6, vs: 2, wrapU: true });
     // the snow on top: the upper part of the tier, a hand above it, thinning to the rim
-    snow.grid((u, v) => { const a = u * TAU, vv = 0.3 + v * 0.62, rr = r * rag(a) * (1 - vv) * 0.98 + 0.05; return [Math.sin(a) * rr, y0 + vv * h + 0.06, Math.cos(a) * rr]; }, 18, 2, { us: 4, vs: 1, wrapU: true });
+    snow.grid((u, v) => { const a = u * TAU, vv = 0.12 + v * 0.8, rr = r * rag(a) * (1 - vv) * 0.98 + 0.05; return [Math.sin(a) * rr, y0 + vv * h + 0.06, Math.cos(a) * rr]; }, 18, 2, { us: 4, vs: 1, wrapU: true });
   }
   write('fir_lo', [[needles, glb.pbr('needles', TEX, 'needles', { rough: 1, normal: 1 })], [snow, glb.pbr('snow', TEX, 'snowball', { rough: 1 })], [trunk, glb.pbr('bark', TEX, 'bark', { rough: 1 })]], glb);
+}
+// ── a jump's flag: a slim pole with a pennant streaming from it, planted at each end of a ramp's lip ──
+function rampFlag() {
+  const glb = glbOf();
+  const pole = new Mesh(), cloth = new Mesh();
+  pole.lathe([[0.035, -0.4], [0.03, 2.6], [0.05, 2.62], [0.04, 2.7], [0.0, 2.72]], 10, { vs: 3 });
+  // the pennant: a long triangle with a gentle ripple, both faces
+  cloth.grid((u, v) => { const x = u * 1.1, half = 0.28 * (1 - u), y = 2.55 - 0.28 + v * 2 * half + (0.28 - half); return [x, y - u * 0.12, Math.sin(u * 7 + v) * 0.05 * u]; }, 16, 2, { us: 1, vs: 1 });
+  cloth.grid((u, v) => { const x = u * 1.1, half = 0.28 * (1 - u), y = 2.55 - 0.28 + v * 2 * half + (0.28 - half); return [x, y - u * 0.12, Math.sin(u * 7 + v) * 0.05 * u - 0.004]; }, 16, 2, { us: 1, vs: 1, flip: true });
+  write('ramp_flag', [[pole, glb.pbr('pole', TEX, 'steel', { tint: lin(srgb(0xf4f0e6)), rough: 0.5, metal: 0.2 })], [cloth, glb.pbr('pennant', TEX, 'felt', { tint: lin(srgb(0xe8202c)), rough: 1 })]], glb);
 }
 function L_rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -476,3 +487,4 @@ if (want('fence')) fence();
 if (want('tree_dress')) treeDress();
 if (want('podium')) podium();
 if (want('fir_lo')) firLo();
+if (want('ramp_flag')) rampFlag();

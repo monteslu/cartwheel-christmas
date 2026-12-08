@@ -78,6 +78,7 @@ static void lineup(void) {
   racers_podium(false);
   racers_spawn(&GS.race);
   world_reset_presents();
+  fx_build(&GS.hill_data); /* fresh snow: the last race's grooves go */
   view_setup(GS.players);
 }
 
@@ -321,7 +322,7 @@ static void tick_race(void) {
     /* a word for the moment */
     const sim_racer *r = &R->r[i];
     static const char *const TRICK[] = { "", "Spin!", "Flip!", "Grab!" };
-    if (e & EV_GOOD_START) hud_toast(i, "Super start!", 0x8cff9a);
+    if (e & EV_GOOD_START) hud_toast(i, "Super start!", 0x9cffaa);
     else if ((e & EV_LAND) && r->tricks_air >= 2 && !(e & EV_WOBBLE)) {
       char t[32];
       snprintf(t, sizeof t, "Combo x%d!", r->tricks_air);
@@ -331,7 +332,7 @@ static void tick_race(void) {
     else if (e & EV_WOBBLE) hud_toast(i, "Whoa!", 0xffffff);
     else if (e & EV_GATE) hud_toast(i, "Candy gate!", 0xff7a8a);
     else if (e & EV_SNOWMAN) hud_toast(i, "Poof!", 0xffffff);
-    else if (e & EV_PRESENT) hud_toast(i, "Present!", 0xffd040);
+    else if (e & EV_PRESENT) hud_toast(i, "Present!", 0xffe680);
   }
   for (int i = 0; i < RACERS; i++) {
     uint32_t e = R->r[i].ev;

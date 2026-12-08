@@ -1555,5 +1555,11 @@ export const SPECS = [
     print: 'sun', printY: 0.56, inks: [0xf4f0e6, 0x2a2a38], shoe: { guard: 0x2a2018, heel: 0xf08c1e, stripe: 0xf4f0e6, sole: 0x2a2420, line: 0xf08c1e },
     colors: { skin: 0xf2d0b0, shirt: 0xf08c1e, pants: 0x2a4a5a, shoes: 0x3a2a20, hair: 0xd8b060, accent: 0x2a4a5a, hat: 0x2a4a5a, band: 0xf08c1e, glove: 0x2a4a5a } },
 ];
+/* younger faces for every kid: a rounder, shorter skull, bigger eyes, a smaller nose and mouth */
+for (const k of SPECS) {
+  k.skull = { ...(k.skull || {}), h: (k.skull?.h ?? 1) * 0.92, w: (k.skull?.w ?? 1) * 1.02 };
+  k.face = { ...(k.face || {}), eyeR: Math.max(k.face?.eyeR ?? 0.17, 0.188), noseLen: (k.face?.noseLen ?? 1) * 0.9, noseProj: (k.face?.noseProj ?? 1) * 0.9, mw: (k.face?.mw ?? 0.24) * 0.92 };
+  k.neckShort = Math.max(k.neckShort ?? 0, 0.014);
+}
 const only = process.argv.slice(2);
 for (const s of SPECS) if (!only.length || only.includes(s.name)) emit(s);

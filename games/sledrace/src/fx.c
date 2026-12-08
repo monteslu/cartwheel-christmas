@@ -22,15 +22,15 @@ void fx_init(void) {
   for (int i = 0; i < RACERS; i++) {
     char nm[16];
     snprintf(nm, sizeof nm, "Spray%d", i + 1);
-    cw_node n = spray[i] = particles(nm, 220, 0.75f);
+    cw_node n = spray[i] = particles(nm, 420, 0.6f);
     cw_node_set(n, "emission_shape", cw_val_enum("BOX"));
     cw_node_set(n, "emission_extents", cw_val_vec3(0.35f, 0.05f, 0.2f));
     cw_node_set(n, "direction", cw_val_vec3(0, 1, -0.6f));
     setf(n, "spread", 35), setf(n, "speed_min", 1.5f), setf(n, "speed_max", 4.0f);
     cw_node_set(n, "gravity", cw_val_vec3(0, -7, 0));
-    setf(n, "damping", 1.5f), setf(n, "size", 0.22f), setf(n, "size_random", 0.6f), setf(n, "lifetime_random", 0.4f);
+    setf(n, "damping", 1.5f), setf(n, "size", 0.12f), setf(n, "size_random", 0.7f), setf(n, "lifetime_random", 0.4f);
     sets(n, "size_curve", "0 0.4, 0.2 1, 1 1.6");
-    sets(n, "color_ramp", "0 1 1 1 0, 0.12 1 1 1 0.75, 1 0.92 0.96 1 0");
+    sets(n, "color_ramp", "0 1 1 1 0, 0.1 1 1 1 0.55, 1 0.92 0.96 1 0");
     cw_node_set(n, "blend", cw_val_enum("ALPHA"));
     setf(n, "soft_distance", 0.3f), setf(n, "camera_fade", 1.5f);
     cw_node_set(n, "emitting", cw_val_bool(false));
@@ -111,7 +111,7 @@ static groove GR[RACERS];
 static t3_material *m_groove;
 
 static void groove_init(void) {
-  m_groove = t3_mesh_standard_material_new(0x8fa6cc);
+  m_groove = t3_mesh_standard_material_new(0x7088b8);
   m_groove->transparent = true;
   m_groove->opacity = 0.42f;
   m_groove->depth_write = false;
@@ -170,7 +170,7 @@ static void groove_tick(const sim_race *R, int i) {
   if (g->count < TRACK_N) g->count++;
   /* the strips, newest first */
   bool wide = r->sled == SLED_SAUCER || r->sled == SLED_TUBE;
-  float half = wide ? 0.32f : 0.045f, off = wide ? 0 : 0.2f;
+  float half = wide ? 0.34f : 0.06f, off = wide ? 0 : 0.2f;
   float *p = t3_attribute_f32(g->pos);
   for (int strip = 0; strip < 2; strip++)
     for (int j = 0; j < TRACK_N; j++) {
@@ -218,7 +218,7 @@ void fx_tick(const sim_race *R, float dt) {
       cw_node3d_set_position(spray[i], at_racer(R, i, 0.7f, 0.05f));
       float carve = fabsf(r->lean);
       setf(spray[i], "speed_max", 2.0f + r->v * 0.12f + carve * 3.0f);
-      setf(spray[i], "size", 0.16f + 0.01f * r->v + 0.1f * carve);
+      setf(spray[i], "size", 0.08f + 0.006f * r->v + 0.08f * carve);
     }
     uint32_t e = r->ev;
     if (e & EV_SNOWMAN) {

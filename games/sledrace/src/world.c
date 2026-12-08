@@ -37,13 +37,13 @@ static t3_material *snow_material(const char *c, const char *n, float rough, t3_
 
 void world_init(void) {
   level_n = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
-  m_lane = snow_material("textures/packed_c.png", "textures/packed_n.png", 0.62f, (t3_color){ 1.22f, 1.24f, 1.28f });
+  m_lane = snow_material("textures/packed_c.png", "textures/packed_n.png", 0.62f, (t3_color){ 1.32f, 1.34f, 1.38f });
   m_berm = snow_material("textures/drift_c.png", "textures/drift_n.png", 0.8f, (t3_color){ 1.08f, 1.1f, 1.12f });
   m_snow = snow_material("textures/snow_c.png", "textures/snow_n.png", 0.85f, (t3_color){ 1.0f, 1.0f, 1.0f });
   fir_res = cw_res_load("models/trees/fir.glb", CW_RES_GLTF);
   /* the game's two surfaces (shaders/): snow on the boughs, glints in the snow */
   static const cw_surface_param cap[] = { { "amount", CW_SURFACE_FLOAT, 0, { 0.85f } }, { "scale", CW_SURFACE_FLOAT, 0, { 1.3f } } };
-  static const cw_surface_param sp[] = { { "amount", CW_SURFACE_FLOAT, 0, { 6 } }, { "density", CW_SURFACE_FLOAT, 0, { 7 } }, { "sun", CW_SURFACE_VEC3, 0, { 0.4f, 0.6f, 0.7f } } };
+  static const cw_surface_param sp[] = { { "amount", CW_SURFACE_FLOAT, 0, { 14 } }, { "density", CW_SURFACE_FLOAT, 0, { 18 } }, { "sun", CW_SURFACE_VEC3, 0, { 0.4f, 0.6f, 0.7f } } };
   cw_surface_register(&(cw_surface_desc){ .name = "snowcap", .params = cap, .param_count = 2 });
   cw_surface_register(&(cw_surface_desc){ .name = "sparkle", .params = sp, .param_count = 3 });
   cw_surface_apply(m_lane, "sparkle");
@@ -210,6 +210,9 @@ static void build_course(void) {
           else shade = fabsf(d) < w + BERM + 1 ? 0.8f : 0.95f;
           float r, g, bl;
           snow_tint(shade, &r, &g, &bl);
+          /* a jump's lip is painted: a blue band across the kicker's last half metre, so it reads from far off */
+          for (int q = 0; q < h->ramps && part == 0; q++)
+            if (s > h->ramp[q].s - 0.75f && s < h->ramp[q].s && d > h->ramp[q].d0 - 0.2f && d < h->ramp[q].d1 + 0.2f) r = 0.25f, g = 0.5f, bl = 1.0f;
           float u = part == 0 ? d / 6.0f : x / 7.0f, v = part == 0 ? s / 6.0f : z / 7.0f;
           mb_vert(b, x, y, z, u, v, r, g, bl);
         }
@@ -366,10 +369,10 @@ static void build_trees(void) {
 }
 
 /* ── props: glb models placed on the snow (by sim_ground_height at their footprint, so none floats) ── */
-enum { P_SNOWMAN, P_PRESENT_A, P_PRESENT_B, P_PRESENT_C, P_CANE, P_ARCH_START, P_ARCH_FINISH, P_CABIN, P_LANTERN, P_FENCE, P_TREE_DRESS, P_PODIUM, P_COUNT };
+enum { P_SNOWMAN, P_PRESENT_A, P_PRESENT_B, P_PRESENT_C, P_CANE, P_ARCH_START, P_ARCH_FINISH, P_CABIN, P_LANTERN, P_FENCE, P_TREE_DRESS, P_PODIUM, P_FLAG, P_COUNT };
 static const char *const PROP_FILE[P_COUNT] = { "models/props/snowman.glb", "models/props/present_a.glb", "models/props/present_b.glb", "models/props/present_c.glb",
   "models/props/candycane.glb", "models/props/arch_start.glb", "models/props/arch_finish.glb", "models/props/cabin.glb", "models/props/lantern.glb",
-  "models/props/fence.glb", "models/props/tree_dress.glb", "models/props/podium.glb" };
+  "models/props/fence.glb", "models/props/tree_dress.glb", "models/props/podium.glb", "models/props/ramp_flag.glb" };
 static cw_res prop_res[P_COUNT];
 static t3_object *present_o[PRESENT_MAX], *snowman_o[SNOWMAN_MAX];
 static float present_y[PRESENT_MAX];
@@ -482,14 +485,19 @@ static void build_props(void) {
   }
   /* candy-cane gates: two posts, the hooks turned in */
   for (int g = 0; g < h->gates; g++) {
-    place_s(P_CANE, h->gate[g].s, h->gate[g].d - GATE_HALF - 0.1f, 1.5708f, 1.0f, 0.1f, 0.3f);
-    place_s(P_CANE, h->gate[g].s, h->gate[g].d + GATE_HALF + 0.1f, -1.5708f, 1.0f, 0.1f, 0.3f);
+    place_s(P_CANE, h->gate[g].s, h->gate[g].d - GATE_HALF - 0.1f, 3.14159f, 1.0f, 0.1f, 0.4f);
+    place_s(P_CANE, h->gate[g].s, h->gate[g].d + GATE_HALF + 0.1f, 0, 1.0f, 0.1f, 0.4f);
   }
   /* snowmen face up the hill, toward the racers */
   for (int k = 0; k < h->snowmen; k++) {
     float x, z;
     sim_world(h, h->snowman[k].s, h->snowman[k].d, &x, &z);
     snowman_o[k] = place(P_SNOWMAN, x, z, heading_at(h->snowman[k].s) + 3.14159f + cw_rng_range(&rng, -0.4f, 0.4f), cw_rng_range(&rng, 0.9f, 1.1f), 0.45f, 0.08f);
+  }
+  /* each jump: a flag at both ends of its lip, and a painted blue line across the snow at the lip */
+  for (int r = 0; r < h->ramps; r++) {
+    place_s(P_FLAG, h->ramp[r].s, h->ramp[r].d0 - 0.7f, 0, 1.0f, 0.05f, 0.3f);
+    place_s(P_FLAG, h->ramp[r].s, h->ramp[r].d1 + 0.7f, 3.14159f, 1.0f, 0.05f, 0.3f);
   }
   /* the start gate over the start line, the finish arch over the finish line */
   place_s(P_ARCH_START, 0, 0, 0, 1.0f, 0, 0.2f);
@@ -606,14 +614,15 @@ typedef struct {
   float sky_col[3], ground_col[3], fog_col[3];
 } hill_light;
 static const hill_light LIGHT[HILLS] = {
-  { 11.0f, 5.4f, 1.7f, 0.55f, 0.66f, 0.0007f, { 0.42f, 0.6f, 1.0f }, { 0.5f, 0.55f, 0.68f }, { 0.62f, 0.75f, 0.96f } },
-  { 13.9f, 5.0f, 1.6f, 0.5f, 0.68f, 0.0008f, { 0.45f, 0.58f, 0.95f }, { 0.55f, 0.52f, 0.6f }, { 0.75f, 0.74f, 0.85f } },
-  { 15.5f, 4.2f, 1.9f, 0.62f, 0.72f, 0.0009f, { 0.55f, 0.5f, 0.85f }, { 0.6f, 0.5f, 0.6f }, { 0.95f, 0.72f, 0.72f } },
+  { 11.0f, 5.4f, 1.7f, 0.85f, 0.7f, 0.0007f, { 0.42f, 0.6f, 1.0f }, { 0.5f, 0.55f, 0.68f }, { 0.62f, 0.75f, 0.96f } },
+  { 13.9f, 5.0f, 1.6f, 0.8f, 0.72f, 0.0008f, { 0.45f, 0.58f, 0.95f }, { 0.55f, 0.52f, 0.6f }, { 0.75f, 0.74f, 0.85f } },
+  { 15.5f, 4.2f, 1.9f, 0.85f, 0.76f, 0.0009f, { 0.55f, 0.5f, 0.85f }, { 0.6f, 0.5f, 0.6f }, { 0.95f, 0.72f, 0.72f } },
 };
 void world_light(int hill) {
   const hill_light *L = &LIGHT[hill];
   cw_node sky = cw_node_get(level_n, "Sky"), sun = cw_node_get(level_n, "Sun"), env = cw_node_get(level_n, "Env"), fog = cw_node_get(level_n, "Fog"), post = cw_node_get(level_n, "Post");
   cw_node_set(sky, "time_of_day", cw_val_float(L->tod));
+  cw_node_set(sky, "north", cw_val_float(20)); /* the sun behind and to the side of a racer looking down the hill */
   cw_node_set(sky, "sun_energy", cw_val_float(L->sun));
   cw_node_set(sky, "sky_energy", cw_val_float(L->sky));
   cw_node_set(sky, "mie", cw_val_float(hill == 2 ? 0.7f : 0.25f));

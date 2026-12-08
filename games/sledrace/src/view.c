@@ -9,7 +9,7 @@
 static cw_node cam[CAMS];
 static int views_now = -1;
 typedef struct {
-  t3_vec3 p, look, vel;
+  t3_vec3 p, look, vel, last_target;
   float fov, h_air;
   bool cut;
   t3_vec3 p0, l0, p1, l1;
@@ -52,10 +52,11 @@ static t3_vec3 vadd(t3_vec3 a, t3_vec3 b) { return v3(a.x + b.x, a.y + b.y, a.z 
 static t3_vec3 vsub(t3_vec3 a, t3_vec3 b) { return v3(a.x - b.x, a.y - b.y, a.z - b.z); }
 static t3_vec3 vmul(t3_vec3 a, float k) { return v3(a.x * k, a.y * k, a.z * k); }
 
-/* a critically damped spring toward the target, frequency w (rad/s) */
-static void spring(t3_vec3 *p, t3_vec3 *v, t3_vec3 target, float w, float dt) {
+/* a critically damped spring toward a moving target, frequency w (rad/s): it matches the target's velocity, so a
+ * steady chase has no lag, only the jolts are smoothed */
+static void spring(t3_vec3 *p, t3_vec3 *v, t3_vec3 target, t3_vec3 target_v, float w, float dt) {
   float a = w * w, b = 2 * w;
-  t3_vec3 acc = vsub(vmul(vsub(target, *p), a), vmul(*v, b));
+  t3_vec3 acc = vadd(vmul(vsub(target, *p), a), vmul(vsub(target_v, *v), b));
   *v = vadd(*v, vmul(acc, dt));
   *p = vadd(*p, vmul(*v, dt));
 }
@@ -72,12 +73,12 @@ static void chase_target(const sim_race *R, int i, t3_vec3 *eye, t3_vec3 *look, 
   const sim_racer *r = &R->r[i];
   float s = r->s, d = r->d * 0.85f;
   float bx, bz, ax, az;
-  sim_world(h, s - 7.5f, d, &bx, &bz);
+  sim_world(h, s - 6.2f, d, &bx, &bz);
   sim_world(h, s + 9.0f, r->d * 0.9f, &ax, &az);
-  float ground_b = sim_surface(h, s - 7.5f, d);
+  float ground_b = sim_surface(h, s - 6.2f, d);
   float ground_here = sim_surface(h, s, r->d);
   float above = r->y - ground_here;
-  float ey = fmaxf(ground_b + 3.1f, r->y + 2.4f + above * 0.15f);
+  float ey = fmaxf(ground_b + 2.7f, r->y + 2.1f + above * 0.15f);
   if (R->state == RACE_COUNT) ey += 2.2f; /* on the grid: over the heads of the row behind */
   *eye = v3(bx, ey, bz);
   float ly = r->y + 0.6f - (r->air ? above * 0.4f : 0);
@@ -93,11 +94,13 @@ void view_tick(const sim_race *R, int views, float dt) {
     chase_target(R, i, &eye, &look, &fov);
     c->p0 = c->p, c->l0 = c->look, c->f0 = c->fov;
     if (c->cut) {
-      c->p = eye, c->look = look, c->fov = fov, c->vel = v3(0, 0, 0);
+      c->p = eye, c->look = look, c->fov = fov, c->vel = v3(0, 0, 0), c->last_target = eye;
       c->p0 = c->p, c->l0 = c->look, c->f0 = c->fov;
       c->cut = false;
     } else {
-      spring(&c->p, &c->vel, eye, 7.0f, dt);
+      t3_vec3 tv = vmul(vsub(eye, c->last_target), 1.0f / dt);
+      c->last_target = eye;
+      spring(&c->p, &c->vel, eye, tv, 6.0f, dt);
       c->look = vadd(c->look, vmul(vsub(look, c->look), 1 - cw_exp(-dt * 14)));
       c->fov += (fov - c->fov) * (1 - cw_exp(-dt * 2.5f));
     }

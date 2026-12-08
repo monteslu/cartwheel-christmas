@@ -67,6 +67,7 @@ static void tint_paint(t3_object *o, uint32_t color) {
 }
 static void shadows(t3_object *o, bool cast) {
   o->cast_shadow = cast, o->receive_shadow = true;
+  o->frustum_culled = false; /* a skinned kid is posed far from its bind pose (sat down): its bind bounds would cull the head */
   for (int k = 0; k < o->child_count; k++) shadows(o->children[k], cast);
 }
 
@@ -142,7 +143,7 @@ typedef struct { float seat, thigh, knee, arm_fwd, arm_out, elbow, back; } seat_
 static const seat_def SEAT[SLEDS] = {
   { 0.15f, -1.42f, 0.25f, -0.75f, 0.18f, -0.55f, 0.18f }, /* toboggan: legs out straight along the deck, hands on the rope */
   { 0.24f, -1.30f, 0.55f, -0.95f, 0.10f, -0.45f, 0.22f }, /* runner sled: feet on the steering bar */
-  { 0.12f, -2.05f, 2.25f, -0.55f, 0.55f, -0.65f, 0.12f }, /* saucer: knees up, hands on the handles at the sides */
+  { 0.12f, -1.75f, 1.95f, -0.55f, 0.55f, -0.65f, 0.12f }, /* saucer: knees up, hands on the handles at the sides */
   { 0.14f, -1.85f, 1.45f, -0.45f, 0.75f, -0.45f, 0.05f }, /* tube: sat in the ring, legs over its front */
 };
 
