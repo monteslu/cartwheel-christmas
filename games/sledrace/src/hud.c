@@ -88,12 +88,18 @@ static void textf(cw_font f, const char *s, float x, float y, float size, cw_col
   aud_text(s, x + ox, y, m.width, size * 1.25f, c, st.outline_color, 0.13f, size);
 }
 /* plain text with no outline and no shadow: dark ink on a light pill (an outline would fill the strokes in) */
-static void text_plain(const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
+static void text_plainf(cw_font f, const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
   cw_text_style st = { .size = size, .color = c };
-  cw_text_metrics m = cw_font_measure(F, s, &st);
+  cw_text_metrics m = cw_font_measure(f, s, &st);
   float ox = al == CW_ALIGN_CENTER ? -m.width * 0.5f : al == CW_ALIGN_RIGHT ? -m.width : 0;
-  cw_r2d_text(F, s, cw_v2(x + ox, y), &st);
+  cw_r2d_text(f, s, cw_v2(x + ox, y), &st);
   aud_text(s, x + ox, y, m.width, size * 1.25f, c, (cw_color){ 0, 0, 0, 0 }, 0, size);
+}
+static void text_plain(const char *s, float x, float y, float size, cw_color c, cw_text_align al) { text_plainf(F, s, x, y, size, c, al); }
+/* a kid's colour lifted toward white, so a name in it reads on the dark name tags */
+static cw_color light_of(uint32_t h, float a) {
+  cw_color c = hexc(h, a);
+  return (cw_color){ c.r + (1 - c.r) * 0.45f, c.g + (1 - c.g) * 0.45f, c.b + (1 - c.b) * 0.45f, a };
 }
 static void text(const char *s, float x, float y, float size, cw_color c, cw_text_align al) { textf(F, s, x, y, size, c, al); }
 /* a prompt line (words and the engine's glyphs, drawn in the engine's white with its outline), noted for the audit */
@@ -188,7 +194,7 @@ static void race_hud(int i, float size) {
     cw_r2d_circle(cw_v2(px + S * 1.05f, py + S * 1.35f), S * 0.78f, 24, cw_rgba(1, 1, 1, 1));
     cw_r2d_circle(cw_v2(px + S * 1.05f, py + S * 1.35f), S * 0.66f, 24, hexc(MEDAL[place - 1], 1));
     snprintf(s, sizeof s, "%d", place);
-    textf(FT, s, px + S * 1.05f, py + S * 0.82f, S * 0.95f, cw_rgba(0.35f, 0.2f, 0.05f, 1), CW_ALIGN_CENTER);
+    text_plainf(FT, s, px + S * 1.05f, py + S * 0.8f, S * 1.0f, cw_rgba(0.16f, 0.08f, 0.01f, 1), CW_ALIGN_CENTER); /* dark ink on the medal, no outline */
   }
   textf(FT, ord(place), px + S * (place <= 3 ? 2.0f : 0.5f), py + S * 0.15f, S * 2.1f, hexc(col, 1), CW_ALIGN_LEFT);
   /* presents */
@@ -394,7 +400,7 @@ static void results(float size) {
     cw_r2d_round_rect((cw_rect){ x - w * 0.5f, y, w, h }, S * 0.6f, 10, cw_rgba(0.05f, 0.08f, 0.22f, 0.78f * a));
     cw_r2d_round_rect((cw_rect){ x - w * 0.5f, y, w, S * 0.3f }, S * 0.15f, 6, hexc(col, a));
     snprintf(s, sizeof s, "%s %s", ord(r->place), KIDS[r->kid].name);
-    text(s, x, y + S * 0.35f, S * 1.25f, hexc(col, a), CW_ALIGN_CENTER);
+    text(s, x, y + S * 0.35f, S * 1.25f, light_of(col, a), CW_ALIGN_CENTER);
     int t = (int)(r->finish_time * 100);
     if (r->human) snprintf(s, sizeof s, "P%d  %d:%02d.%d", i + 1, t / 6000, t / 100 % 60, t / 10 % 10);
     else snprintf(s, sizeof s, "%d:%02d.%d", t / 6000, t / 100 % 60, t / 10 % 10);
@@ -423,7 +429,7 @@ static void results(float size) {
     for (int k = 0; k < RACERS; k++) {
       int i = order[k];
       snprintf(s, sizeof s, "%s  %d", KIDS[R->r[i].kid].name, GS.cup_points[i]);
-      text(s, size * 1.2f, y + size * (1.5f + 1.3f * k), size * 1.0f, hexc(KIDS[R->r[i].kid].color, u), CW_ALIGN_LEFT);
+      text(s, size * 1.2f, y + size * (1.5f + 1.3f * k), size * 1.0f, light_of(KIDS[R->r[i].kid].color, u), CW_ALIGN_LEFT);
     }
   }
   if (GS.results_t > 90) {
@@ -486,7 +492,7 @@ static void course_map(float size) {
       cw_r2d_circle(p, rr, 16, hexc(KIDS[r->kid].color, 1));
     }
   #undef MAPP
-  text(sim_hill_name(h->id), q.x + q.w * 0.5f, q.y + size * 1.1f, size * 1.35f, cw_rgba(0.1f, 0.16f, 0.36f, 1), CW_ALIGN_CENTER);
+  text_plainf(FT, sim_hill_name(h->id), q.x + q.w * 0.5f, q.y + size * 1.1f, size * 1.35f, cw_rgba(0.08f, 0.13f, 0.32f, 1), CW_ALIGN_CENTER);
 }
 
 void hud_draw(void) {

@@ -9,7 +9,7 @@
 //   node tests/sledrace-programs.mjs [--gpu gl|webgpu|gl,webgpu] [--cart <app>]
 //   node tests/sledrace-programs.mjs --control
 //       the control: builds sledrace_progctl, the same game from a copy of the program table with one line taken out
-//       (out/progctl/sledrace.txt, regenerated), and runs the same play on GL; it must fail.
+//       (out/progctl/programs/sledrace_progctl.txt, regenerated), and runs the same play on GL; it must fail.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -19,21 +19,24 @@ const argv = process.argv.slice(2);
 const control = argv.includes('--control');
 if (control && !process.env.SLED_PROGCTL_BUILT) {
   // the control cart: one state the game draws everywhere (the instanced Blender props on the lane side) left out
-  const dir = join(ROOT, 'out/progctl');
+  // (out/progctl/programs beside a copy of the game's shaders, so the table finds its extensions as the real one does)
+  const dir = join(ROOT, 'out/progctl/programs');
+  mkdirSync(join(ROOT, 'out/progctl/shaders'), { recursive: true });
   mkdirSync(dir, { recursive: true });
+  for (const f of ['snowcap.mjs', 'sparkle.mjs']) copyFileSync(join(ROOT, 'games/sledrace/shaders', f), join(ROOT, 'out/progctl/shaders', f));
   const DROP = 'standard+vcol+instbig+senv+l0001+xcsm_plain';
   const src = readFileSync(join(ROOT, 'games/sledrace/programs/sledrace.txt'), 'utf8');
   if (!src.split('\n').includes(DROP)) { console.error(`FAIL control: the table has no line ${DROP} to take out`); process.exit(1); }
-  writeFileSync(join(dir, 'sledrace.txt'), src.split('\n').filter((l) => l !== DROP).join('\n').replace(/^# closure:.*$/m, '') + '\n# closure: off\n');
+  writeFileSync(join(dir, 'sledrace_progctl.txt'), src.split('\n').filter((l) => l !== DROP).join('\n').replace(/^# closure:.*$/m, '') + '\n# closure: off\n');
   const run = (cmd, args, env = {}) => {
     const r = spawnSync(cmd, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...env } });
     if (r.status !== 0) { console.error(`FAIL control: ${cmd} ${args.join(' ')} exited ${r.status}`); process.exit(1); }
   };
-  run('node', [join(ROOT, 'deps/cartwheel-sdk/linux-x64/tools/programs.mjs'), '--table', join(dir, 'sledrace.txt')]);
+  run('node', [join(ROOT, 'deps/cartwheel-sdk/linux-x64/tools/programs.mjs'), '--table', join(dir, 'sledrace_progctl.txt')]);
   const tree = join(ROOT, 'build/cart-wgpu');
-  run('cmake', ['-B', tree, `-DSLED_PROGRAMS_CONTROL=${join(dir, 'sledrace.txt')}`]);
+  run('cmake', ['-B', tree, `-DSLED_PROGRAMS_CONTROL=${join(dir, 'sledrace_progctl.txt')}`]);
   try { run('ninja', ['-C', tree, 'sledrace_progctl']); } finally { spawnSync('cmake', ['-B', tree, '-USLED_PROGRAMS_CONTROL'], { cwd: ROOT, stdio: 'ignore' }); }
-  copyFileSync(join(dir, 'sledrace.txt'), join(dir, 'sledrace.txt.used'));
+  copyFileSync(join(dir, 'sledrace_progctl.txt'), join(dir, 'sledrace_progctl.txt.used'));
   process.env.SLED_PROGCTL_BUILT = '1';
 }
 if (!process.env.CW_GPU_SUITE_INNER) {
