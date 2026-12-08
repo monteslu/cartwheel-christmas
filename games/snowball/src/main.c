@@ -161,6 +161,8 @@ static void menu_update(cw_shell_screen screen, void *u) {
       const char *v = cw_test_env("SNOWBALL_SEATS");
       int seats[MAXP], n = 0;
 #ifdef SNOWBALL_AUTOPILOT
+      /* the default seats once a test's switches have had their chance to arrive (they come from frame 2) */
+      if ((!v || !*v) && cw_frame_index() < 4) return;
       if (!v || !*v) v = "c1,c1,c1,c1";
 #endif
       if (v && *v) n = parse_seats(v, seats);
