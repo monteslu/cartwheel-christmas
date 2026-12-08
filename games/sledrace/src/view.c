@@ -77,6 +77,7 @@ static void chase_target(const sim_race *R, int i, int views, t3_vec3 *eye, t3_v
   const sim_hill *h = R->hill;
   const sim_racer *r = &R->r[i];
   float back = views > 1 ? 3.9f : 3.4f, rise = views > 1 ? 1.55f : 1.35f;
+  if (R->state == RACE_COUNT) back += 1.8f, rise += 0.9f; /* on the grid: the whole sled in view, over the heads of the row behind */
   float s = r->s, d = r->d * 0.92f;
   float bx, bz, ax, az;
   sim_world(h, s - back, d, &bx, &bz);
@@ -85,7 +86,6 @@ static void chase_target(const sim_race *R, int i, int views, t3_vec3 *eye, t3_v
   float ground_here = sim_surface(h, s, r->d);
   float above = r->y - ground_here;
   float ey = fmaxf(ground_b + rise + 0.2f, r->y + rise + above * 0.25f);
-  if (R->state == RACE_COUNT) ey += 1.2f, back += 1.0f; /* on the grid: over the heads of the row behind */
   *eye = v3(bx, ey, bz);
   float ly = r->y + 0.75f - (r->air ? above * 0.35f : 0);
   *look = v3(ax, fminf(ly, sim_surface(h, s + 7, r->d) + 1.1f + (r->air ? above * 0.5f : 0)), az);

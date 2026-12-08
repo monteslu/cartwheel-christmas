@@ -58,10 +58,12 @@ Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/e
 ![Sled Dash: four players in split screen on Lantern Ridge](docs/screenshots/sledrace.jpg)
 
 A sledding race down snowy Christmas hills for one to four players, with computer kids in every other sled. Six
-kids race on toboggans, runner sleds, saucers and snow tubes past snowmen, firs, cabins and candy-cane gates: grab
-presents and ride through the gates for a burst of speed, fly off the jumps with spins, flips and grabs, and land
-them for a boost. Three hills (Cocoa Bend on a bright morning, Pinewood Run through the firs, Lantern Ridge at sunset
-with the giant jump) or the Holiday Cup over all three. Each person gets their own view (side by side for two, in
+kids race on toboggans, runner sleds, saucers and snow tubes past decorated firs, snowmen, gingerbread houses and
+candy-cane gates, under arches of lights: grab presents and ride through the gates for a burst of speed, fly off the
+jumps with spins, flips and grabs, and land them for a boost. Three hills (Cocoa Bend on a bright morning with
+candy canes and strings of lights, Pinewood Run through a forest of dressed firs in the golden afternoon, Lantern
+Ridge under paper lanterns at sunset with the giant jump) or the Holiday Cup over all three, and a crowd of kids
+cheering at the finish. Each person gets their own view (side by side for two, in
 quadrants for three and four).
 
 Kind to young players: the sled goes down the hill by itself, and with the stick let go the steering help follows the

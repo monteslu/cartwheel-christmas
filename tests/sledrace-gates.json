@@ -160,6 +160,6 @@
   {
     "name": "sledrace-frametime",
     "script": "tests/sledrace-frametime.mjs",
-    "note": "romdev, GL and WebGPU on the integrated GPU: the GPU frame time mid-race against the 60 fps budget, one view on High and four split views on Medium (four views on High are measured and reported: about 17 ms on WebGPU and 20 ms on GL on the 890M, where Auto steps down); the control is the same numbers against a tenth of the budget, which must fail."
+    "note": "romdev, GL and WebGPU on the integrated GPU: the GPU frame time mid-race against the 60 fps budget: one view on High, four split views on High and on Medium; the control is the same numbers against a tenth of the budget, which must fail."
   }
 ]

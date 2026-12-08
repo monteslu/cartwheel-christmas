@@ -295,14 +295,24 @@ void racers_draw(const sim_race *R, float alpha, float dt) {
     cw_node3d_set_quaternion(v->root, q);
     /* the trick's turn, about the middle of the rider */
     t3_quat tq = podium_on ? (t3_quat){ 0, 0, 0, 1 } : qmul(qaxis((t3_vec3){ 0, 1, 0 }, r->spin), qaxis((t3_vec3){ 1, 0, 0 }, r->flip));
-    if (v->sled[v->sled_shown]) v->sled[v->sled_shown]->visible = !podium_on;
+    t3_object *sl = v->sled[v->sled_shown];
+    if (sl) { /* racing: under the kid; on the podium: stood on its tail beside them, held up like a prize */
+      sl->visible = true;
+      if (!podium_on) t3_object_set_position(sl, 0, 0, 0), t3_object_set_rotation(sl, 0, 0, 0);
+    }
     t3_vec3 mid = { 0, 0.5f, 0 }, rm = t3_vec3_apply_quat(mid, tq);
     t3_object_set_quaternion(v->pivot, tq);
     t3_object_set_position(v->pivot, mid.x - rm.x, mid.y - rm.y, mid.z - rm.z);
     if (podium_on) {
       /* standing, arms up, a little hop now and then */
       float hop = cw_sin(podium_t * 7.0f + (float)i * 1.7f);
-      t3_object_set_position(v->pivot, 0, hop > 0.6f ? (hop - 0.6f) * 0.35f : 0, 0);
+      float hy = hop > 0.6f ? (hop - 0.6f) * 0.35f : 0;
+      t3_object_set_position(v->pivot, 0, hy, 0);
+      if (sl) {
+        bool round = r->sled == SLED_SAUCER || r->sled == SLED_TUBE;
+        t3_object_set_position(sl, round ? -0.62f : -0.58f, -hy + (round ? 0.38f : 0.05f), round ? -0.05f : -0.25f);
+        t3_object_set_rotation(sl, round ? -1.45f : -1.3f, 0.35f, 0);
+      }
       stand(v, r, dt);
     } else pose(v, r, dt);
     face(v, i, r, dt);

@@ -158,7 +158,7 @@ static void race_hud(int i, float size) {
       textf(FT, w, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.3f - sz * 0.5f, sz, beat >= 3 ? cw_rgba(0.4f, 1, 0.5f, a) : cw_rgba(1, 0.95f, 0.6f, a), CW_ALIGN_CENTER);
     }
     if (R->state == RACE_COUNT)
-      prompt_pill(small ? "on GO: {tuck} push!" : "on GO press {tuck} to push off!", i, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.74f, S * 1.25f, 1);
+      prompt_pill(small ? "on GO: {tuck} push!" : "on GO press {tuck} to push off!", i, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.52f, S * 1.25f, 1);
   }
   /* in the air: the tricks */
   if (r->air && r->air_peak > 0.5f && !r->finished)

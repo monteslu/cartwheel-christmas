@@ -329,6 +329,27 @@ static int gltf_parts(cw_res res, part *out, int cap) {
 static void fir_tint(t3_material *m) {
   if (m && m->name && (!strcmp(m->name, "leaves") || !strcmp(m->name, "needles"))) m->color = (t3_color){ 0.72f, 0.92f, 0.84f };
 }
+/* the firs' shadows: a full fir's needle cards are costly to draw into the sun's shadow maps (a fir's every card,
+ * for each cascade), so the full firs cast none and the light fir (fir_lo, a quarter of the triangles, solid) casts
+ * in their place, drawn into the shadow maps only: in the views it writes no colour and no depth */
+static t3_material *m_proxy;
+static part proxy_parts[4];
+static int n_proxy = -1;
+static void shadow_proxy(const t3_mat4 *mats, int n, float cx, float cy, float cz) {
+  if (n_proxy < 0) n_proxy = gltf_parts(cw_res_load("models/props/fir_lo.glb", CW_RES_GLTF), proxy_parts, 4);
+  if (!m_proxy) {
+    m_proxy = t3_mesh_basic_material_new(0xffffff);
+    m_proxy->color_write = false, m_proxy->depth_write = false;
+  }
+  for (int p = 0; p < n_proxy; p++) {
+    if (proxy_parts[p].m->name && !strcmp(proxy_parts[p].m->name, "snow")) continue; /* the needles and the trunk are the shape */
+    t3_instanced_mesh *im = t3_instanced_mesh_new(proxy_parts[p].g, m_proxy, n);
+    for (int i = 0; i < n; i++) t3_instanced_mesh_set_matrix_at(im, i, &mats[i]);
+    im->mesh.base.cast_shadow = true, im->mesh.base.receive_shadow = false;
+    add_obj((t3_object *)im);
+    lod_add((t3_object *)im, cx, cy, cz, 0);
+  }
+}
 static void build_trees(void) {
   const sim_hill *h = H;
   part parts[4];
@@ -379,11 +400,12 @@ static void build_trees(void) {
     for (int p = 0; p < np && n; p++) {
       t3_instanced_mesh *im = t3_instanced_mesh_new(parts[p].g, parts[p].m, n);
       for (int i = 0; i < n; i++) t3_instanced_mesh_set_matrix_at(im, i, &mats[i]);
-      { const char *fs_ = cw_test_env("SLED_FIRSHADOW"); im->mesh.base.cast_shadow = !(fs_ && atoi(fs_) == 0); }
+      im->mesh.base.cast_shadow = false; /* the proxy below casts */
       im->mesh.base.receive_shadow = true;
       add_obj((t3_object *)im);
       { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); lod_add((t3_object *)im, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz, 0); }
     }
+    if (n) { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); shadow_proxy(mats, n, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz); }
     for (int p = 0; p < nlo && nf; p++) {
       t3_instanced_mesh *im = t3_instanced_mesh_new(lo[p].g, lo[p].m, nf);
       for (int i = 0; i < nf; i++) t3_instanced_mesh_set_matrix_at(im, i, &far[i]);
@@ -553,6 +575,10 @@ static void arch_over(int p, float s) {
   batch_push(p, s, x, y, z, heading_at(s), k, 1.0f + 0.15f * (k - 1), 1.0f);
 }
 static int gltf_parts(cw_res res, part *out, int cap);
+/* the crowd hops (world_tick): each of its instanced meshes and the matrices it was placed with */
+#define CROWD_IM 48
+static struct { t3_instanced_mesh *im; t3_mat4 *base; int n; } crowd_im[CROWD_IM];
+static int n_crowd_im;
 static void batch_flush(void) {
   float smin = 1e9f, smax = -1e9f;
   for (int i = 0; i < nbl; i++) smin = fminf(smin, BL[i].s), smax = fmaxf(smax, BL[i].s);
@@ -597,13 +623,19 @@ static void batch_flush(void) {
             t3_instanced_mesh_set_color_at(im, k, col ? t3_color_hex(col) : (t3_color){ 1, 1, 1 });
           }
         }
-        im->mesh.base.cast_shadow = PROP_CAST[p];
+        im->mesh.base.cast_shadow = PROP_CAST[p] && p != P_FIR; /* a fir casts through its proxy */
+        if (p == P_CROWD && n_crowd_im < CROWD_IM) {
+          t3_mat4 *b = cw_alloc(sizeof(t3_mat4) * (size_t)n, CW_MEM_GAME);
+          memcpy(b, mats, sizeof(t3_mat4) * (size_t)n);
+          crowd_im[n_crowd_im].im = im, crowd_im[n_crowd_im].base = b, crowd_im[n_crowd_im].n = n, n_crowd_im++;
+        }
         im->mesh.base.receive_shadow = true;
         add_obj((t3_object *)im);
         float sm = cs / (float)n, cx, cz;
         sim_world(H, sm, 0, &cx, &cz);
         lod_add((t3_object *)im, cx, sim_lerp_at(H, H->y, sm), cz, PROP_FAR[p]);
       }
+      if (p == P_FIR) { float sm = cs / (float)n, cx, cz; sim_world(H, sm, 0, &cx, &cz); shadow_proxy(mats, n, cx, sim_lerp_at(H, H->y, sm), cz); }
     }
     for (int q = 0; q < (np > 0 ? np : 0); q++) t3_release(parts[q].g), t3_release(parts[q].m);
   }
@@ -858,6 +890,8 @@ void world_build(const sim_hill *h) {
   g_props_placed = g_props_floating = 0;
   memset(present_o, 0, sizeof present_o), memset(snowman_o, 0, sizeof snowman_o);
   nlod = 0;
+  for (int k = 0; k < n_crowd_im; k++) cw_free(crowd_im[k].base);
+  n_crowd_im = 0;
   build_course();
   build_land();
   build_trees();
@@ -950,6 +984,14 @@ void world_tick(const sim_race *R, int views) {
     float v[3] = { m->e[8], m->e[9], m->e[10] }, l = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (l > 1e-6f) v[0] /= l, v[1] /= l, v[2] /= l, cw_surface_set_global("sparkle", "sun", v, 3);
   }
+  /* the crowd hops, each kid on a beat of their own */
+  for (int k = 0; k < n_crowd_im; k++)
+    for (int i = 0; i < crowd_im[k].n; i++) {
+      t3_mat4 m = crowd_im[k].base[i];
+      float ph = spin_t * 5.5f + (float)i * 1.37f + m.e[12] * 0.3f, hop = cw_sin(ph);
+      m.e[13] += hop > 0.4f ? (hop - 0.4f) * 0.42f : 0;
+      t3_instanced_mesh_set_matrix_at(crowd_im[k].im, i, &m);
+    }
   for (int p = 0; p < H->presents; p++) {
     t3_object *o = present_o[p];
     if (!o) continue;
