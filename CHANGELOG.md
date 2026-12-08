@@ -2,6 +2,12 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.5.0
+
+- **Jingle Pins**: a strike stays rich and colourful (the warm swell that washed the lane out is now a faint gold, with
+  a gate that measures it), cream setup and turn cards that match the scoreboard, a turn card that waits for the
+  STRIKE! banner, a gold-to-red power arrow that starts past the ball, and an aim view that shows all ten elves.
+
 ## 0.4.0
 
 - **Sled Dash**: cartoon kids with big eyes, rosy cheeks, knit hats, scarves and puffy coats; a closer chase camera that
