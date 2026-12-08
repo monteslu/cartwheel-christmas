@@ -208,6 +208,40 @@ static const t3_gen_attribute a_depth_xcsm_plain[] = {
   { "position", "vec3", 0, false },
 };
 
+/* ── depth+xcsm_plain_snowcap ── */
+static const t3_bk_group_layout g_depth_xcsm_plain_snowcap_render = { "render", 0, 128, 0, NULL, 0, NULL, 0 };
+static const t3_bk_group_layout g_depth_xcsm_plain_snowcap_object = { "object", 1, 80, 0, NULL, 0, NULL, 0 };
+static const t3_bk_group_layout *const groups_depth_xcsm_plain_snowcap[] = { &g_depth_xcsm_plain_snowcap_render, &g_depth_xcsm_plain_snowcap_object };
+static const t3_gen_property p_depth_xcsm_plain_snowcap[] = {
+  { "object.matrixWorld", 1, 16, 64, false },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+};
+static const uint8_t kb_depth_xcsm_plain_snowcap[] = {0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_depth_xcsm_plain_snowcap[] = {
+  { 1, 0, 4, kb_depth_xcsm_plain_snowcap + 0 },
+};
+static const t3_gen_attribute a_depth_xcsm_plain_snowcap[] = {
+  { "position", "vec3", 0, false },
+};
+
+/* ── depth+xcsm_snowcap ── */
+static const t3_bk_group_layout g_depth_xcsm_snowcap_render = { "render", 0, 128, 0, NULL, 0, NULL, 0 };
+static const t3_bk_group_layout g_depth_xcsm_snowcap_object = { "object", 1, 80, 0, NULL, 0, NULL, 0 };
+static const t3_bk_group_layout *const groups_depth_xcsm_snowcap[] = { &g_depth_xcsm_snowcap_render, &g_depth_xcsm_snowcap_object };
+static const t3_gen_property p_depth_xcsm_snowcap[] = {
+  { "object.matrixWorld", 1, 16, 64, false },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+};
+static const uint8_t kb_depth_xcsm_snowcap[] = {0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_depth_xcsm_snowcap[] = {
+  { 1, 0, 4, kb_depth_xcsm_snowcap + 0 },
+};
+static const t3_gen_attribute a_depth_xcsm_snowcap[] = {
+  { "position", "vec3", 0, false },
+};
+
 /* ── physical+map+rep+nmap+ao+rmap+mmap+skin+morph+senv+morphn+sheen+l0001+xcsm ── */
 static const t3_bk_group_layout g_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_render = { "render", 0, 272, 0, NULL, 0, NULL, 0 };
 static const t3_bk_group_layout g_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_lightingFrame = { "lightingFrame", 1, 352, 0, NULL, 0, NULL, 0 };
@@ -5850,6 +5884,8 @@ static const t3_gen_program programs[] = {
   { "depth+skin+xcsm_skinshade", T3_GEN_DEPTH, 262144ull, { 1, 0, 0, 0 }, "csm_skinshade", T3_GEN_GL, groups_depth_skin_xcsm_skinshade, 2, p_depth_skin_xcsm_skinshade, 5, a_depth_skin_xcsm_skinshade, 4, k_depth_skin_xcsm_skinshade, 1, { 7, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 2, 3, 0 },
   { "depth+xcsm", T3_GEN_DEPTH, 0ull, { 1, 0, 0, 0 }, "csm", T3_GEN_GL, groups_depth_xcsm, 2, p_depth_xcsm, 3, a_depth_xcsm, 1, k_depth_xcsm, 1, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 4, 5, 0 },
   { "depth+xcsm_plain", T3_GEN_DEPTH, 0ull, { 1, 0, 0, 0 }, "csm_plain", T3_GEN_GL, groups_depth_xcsm_plain, 2, p_depth_xcsm_plain, 3, a_depth_xcsm_plain, 1, k_depth_xcsm_plain, 1, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 4, 5, 0 },
+  { "depth+xcsm_plain_snowcap", T3_GEN_DEPTH, 0ull, { 1, 0, 0, 0 }, "csm_plain_snowcap", T3_GEN_GL, groups_depth_xcsm_plain_snowcap, 2, p_depth_xcsm_plain_snowcap, 3, a_depth_xcsm_plain_snowcap, 1, k_depth_xcsm_plain_snowcap, 1, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 4, 5, 0 },
+  { "depth+xcsm_snowcap", T3_GEN_DEPTH, 0ull, { 1, 0, 0, 0 }, "csm_snowcap", T3_GEN_GL, groups_depth_xcsm_snowcap, 2, p_depth_xcsm_snowcap, 3, a_depth_xcsm_snowcap, 1, k_depth_xcsm_snowcap, 1, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 4, 5, 0 },
   { "physical+map+rep+nmap+ao+rmap+mmap+skin+morph+senv+morphn+sheen+l0001+xcsm", T3_GEN_PHYSICAL, 281543699084865ull, { 0, 0, 0, 1 }, "csm", T3_GEN_GL, groups_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm, 3, p_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm, 65, a_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm, 5, k_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm, 2, { 7, 3, 1334 }, { 0, 0, 0 }, NULL, NULL, &text, 6, 7, 0 },
   { "physical+map+rep+nmap+ao+rmap+mmap+skin+morph+senv+morphn+sheen+l0001+xcsm_plain", T3_GEN_PHYSICAL, 281543699084865ull, { 0, 0, 0, 1 }, "csm_plain", T3_GEN_GL, groups_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_plain, 3, p_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_plain, 64, a_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_plain, 5, k_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_plain, 2, { 7, 3, 1334 }, { 0, 0, 0 }, NULL, NULL, &text, 8, 9, 0 },
   { "physical+map+rep+nmap+ao+rmap+mmap+skin+morph+senv+morphn+sheen+l0001+xcsm_plain_skinshade", T3_GEN_PHYSICAL, 281543699084865ull, { 0, 0, 0, 1 }, "csm_plain_skinshade", T3_GEN_GL, groups_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_plain_skinshade, 3, p_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_plain_skinshade, 66, a_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_plain_skinshade, 5, k_physical_map_rep_nmap_ao_rmap_mmap_skin_morph_senv_morphn_sheen_l0001_xcsm_plain_skinshade, 2, { 7, 3, 1334 }, { 0, 0, 0 }, NULL, NULL, &text, 10, 11, 0 },
@@ -5893,4 +5929,4 @@ static const t3_gen_program programs[] = {
   { "standard+vcol+senv+l0001+xcsm", T3_GEN_STANDARD, 2097154ull, { 0, 0, 0, 1 }, "csm", T3_GEN_GL, groups_standard_vcol_senv_l0001_xcsm, 3, p_standard_vcol_senv_l0001_xcsm, 41, a_standard_vcol_senv_l0001_xcsm, 3, NULL, 0, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 86, 87, 0 },
   { "standard+vcol+senv+l0001+xcsm_plain", T3_GEN_STANDARD, 2097154ull, { 0, 0, 0, 1 }, "csm_plain", T3_GEN_GL, groups_standard_vcol_senv_l0001_xcsm_plain, 3, p_standard_vcol_senv_l0001_xcsm_plain, 40, a_standard_vcol_senv_l0001_xcsm_plain, 3, NULL, 0, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 88, 89, 0 },
 };
-const t3_gen_table sledrace_gl = { programs, 51 };
+const t3_gen_table sledrace_gl = { programs, 53 };

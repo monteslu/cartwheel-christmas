@@ -27,7 +27,8 @@ void hud_toast(int racer, const char *text, uint32_t color) {
   if (racer < 0 || racer >= MAX_PLAYERS) return;
   snprintf(TO[racer].text, sizeof TO[racer].text, "%s", text);
   TO[racer].color = color;
-  TO[racer].t = 0;
+  /* a new word while one shows takes its place at full strength: no dip and swell again (a flash) */
+  TO[racer].t = TO[racer].text[0] && TO[racer].t < 100 ? 8 : 0;
 }
 
 static cw_color hexc(uint32_t h, float a) { return (cw_color){ ((h >> 16) & 255) / 255.0f, ((h >> 8) & 255) / 255.0f, (h & 255) / 255.0f, a }; }
@@ -74,7 +75,7 @@ static void speed_lines(int i, const sim_racer *r) {
   cw_rect rc = cw_shell_player_rect(i);
   float want = smooth01((r->v - 17.0f) / 8.0f) * 0.6f + (r->boost_t > 0 || r->start_boost_t > 0 ? 0.4f : 0);
   if (r->air || r->finished) want *= 0.3f;
-  speed_k[i] += (want - speed_k[i]) * 0.06f;
+  speed_k[i] += (want - speed_k[i]) * 0.035f;
   float k = i == 0 ? flash_feed(&fm_speed, speed_k[i]) : speed_k[i];
   if (k < 0.02f) return;
   float cx = rc.x + rc.w * 0.5f, cy = rc.y + rc.h * 0.45f, R0 = fminf(rc.w, rc.h) * 0.42f;
@@ -120,7 +121,10 @@ static void race_hud(int i, float size) {
     float u = (float)((tk - 30) % 60) / 60.0f;
     if (tk >= 30) {
       const char *w = beat >= 3 ? "GO!" : beat == 2 ? "1" : beat == 1 ? "2" : "3";
-      float a = smooth01(u * 4) * (1 - smooth01((u - 0.6f) * 2.5f));
+      /* the numbers keep their strength and grow in (a pulse of size, not of light); only GO fades away */
+      float ug = (float)(tk - 210) / 60.0f;
+      if (beat >= 3) u = fminf(ug, 1.0f);
+      float a = beat >= 3 ? 1 - smooth01((ug - 0.4f) * 1.5f) : smooth01((float)(tk - 30) / 12.0f);
       if (i == 0) a = flash_feed(&fm_count, a); /* (each view draws the same; the meter watches the first) */
       float sz = S * (3.5f + 1.2f * smooth01(u * 3)) * (beat >= 3 ? 1.2f : 1);
       text(w, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.3f - sz * 0.5f, sz, beat >= 3 ? cw_rgba(0.4f, 1, 0.5f, a) : cw_rgba(1, 0.95f, 0.6f, a), CW_ALIGN_CENTER);

@@ -52,3 +52,7 @@ models/props/tree_dress.glb
 models/props/podium.glb
 models/props/fir_lo.glb
 models/props/ramp_flag.glb
+textures/hill_0.jpg
+textures/hill_1.jpg
+textures/hill_2.jpg
+textures/hill_cup.jpg

@@ -24,9 +24,10 @@ if [ "${1:-}" != --compose-only ]; then
   shot 4210 play-3.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=2 SLED_SEED=5
   shot 6200 play-4.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3
   # key frames: the pack mid-race from beside and in front, no HUD
-  shot 1180 key-0.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3 SLED_NO_HUD=1 --cmd "camr 0 -5.5 1.4 2.6 0 42"
-  shot 2400 key-1.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=1 SLED_SEED=4 SLED_NO_HUD=1 --cmd "camr 0 -7 2.2 -3.5 0 45"
-  shot 3400 key-2.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=2 SLED_SEED=2 SLED_NO_HUD=1 --cmd "camr 0 -6 1.8 3 0 45"
+  shot 560 key-0.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3 SLED_NO_HUD=1 --cmd "camr 0 3.6 1.3 1.1 22 46"
+  shot 700 key-1.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=1 SLED_SEED=4 SLED_NO_HUD=1 --cmd "camr 0 6 2.4 -2 30 55"
+  shot 600 key-2.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=2 SLED_SEED=2 SLED_NO_HUD=1 --cmd "camr 0 5 2.0 1.5 30 55"
+  shot 560 key-3.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3 SLED_NO_HUD=1 --cmd "camr 0 -2.6 1.0 1.4 0 32"
   # the hill cards: each hill from high over its course
   shot 900 hill-0.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=1 SLED_NO_HUD=1 --cmd "camr 0 14 9 0 40 55"
   shot 1300 hill-1.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=1 SLED_SEED=1 SLED_NO_HUD=1 --cmd "camr 0 14 9 0 40 55"
@@ -45,10 +46,9 @@ convert "$OUT/key-0.png" -gravity center -crop 1440x2160+0+0 +repage -resize 120
 convert "$OUT/key-1.png" -resize 1920x1080! -brightness-contrast -14x-4 -quality 88 "$ART/background.jpg"
 convert "$OUT/key-2.png" -resize 1920x1080! \( -size 1920x420 gradient:"rgba(10,20,60,0.7)"-"rgba(10,20,60,0)" \) -gravity north -composite \
   \( "$ART/logo.png" -resize 1100x \) -gravity north -geometry +0+40 -composite -quality 90 "$ART/title.jpg"
-convert "$OUT/key-0.png" -gravity center -crop 1500x1500+0+120 +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/key-3.png" -gravity center -crop 820x820+0-40 +repage -resize 512x512! "$ART/icon.png"
 for i in 0 1 2; do convert "$OUT/hill-$i.png" -gravity center -crop 1440x1080+0+0 +repage -resize 640x480! -quality 86 "$TEXD/hill_$i.jpg"; done
-convert "$OUT/hill-0.png" "$OUT/hill-1.png" "$OUT/hill-2.png" -resize 640x360! +append -gravity center -crop 1440x480+0+0 +repage -resize 640x480! -quality 86 "$TEXD/hill_cup.jpg" 2>/dev/null \
-  || convert "$OUT/hill-2.png" -resize 640x480! -quality 86 "$TEXD/hill_cup.jpg"
+convert \( "$TEXD/hill_0.jpg" -gravity center -crop 213x480+0+0 +repage \) \( "$TEXD/hill_1.jpg" -gravity center -crop 213x480+0+0 +repage \) \( "$TEXD/hill_2.jpg" -gravity center -crop 214x480+0+0 +repage \) +append -resize 640x480! -quality 86 "$TEXD/hill_cup.jpg"
 convert "$OUT/play-2.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/sledrace.jpg"
 cat > "$ART/art.json" <<'JSON'
 {

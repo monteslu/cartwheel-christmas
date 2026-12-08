@@ -83,7 +83,7 @@ static void lineup(void) {
 }
 
 static void go_lineup(int hill) {
-  if (hill != GS.hill || !GS.hill_data.n) build_hill(hill);
+  if (hill != GS.hill || !GS.hill_data.n || env_int("SLED_LIFT", 0)) build_hill(hill); /* (the grounding control lifts what the title already built) */
   GS.hill = hill;
   GS.ph = PH_LINEUP;
   for (int i = 0; i < RACERS; i++) GS.racer_sled[i] = KIDS[i < GS.players ? i : 0].sled;
