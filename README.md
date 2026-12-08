@@ -77,6 +77,11 @@ light, trick combos, and Speedy computer kids.
 | West, North, East in the air | Spin, flip, grab |
 | Start | Pause |
 
+![Cocoa Bend: a red toboggan down the groomed lane, presents ahead](docs/screenshots/sledrace-3.jpg)
+![The podium: every kid on the hill celebrated, with an award each](docs/screenshots/sledrace-2.jpg)
+
+Codename `sledrace` (`games/sledrace`); credits in [games/sledrace/CREDITS](games/sledrace/CREDITS).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Each game's `CREDITS` lists the licences of its assets.

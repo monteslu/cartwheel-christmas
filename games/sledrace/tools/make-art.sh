@@ -50,6 +50,8 @@ convert "$OUT/key-3.png" -gravity center -crop 820x820+0-40 +repage -resize 512x
 for i in 0 1 2; do convert "$OUT/hill-$i.png" -gravity center -crop 1440x1080+0+0 +repage -resize 640x480! -quality 86 "$TEXD/hill_$i.jpg"; done
 convert \( "$TEXD/hill_0.jpg" -gravity center -crop 213x480+0+0 +repage \) \( "$TEXD/hill_1.jpg" -gravity center -crop 213x480+0+0 +repage \) \( "$TEXD/hill_2.jpg" -gravity center -crop 214x480+0+0 +repage \) +append -resize 640x480! -quality 86 "$TEXD/hill_cup.jpg"
 convert "$OUT/play-2.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/sledrace.jpg"
+convert "$OUT/play-4.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/sledrace-2.jpg"
+convert "$OUT/play-0.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/sledrace-3.jpg"
 cat > "$ART/art.json" <<'JSON'
 {
   "icon": "icon.png",
