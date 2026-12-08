@@ -69,27 +69,40 @@ static void set_cam(int i, t3_vec3 p, t3_vec3 look, float fov) {
   cw_node_set(cam[i], "fov", cw_val_float(fov));
 }
 
-/* the chase: close and low behind the sled along the course's heading (not the sled's, which swings in a carve or
- * spins in a trick), so the kid and the sled fill the lower third of the view and the snow rushes past. A split view
- * (narrower) sits a little further back to keep the sled whole. The field of view swells gently with speed and a
+/* the chase: close behind the sled and a little above it, looking down past the kid along the course's heading (not
+ * the sled's, which swings in a carve or spins in a trick), so the kid and the sled fill the lower middle of the view
+ * and the lane, its kerbs and its dressing rush past. Into a turn the camera swings out to the side a little, so the
+ * kid is seen three-quarters on (the cheek, the grin, the sled's side) rather than as a back; a quadrant (three or four
+ * views) sits a little closer, so the kids stay big in a small view. The field of view swells gently with speed and a
  * little more on a boost (eased, never a jolt). */
+static float side_k[CAMS];
 static void chase_target(const sim_race *R, int i, int views, t3_vec3 *eye, t3_vec3 *look, float *fov) {
   const sim_hill *h = R->hill;
   const sim_racer *r = &R->r[i];
-  float back = views > 2 ? 3.3f : views > 1 ? 3.6f : 3.4f, rise = views > 2 ? 1.35f : views > 1 ? 1.45f : 1.35f;
+  float back = views > 2 ? 2.5f : 2.4f, rise = 1.5f;
   if (R->state == RACE_COUNT) back += 1.8f, rise += 0.9f; /* on the grid: the whole sled in view, over the heads of the row behind */
-  float s = r->s, d = r->d * 0.92f;
+  /* the swing: toward the outside of the turn the course bends into, and the way the kid leans; eased (view_tick) */
+  float k = sim_lerp_at(h, h->k, r->s + 6), want = clampf_v(k * 55.0f - r->lean * 0.6f, -1, 1);
+  if (R->state != RACE_GO || r->air) want *= 0.4f;
+  /* through a candy-cane gate the camera keeps in line behind the sled, clear of the posts */
+  for (int g = 0; g < h->gates; g++)
+    if (h->gate[g].s > r->s - 6 && h->gate[g].s < r->s + 14) want = 0;
+  side_k[i] += (want - side_k[i]) * 0.035f;
+  float sw = side_k[i] * (views > 2 ? 1.1f : 1.35f);
+  float s = r->s, d = r->d * 0.92f + sw;
   float bx, bz, ax, az;
   sim_world(h, s - back, d, &bx, &bz);
-  sim_world(h, s + 7.0f, r->d * 0.95f, &ax, &az);
+  sim_world(h, s + 8.0f, r->d * 0.9f - sw * 0.5f, &ax, &az);
   float ground_b = sim_surface(h, s - back, d);
   float ground_here = sim_surface(h, s, r->d);
   float above = r->y - ground_here;
-  float ey = fmaxf(ground_b + rise + 0.2f, r->y + rise + above * 0.25f);
+  /* off a jump the camera rises only part of the way with the sled, so the kid climbs up the frame over their shadow
+   * and the air reads as air */
+  float ey = fmaxf(ground_b + rise + 0.2f, ground_here + rise + above * 0.4f);
   *eye = v3(bx, ey, bz);
-  float ly = r->y + 0.75f - (r->air ? above * 0.35f : 0);
-  *look = v3(ax, fminf(ly, sim_surface(h, s + 7, r->d) + 1.1f + (r->air ? above * 0.5f : 0)), az);
-  *fov = 62 + clampf_v(r->v - 10, 0, 16) * 0.55f + (r->boost_t > 0 || r->start_boost_t > 0 ? 5.0f : 0) + r->tuck_k * 2.0f;
+  float ly = ground_here + 0.45f + above * 0.4f;
+  *look = v3(ax, fminf(ly, sim_surface(h, s + 8.0f, r->d) + 0.3f + above * 0.45f), az);
+  *fov = (views > 2 ? 56.0f : 52.0f) + clampf_v(r->v - 10, 0, 16) * 0.4f + (r->boost_t > 0 || r->start_boost_t > 0 ? 4.0f : 0) + r->tuck_k * 2.0f;
 }
 
 void view_tick(const sim_race *R, int views, float dt) {
@@ -161,10 +174,10 @@ void view_results(const sim_race *R, float t) {
   /* from down the runout, looking back up at the podium with the finish arch and the hill behind it */
   float s = h->len + PODIUM_S, x, z, cx, cz;
   sim_world(h, s, 0, &cx, &cz);
-  float a = 0.22f * cw_sin(t * 0.18f), dist = 10.0f - 1.4f * fminf(t / 4, 1);
+  float a = 0.2f * cw_sin(t * 0.18f), dist = 8.6f - 1.2f * fminf(t / 4, 1); /* close enough that the podium and the kids fill the frame */
   sim_world(h, s + dist * cw_cos(a), dist * cw_sin(a), &x, &z);
   float g = sim_surface(h, s, 0);
-  set_cam(0, v3(x, g + 1.9f, z), v3(cx, g + 1.75f, cz), 52);
+  set_cam(0, v3(x, g + 1.45f, z), v3(cx, g + 2.15f, cz), 54);
   for (int i = 0; i < CAMS; i++) C[i].cut = true;
 }
 

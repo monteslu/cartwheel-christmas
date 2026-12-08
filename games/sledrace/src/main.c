@@ -20,6 +20,10 @@ static cw_action a_left, a_right, a_tuck, a_spin, a_flip, a_grab, a_accept, a_ba
 static int32_t d_phase, d_state, d_hill, d_races_done, d_ticks, d_players, d_places[RACERS], d_presents[RACERS], d_tricks[RACERS];
 static int32_t d_wobbles[RACERS], d_human[RACERS], d_lineup_ready, d_results_t;
 static float d_s[RACERS], d_v[RACERS], d_finish[RACERS], d_time, d_best_air[RACERS];
+/* the jump as drawn, this race: the highest a racer's sled has been over the snow under it, and the most the rider and the
+ * sled have turned in one trick (spin and flip, radians) (tests/sledrace-jump.mjs) */
+static float d_air_h[RACERS], d_trick_rot[RACERS];
+static int32_t d_air[RACERS], d_trick_now[RACERS], d_bumps[RACERS], d_pick; /* in the air now; the trick turning now (0 none) */
 static uint32_t d_hash;
 static int32_t d_newcomer_ok, d_newcomer_gap_ms, d_snowmen_hit;
 static int title_t;
@@ -52,6 +56,10 @@ static cw_shell_setting SETTINGS[2] = {
 
 static void build_hill(int hill) {
   sim_build_hill(&GS.hill_data, hill);
+  /* SLED_FLAT=1 (the jump gate's control): every kicker flattened, so nobody leaves the snow */
+  const char *flat = ENV("SLED_FLAT");
+  if (flat && atoi(flat))
+    for (int r = 0; r < GS.hill_data.ramps; r++) GS.hill_data.ramp[r].h = 0;
   world_build(&GS.hill_data);
   fx_build(&GS.hill_data);
   attract_built = false;
@@ -393,11 +401,19 @@ static void tick_results(void) {
 static void publish(void) {
   sim_race *R = &GS.race;
   d_phase = (int32_t)GS.ph, d_state = R->state, d_hill = GS.hill, d_players = GS.players, d_time = R->time;
-  d_hash = R->hash, d_results_t = GS.results_t;
+  d_hash = R->hash, d_results_t = GS.results_t, d_pick = GS.pick;
   for (int i = 0; i < RACERS; i++) {
     d_places[i] = R->r[i].place, d_presents[i] = R->r[i].presents, d_tricks[i] = R->r[i].tricks, d_wobbles[i] = R->r[i].wobbles;
     d_s[i] = R->r[i].s, d_v[i] = R->r[i].v, d_finish[i] = R->r[i].finished ? R->r[i].finish_time : -1, d_best_air[i] = R->r[i].best_air;
     d_human[i] = R->r[i].human;
+    d_air[i] = R->r[i].air, d_trick_now[i] = R->r[i].trick, d_bumps[i] = R->r[i].snowmen_hit;
+    if (R->state == RACE_COUNT || !R->hill) d_air_h[i] = d_trick_rot[i] = 0;
+    else {
+      const sim_racer *r = &R->r[i];
+      float above = r->y - sim_surface(R->hill, r->s, r->d), rot = fabsf(r->spin) + fabsf(r->flip);
+      if (r->air && above > d_air_h[i]) d_air_h[i] = above;
+      if (r->trick && rot > d_trick_rot[i]) d_trick_rot[i] = rot;
+    }
   }
 }
 
@@ -445,7 +461,8 @@ static void draw_page(int index, cw_vec2 canvas, void *user) {
 }
 
 /* a free camera for looking at the hill (dev and the art shots): "cam x y z lx ly lz [fov]" in world metres, "cam off";
- * "camr i back up side ahead [fov]": racer i seen from a place relative to its sled */
+ * "camr i back up side ahead [fov]": racer i seen from a place relative to its sled; "camt s d up ls ld lup [fov]": from a
+ * place on the course (s along it, d across, up over the snow) toward another (the art shots of the props) */
 static float g_cam[8];
 static void cmd_cam(int argc, const char **argv, cw_reply *r) {
   if (argc >= 2 && !strcmp(argv[1], "off")) { g_cam_on = 0; cw_reply_printf(r, "{\"cam\":0}"); return; }
@@ -454,6 +471,19 @@ static void cmd_cam(int argc, const char **argv, cw_reply *r) {
     for (int k = 0; k < 6 && k + 1 < argc; k++) g_cam[k] = (float)atof(argv[k + 1]);
     g_cam_on = 2;
     cw_reply_printf(r, "{\"cam\":2}");
+    return;
+  }
+  if (argc >= 7 && !strcmp(argv[0], "camt")) {
+    const sim_hill *h = GS.race.hill;
+    if (!h) { cw_reply_error(r, "camt: no hill yet"); return; }
+    float v[7] = { 0, 0, 0, 0, 0, 0, 55 };
+    for (int k = 0; k < 7 && k + 1 < argc; k++) v[k] = (float)atof(argv[k + 1]);
+    float x, z, lx, lz;
+    sim_world(h, v[0], v[1], &x, &z), sim_world(h, v[3], v[4], &lx, &lz);
+    g_cam[0] = x, g_cam[1] = sim_ground_height(h, x, z) + v[2], g_cam[2] = z;
+    g_cam[3] = lx, g_cam[4] = sim_ground_height(h, lx, lz) + v[5], g_cam[5] = lz, g_cam[6] = v[6];
+    g_cam_on = 1;
+    cw_reply_printf(r, "{\"cam\":1}");
     return;
   }
   if (argc < 7) { cw_reply_error(r, "cam x y z lx ly lz [fov] | cam off"); return; }
@@ -543,12 +573,19 @@ static void init(void *user) {
   cw_debug_f32_array("sled.v", d_v, RACERS);
   cw_debug_f32_array("sled.finish", d_finish, RACERS);
   cw_debug_f32_array("sled.best_air", d_best_air, RACERS);
+  cw_debug_f32_array("sled.air_h", d_air_h, RACERS);
+  cw_debug_field("sled.air", d_air, CW_DBG_I32, RACERS);
+  cw_debug_field("sled.bumps", d_bumps, CW_DBG_I32, RACERS);
+  cw_debug_i32("sled.pick", &d_pick);
+  cw_debug_field("sled.trick_now", d_trick_now, CW_DBG_I32, RACERS);
+  cw_debug_f32_array("sled.trick_rot", d_trick_rot, RACERS);
   cw_debug_f32_array("cue.arrow", g_cue_arrow, MAX_PLAYERS);
   cw_debug_f32_array("cue.trick", g_cue_trick, MAX_PLAYERS);
   cw_debug_i32("props.placed", &g_props_placed);
   cw_debug_i32("props.floating", &g_props_floating);
   cw_debug_command("sled", "sled: the game's phase, hill and race clock", cmd_status);
   cw_debug_command("cam", "cam x y z lx ly lz [fov] | cam off: a free camera", cmd_cam);
+  cw_debug_command("camt", "camt s d up ls ld lup [fov]: from a place on the course toward another", cmd_cam);
   cw_debug_command("camr", "camr i back up side ahead [fov]: racer i from a place behind, above and beside it", cmd_cam);
 }
 

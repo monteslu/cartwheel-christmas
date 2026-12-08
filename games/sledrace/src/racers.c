@@ -32,6 +32,9 @@ typedef struct {
   t3_vec3 p0, p1;
   t3_quat q0, q1;
   float cheer_want;
+  /* a look back over the shoulder with a big grin, on a boost or a pass: seconds left, which shoulder, eased amount */
+  float look_t, look_k;
+  int look_side, last_place;
 } racer_vis;
 static racer_vis RV[RACERS];
 static cw_res kid_res[RACERS], sled_res[SLEDS];
@@ -134,6 +137,7 @@ void racers_spawn(const sim_race *R) {
     racer_vis *v = &RV[i];
     v->lean = v->tuck = v->grab = v->cheer = v->air = v->wob = 0;
     v->cheer_want = 0;
+    v->look_t = v->look_k = 0, v->look_side = i % 2 ? 1 : -1, v->last_place = 0;
     v->q0.w = v->q1.w = 1;
   }
 }
@@ -188,6 +192,12 @@ static void podium_place(const sim_race *R, int i, t3_vec3 *p, t3_quat *q) {
   *q = qaxis((t3_vec3){ 0, 1, 0 }, cw_atan2(h->tx[k], h->tz[k]));
   *p = (t3_vec3){ x, y, z };
 }
+/* how high the block a racer stands on is (0: on the snow) */
+static float podium_block_h(const sim_race *R, int i) {
+  static const float H[RACERS] = { 1.19f, 0.85f, 0.56f, 0, 0, 0 };
+  int pl = R->r[i].place < 1 ? 1 : R->r[i].place > RACERS ? RACERS : R->r[i].place;
+  return H[pl - 1];
+}
 t3_vec3 racer_pos(int i) { return RV[i].p1; }
 float racer_heading(int i) {
   t3_quat q = RV[i].q1;
@@ -197,9 +207,9 @@ float racer_heading(int i) {
 static void face(racer_vis *v, int i, const sim_racer *r, float dt) {
   (void)i;
   float fear = r->air && r->air_peak > 1.6f && !r->trick ? 0.55f : 0;
-  float bliss = clampf(clampf(v->cheer, 0, 1) * 0.9f + (r->boost_t > 0 ? 0.25f : 0), 0, 1); /* (past 1 the lids would cross) */
+  float bliss = clampf(clampf(v->cheer, 0, 1) * 0.9f + (r->boost_t > 0 ? 0.25f : 0) + 0.3f * v->look_k, 0, 1); /* (past 1 the lids would cross) */
   float wince = r->wobble_t > 0 ? 0.8f : 0;
-  float grin = 0.55f * (1 - bliss) * (1 - wince);
+  float grin = fmaxf(0.55f * (1 - bliss), v->look_k) * (1 - wince); /* a look back is a big open grin */
   float k = 1 - cw_exp(-dt * 8);
   v->face_grin = ease(v->face_grin, grin, k), v->face_bliss = ease(v->face_bliss, bliss, k);
   v->face_fear = ease(v->face_fear, fear, k), v->face_wince = ease(v->face_wince, wince, k);
@@ -225,16 +235,19 @@ static void pose(racer_vis *v, const sim_racer *r, float dt) {
   v->cheer = ease(v->cheer, v->cheer_want, 1 - cw_exp(-dt * 5));
   v->air = ease(v->air, r->air ? 1.0f : 0.0f, k);
   v->wob = r->wobble_t;
+  v->look_k = ease(v->look_k, v->look_t > 0 && !r->air && !r->finished ? 1.0f : 0.0f, 1 - cw_exp(-dt * 7));
   float c = v->cheer, t = v->tuck * (1 - c), g = v->grab, ln = v->lean * (1 - c);
   /* the hips down onto the seat */
   float seat = S->seat + 0.02f;
   v->pose.pos[v->hips] = (t3_vec3){ v->hip_rest.x, seat + 0.09f, v->hip_rest.z + S->z }; /* the hip joint a little above the seat */
   /* sat up, leaning a little forward; into the turn (the outside hand pulls the rope); down into a tuck */
   rot(v, v->hips, 0, 0, 0);
-  rot(v, v->spine, S->back + 0.45f * t + 0.25f * g - 0.25f * c, 0, -ln * 0.32f);
-  rot(v, v->chest, 0.1f + 0.2f * t - 0.15f * c, -ln * 0.15f, -ln * 0.12f);
-  rot(v, v->neck, -0.1f - 0.3f * t, 0, ln * 0.12f);
-  rot(v, v->head, -0.15f - 0.35f * t + 0.1f * g - 0.25f * c, -ln * 0.25f, ln * 0.2f);
+  /* the look back: the chest and the head turn toward the camera behind, over one shoulder, the chin up */
+  float lb = v->look_k * (1 - c) * (1 - g), ls = (float)v->look_side;
+  rot(v, v->spine, S->back + 0.45f * t + 0.25f * g - 0.25f * c - 0.15f * lb, ls * 0.25f * lb, -ln * 0.32f);
+  rot(v, v->chest, 0.1f + 0.2f * t - 0.15f * c - 0.1f * lb, -ln * 0.15f + ls * 0.4f * lb, -ln * 0.12f);
+  rot(v, v->neck, -0.1f - 0.3f * t, ls * 0.35f * lb, ln * 0.12f);
+  rot(v, v->head, -0.15f - 0.35f * t + 0.1f * g - 0.25f * c - 0.12f * lb, -ln * 0.25f + ls * 0.75f * lb, ln * 0.2f + ls * 0.12f * lb);
   /* the legs: out along the sled, or knees up; lifted for a grab, kicked out wide to cheer */
   float thigh = S->thigh - 0.25f * g, knee = S->knee + 0.6f * g;
   rot(v, v->ul_l, thigh, 0, 0.10f + 0.15f * c);
@@ -285,7 +298,19 @@ void racers_draw(const sim_race *R, float alpha, float dt) {
     if (alpha < 0) { /* a tick: the frame moves on */
       v->p0 = v->p1, v->q0 = v->q1;
       if (podium_on) podium_place(R, i, &v->p1, &v->q1), v->cheer_want = 1, podium_t += TICK / RACERS;
-      else place(R, i, &v->p1, &v->q1);
+      else {
+        place(R, i, &v->p1, &v->q1);
+        /* a boost or a pass: a look back with a grin (not mid-trick, not wobbling) */
+        bool passed = R->state == RACE_GO && v->last_place > 0 && r->place > 0 && r->place < v->last_place && R->time > 3;
+        static int no_look = -1; /* SLED_NO_LOOKBACK=1: the art script's staged shots from in front keep the faces forward */
+        if (no_look < 0) { const char *e = cw_test_env("SLED_NO_LOOKBACK"); no_look = e && atoi(e) ? 1 : 0; }
+        if (!no_look && ((r->ev & (EV_PRESENT | EV_GATE | EV_TRICK_DONE | EV_GOOD_START)) || passed) && v->look_t <= 0.2f && r->wobble_t <= 0) {
+          v->look_t = 1.15f;
+          v->look_side = -v->look_side;
+        }
+        if (v->look_t > 0) v->look_t -= TICK;
+        v->last_place = r->place;
+      }
       if (v->q0.w == 0 && v->q0.x == 0 && v->q0.y == 0 && v->q0.z == 0) v->p0 = v->p1, v->q0 = v->q1;
       continue;
     }
@@ -309,9 +334,19 @@ void racers_draw(const sim_race *R, float alpha, float dt) {
       float hy = hop > 0.6f ? (hop - 0.6f) * 0.35f : 0;
       t3_object_set_position(v->pivot, 0, hy, 0);
       if (sl) {
+        /* a kid on a block: the sled is parked on the snow in front of the block, lying flat across it (never over the
+         * block's edge, never in front of the kid); a kid on the snow holds it up beside them */
         bool round = r->sled == SLED_SAUCER || r->sled == SLED_TUBE;
-        t3_object_set_position(sl, round ? -0.62f : -0.58f, -hy + (round ? 0.38f : 0.05f), round ? -0.05f : -0.25f);
-        t3_object_set_rotation(sl, round ? -1.45f : -1.3f, 0.35f, 0);
+        float block = podium_block_h(R, i);
+        if (block > 0) {
+          t3_vec3 loc = { 0, 0, 0.85f + (round ? 0.75f : 0.55f) }, w = t3_vec3_apply_quat(loc, q);
+          float gy = world_ground(p.x + w.x, p.z + w.z) + 0.03f; /* on the snow there */
+          t3_object_set_position(sl, loc.x, gy - p.y - hy, loc.z);
+          t3_object_set_rotation(sl, 0, 1.5708f, 0);
+        } else {
+          t3_object_set_position(sl, round ? -0.62f : -0.58f, -hy + (round ? 0.38f : 0.05f), round ? -0.05f : -0.25f);
+          t3_object_set_rotation(sl, round ? -1.45f : -1.3f, 0.35f, 0);
+        }
       }
       stand(v, r, dt);
     } else pose(v, r, dt);

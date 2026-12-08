@@ -8,6 +8,12 @@ extern float g_cue_arrow[MAX_PLAYERS], g_cue_trick[MAX_PLAYERS];
 static cw_font F, FT; /* Fredoka Bold (HUD, prompts), Titan One (the place, the countdown, the words that pop up) */
 static flash_meter fm_count, fm_toast, fm_boost, fm_speed;
 typedef struct { char text[40]; uint32_t color; int t; } toast;
+/* a word pops in (TOAST_IN frames, from half its size, overshooting a little), stays solid, and pops out (TOAST_OUT
+ * frames, a small swell, then shrinking to half its size and gone): never see-through, never a ghost of itself mid-fade,
+ * never so small its letters cannot be read */
+#define TOAST_LEN 100
+#define TOAST_IN 12
+#define TOAST_OUT 9
 static toast TO[MAX_PLAYERS];
 static cw_texture hill_img[HILLS + 1];
 
@@ -32,13 +38,41 @@ void hud_init(void) {
 void hud_toast(int racer, const char *text, uint32_t color) {
   if (racer < 0 || racer >= MAX_PLAYERS) return;
   toast *t = &TO[racer];
-  bool showing = t->text[0] && t->t < 100;
+  bool showing = t->text[0] && t->t < TOAST_LEN;
   snprintf(t->text, sizeof t->text, "%s", text);
   t->color = color;
-  /* at most one word swells in a second: a new one in that second takes the old one's place as it is (a run of
-   * presents would otherwise pulse the words, a flash) */
+  /* a word on screen at full size takes the new text where it stands (a run of presents never pulses the words); one
+   * already shrinking away gives way to a fresh pop */
   if (!showing) t->t = 0;
-  else if (t->t >= 60) t->t = t->t < 70 ? 8 : 0; /* still at full strength: it stays there; mostly faded: a fresh swell */
+  else if (t->t >= TOAST_IN) t->t = t->t < TOAST_LEN - TOAST_OUT ? TOAST_IN : 0;
+}
+
+/* the text audit (tests/sledrace-contrast.mjs): with SLED_CONTRAST_AUDIT=1, every text this file draws is noted in the
+ * debug field sled.contrast (JSON, rewritten each frame): its box as a share of the canvas, its colour, its outline (and
+ * the outline's width as a share of the size), its size at 1080 lines and its words. The frame's pixels say what it sits
+ * on. Off (the default) it costs a flag test a text. */
+#define AUD_BYTES 16384
+static char aud[AUD_BYTES], aud_next[AUD_BYTES];
+static int aud_len, aud_on = -1, aud_n;
+static void aud_begin(void) {
+  if (aud_on < 0) { const char *e = cw_test_env("SLED_CONTRAST_AUDIT"); aud_on = e && atoi(e) ? 1 : 0; if (aud_on) cw_debug_bytes("sled.contrast", aud, AUD_BYTES); }
+  if (aud_on <= 0) return;
+  aud_len = snprintf(aud_next, AUD_BYTES, "{\"texts\":["), aud_n = 0;
+}
+static void aud_text(const char *s, float x, float y, float w, float h, cw_color c, cw_color o, float ow, float size) {
+  if (aud_on <= 0 || aud_len > AUD_BYTES - 400) return;
+  cw_vec2 cv = cw_r2d_canvas_size();
+  char t[40];
+  int k = 0;
+  for (; s[k] && k < 32; k++) t[k] = s[k] == '"' || s[k] == '\\' ? ' ' : s[k];
+  t[k] = 0;
+  aud_len += snprintf(aud_next + aud_len, AUD_BYTES - aud_len, "%s{\"t\":\"%s\",\"box\":[%.4f,%.4f,%.4f,%.4f],\"c\":[%.3f,%.3f,%.3f,%.3f],\"o\":[%.3f,%.3f,%.3f,%.3f],\"ow\":%.3f,\"px\":%.1f}",
+                      aud_n++ ? "," : "", t, x / cv.x, y / cv.y, (x + w) / cv.x, (y + h) / cv.y, c.r, c.g, c.b, c.a, o.r, o.g, o.b, o.a, ow, size * 1080.0f / cv.y);
+}
+static void aud_end(void) {
+  if (aud_on <= 0) return;
+  snprintf(aud_next + aud_len, AUD_BYTES - aud_len, "]}");
+  memcpy(aud, aud_next, AUD_BYTES);
 }
 
 static cw_color hexc(uint32_t h, float a) { return (cw_color){ ((h >> 16) & 255) / 255.0f, ((h >> 8) & 255) / 255.0f, (h & 255) / 255.0f, a }; }
@@ -51,13 +85,29 @@ static void textf(cw_font f, const char *s, float x, float y, float size, cw_col
   sh.color = (cw_color){ 0.02f, 0.04f, 0.14f, 0.45f * c.a * c.a * c.a }, sh.outline_color = sh.color;
   cw_r2d_text(f, s, cw_v2(x + ox + size * 0.05f, y + size * 0.08f), &sh);
   cw_r2d_text(f, s, cw_v2(x + ox, y), &st);
+  aud_text(s, x + ox, y, m.width, size * 1.25f, c, st.outline_color, 0.13f, size);
+}
+/* plain text with no outline and no shadow: dark ink on a light pill (an outline would fill the strokes in) */
+static void text_plain(const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
+  cw_text_style st = { .size = size, .color = c };
+  cw_text_metrics m = cw_font_measure(F, s, &st);
+  float ox = al == CW_ALIGN_CENTER ? -m.width * 0.5f : al == CW_ALIGN_RIGHT ? -m.width : 0;
+  cw_r2d_text(F, s, cw_v2(x + ox, y), &st);
+  aud_text(s, x + ox, y, m.width, size * 1.25f, c, (cw_color){ 0, 0, 0, 0 }, 0, size);
 }
 static void text(const char *s, float x, float y, float size, cw_color c, cw_text_align al) { textf(F, s, x, y, size, c, al); }
+/* a prompt line (words and the engine's glyphs, drawn in the engine's white with its outline), noted for the audit */
+static void prompt_at(const char *s, int player, cw_vec2 p, float size) {
+  cw_prompt_text(F, s, player, p, size, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  cw_vec2 sz = cw_prompt_text_size(F, s, player, size);
+  aud_text(s, p.x - sz.x * 0.5f, p.y, sz.x, sz.y, (cw_color){ 1, 1, 1, 1 }, (cw_color){ 0, 0, 0, 0 }, 0, size);
+}
 /* a prompt line (words and the engine's button glyphs) on a rounded backing, centred at x */
 static void prompt_pill(const char *s, int player, float x, float y, float size, float a) {
   cw_vec2 sz = cw_prompt_text_size(F, s, player, size);
   cw_r2d_round_rect((cw_rect){ x - sz.x * 0.5f - size * 0.6f, y - size * 0.25f, sz.x + size * 1.2f, sz.y + size * 0.5f }, (sz.y + size * 0.5f) * 0.5f, 12, cw_rgba(0.05f, 0.09f, 0.26f, 0.62f * a));
   cw_prompt_text(F, s, player, cw_v2(x, y), size, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  if (a > 0.3f) aud_text(s, x - sz.x * 0.5f, y, sz.x, sz.y, (cw_color){ 1, 1, 1, 1 }, (cw_color){ 0, 0, 0, 0 }, 0, size);
 }
 static float smooth01(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
 static const char *ord(int p) { static const char *const O[] = { "", "1st", "2nd", "3rd", "4th", "5th", "6th" }; return O[p < 1 || p > 6 ? 0 : p]; }
@@ -69,6 +119,12 @@ static void gift(float x, float y, float s, uint32_t col) {
   cw_r2d_rect((cw_rect){ x - s * 0.5f, y - s * 0.02f, s, s * 0.14f }, hexc(0xfff2c0, 1));
   cw_r2d_circle(cw_v2(x - s * 0.16f, y - s * 0.45f), s * 0.14f, 10, hexc(0xfff2c0, 1));
   cw_r2d_circle(cw_v2(x + s * 0.16f, y - s * 0.45f), s * 0.14f, 10, hexc(0xfff2c0, 1));
+}
+
+/* a chequered flag on a pole, its foot at (x, y) */
+static void flag(float x, float y, float s) {
+  cw_r2d_line(cw_v2(x, y), cw_v2(x, y - s), s * 0.08f, hexc(0x303848, 1));
+  for (int k = 0; k < 8; k++) cw_r2d_rect((cw_rect){ x + (float)(k % 4) * s * 0.16f, y - s + (float)(k / 4) * s * 0.16f, s * 0.16f, s * 0.16f }, (k + k / 4) % 2 ? hexc(0x101010, 1) : hexc(0xffffff, 1));
 }
 
 /* where everyone is on the hill: a snowy strip with a dot per racer, mine bigger and ringed */
@@ -149,13 +205,21 @@ static void race_hud(int i, float size) {
     float u = (float)((tk - 30) % 60) / 60.0f;
     if (tk >= 30) {
       const char *w = beat >= 3 ? "GO!" : beat == 2 ? "1" : beat == 1 ? "2" : "3";
-      /* the numbers keep their strength and grow in (a pulse of size, not of light); only GO fades away */
+      /* the numbers keep their strength and grow in (a pulse of size, not of light); GO stays solid, swells a little and
+       * pops away (shrinking to half and gone, never a see-through ghost of itself) */
       float ug = (float)(tk - 210) / 60.0f;
       if (beat >= 3) u = fminf(ug, 1.0f);
-      float a = beat >= 3 ? 1 - smooth01((ug - 0.4f) * 1.5f) : smooth01((float)(tk - 30) / 12.0f);
-      if (i == 0) a = flash_feed(&fm_count, a); /* (each view draws the same; the meter watches the first) */
-      float sz = S * (3.5f + 1.2f * smooth01(u * 3)) * (beat >= 3 ? 1.2f : 1);
-      textf(FT, w, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.3f - sz * 0.5f, sz, beat >= 3 ? cw_rgba(0.4f, 1, 0.5f, a) : cw_rgba(1, 0.95f, 0.6f, a), CW_ALIGN_CENTER);
+      float a = beat >= 3 ? (ug < 0.78f ? 1.0f : 0.0f) : 1.0f;
+      float out = beat >= 3 ? (ug < 0.5f ? 1.0f : ug < 0.6f ? 1 + 0.12f * (ug - 0.5f) / 0.1f : 1.12f - 0.62f * smooth01((ug - 0.6f) / 0.18f)) : 1.0f;
+      /* (each view draws the same; the meter watches the first, and with its control on draws its strobe) */
+      if (beat >= 3) {
+        float v = out * a;
+        if (i == 0) v = flash_feed(&fm_count, v);
+        a = v > 0.02f ? 1.0f : 0.0f, out = v;
+      } else if (i == 0) a = flash_feed(&fm_count, a);
+      float sz = S * (3.5f + 1.2f * smooth01(u * 3)) * (beat >= 3 ? 1.2f * out : 1);
+      if (a <= 0) sz = 0;
+      if (sz > 0) textf(FT, w, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.3f - sz * 0.5f, sz, beat >= 3 ? cw_rgba(0.4f, 1, 0.5f, a) : cw_rgba(1, 0.95f, 0.6f, a), CW_ALIGN_CENTER);
     }
     if (R->state == RACE_COUNT)
       prompt_pill(small ? "on GO: {tuck} push!" : "on GO press {tuck} to push off!", i, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.52f, S * 1.25f, 1);
@@ -167,40 +231,56 @@ static void race_hud(int i, float size) {
   if (R->state == RACE_GO && R->time > 1.0f && R->time < 9.0f && !r->air)
     prompt_pill(small ? "{steer_left|steer_right} steer  {tuck} faster" : "{steer_left|steer_right} steer      {tuck} hold to go faster", i, rc.x + rc.w * 0.5f, rc.y + rc.h - S * 2.4f, S * 1.25f,
                 smooth01((R->time - 1.0f) * 2) * (1 - smooth01((R->time - 8.0f) * 1.5f)));
-  /* a ramp ahead: a sign */
+  /* a ramp ahead: a sign (a word for the moment then pops up under it, not over it) */
+  bool sign = false;
   for (int k = 0; k < R->hill->ramps; k++) {
     float ds = R->hill->ramp[k].s - r->s;
     if (ds > 10 && ds < 60 && !r->air && R->state == RACE_GO && R->time < 70) {
-      float a = smooth01((60 - ds) / 8) * smooth01((ds - 10) / 6), cx = rc.x + rc.w * 0.5f, y = rc.y + rc.h * (small ? 0.24f : 0.2f);
-      /* a jump sign: a ramp and an arc, then the word */
+      /* a jump sign: a ramp and an arc, then the word; it pops up and away by its size, solid while it shows */
+      float k = smooth01((60 - ds) / 8) * smooth01((ds - 10) / 6), cx = rc.x + rc.w * 0.5f, y = rc.y + rc.h * (small ? 0.24f : 0.2f);
+      if (k < 0.03f) break;
+      float a = 1, S0 = S;
+      S *= 0.5f + 0.5f * k;
       cw_vec2 tri[3] = { cw_v2(cx - S * 3.6f, y + S * 1.5f), cw_v2(cx - S * 2.0f, y + S * 1.5f), cw_v2(cx - S * 2.0f, y + S * 0.6f) };
       cw_r2d_polyline(tri, 3, S * 0.3f, true, cw_rgba(0.05f, 0.09f, 0.26f, 0.8f * a));
       cw_r2d_polyline(tri, 3, S * 0.16f, true, cw_rgba(0.5f, 0.8f, 1, a));
       textf(FT, "Jump!", cx + S * 0.6f, y, S * 2.0f, cw_rgba(1, 0.86f, 0.3f, a), CW_ALIGN_CENTER);
       prompt_pill("in the air: {spin}", i, cx, y + S * 2.6f, S * 1.2f, a);
+      S = S0;
+      sign = true;
       break;
     }
   }
   /* the word for the moment */
   toast *t = &TO[i];
-  if (t->text[0] && t->t < 100) {
-    float u = (float)t->t / 100.0f;
-    float a = smooth01(u * 6) * (1 - smooth01((u - 0.7f) * 3.3f));
-    if (i == 0) a = flash_feed(&fm_toast, a);
-    /* it pops in (a size swell, not a light one) and drifts up as it fades */
-    float pop = 0.7f + 0.3f * smooth01(u * 9) + 0.12f * cw_sin(fminf(u * 9, 3.14159f)), sz = S * 2.3f * pop, cx = rc.x + rc.w * 0.5f, y = rc.y + rc.h * 0.36f - u * S * 1.5f;
+  if (t->text[0] && t->t < TOAST_LEN) {
+    float u = (float)t->t / (float)TOAST_LEN, pop;
+    if (t->t < TOAST_IN) { /* in: an ease out with a little overshoot */
+      float q = (float)t->t / (float)TOAST_IN - 1;
+      pop = 0.5f + 0.5f * (1 + 2.7f * q * q * q + 1.7f * q * q);
+    } else if (t->t >= TOAST_LEN - TOAST_OUT) { /* out: a small swell, then gone */
+      float q = (float)(t->t - (TOAST_LEN - TOAST_OUT)) / (float)TOAST_OUT;
+      pop = q < 0.3f ? 1 + 0.12f * q / 0.3f : 1.12f - 0.62f * smooth01((q - 0.3f) / 0.6f);
+      if (q >= 0.9f) pop = 0; /* gone */
+    } else pop = 1;
+    if (i == 0) pop = flash_feed(&fm_toast, pop);
+    float a = pop > 0.02f ? 1.0f : 0.0f; /* solid while it is there */
+    if (a > 0) {
+    float sz = S * 2.3f * pop, cx = rc.x + rc.w * 0.5f, y = (sign ? rc.y + rc.h * (small ? 0.24f : 0.2f) + S * 4.4f : R->state == RACE_GO && R->time < 1.2f ? rc.y + rc.h * 0.3f + S * 3.2f : rc.y + rc.h * 0.36f) - u * S * 0.6f + S * 2.3f * (1 - pop) * 0.5f;
     cw_text_style ms = { .size = sz };
     float tw = cw_font_measure(FT, t->text, &ms).width;
     if (!strcmp(t->text, "Present!")) gift(cx - tw * 0.5f - sz * 0.6f, y + sz * 0.62f, sz * 0.9f, 0xe33b2e);
     else if (!strcmp(t->text, "Candy gate!")) { for (int k = 0; k < 2; k++) cw_r2d_line(cw_v2(cx - tw * 0.5f - sz * (0.9f - k * 0.4f), y + sz * 1.1f), cw_v2(cx - tw * 0.5f - sz * (0.9f - k * 0.4f), y + sz * 0.2f), sz * 0.14f, k ? cw_rgba(1, 1, 1, a) : cw_rgba(0.9f, 0.15f, 0.2f, a)); }
     textf(FT, t->text, cx, y, sz, hexc(t->color, a), CW_ALIGN_CENTER);
+    }
   }
   /* finished: the place, big and warm */
   if (r->finished && GS.finish_t[i] > 30) {
-    float u = smooth01((float)(GS.finish_t[i] - 30) / 40.0f);
+    /* it pops in solid (from half its size, overshooting a little), never fading in through the scene */
+    float q = fminf((float)(GS.finish_t[i] - 30) / 14.0f, 1.0f) - 1, u = 0.5f + 0.5f * (1 + 2.7f * q * q * q + 1.7f * q * q);
     snprintf(s, sizeof s, "%s!", r->place == 1 ? "You won" : ord(r->place));
-    textf(FT, s, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.38f, S * 2.6f * (0.7f + 0.3f * u), hexc(col, u), CW_ALIGN_CENTER);
-    text("Great ride!", rc.x + rc.w * 0.5f, rc.y + rc.h * 0.38f + S * 2.8f, S * 1.2f, cw_rgba(1, 1, 1, u), CW_ALIGN_CENTER);
+    textf(FT, s, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.38f, S * 2.6f * u, hexc(col, 1), CW_ALIGN_CENTER);
+    text("Great ride!", rc.x + rc.w * 0.5f, rc.y + rc.h * 0.38f + S * 2.8f, S * 1.2f * u, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
   }
 }
 
@@ -249,7 +329,7 @@ static void pick_screen(float size) {
   text("Pick a hill", cv.x * 0.5f, cv.y * 0.08f, size * 2.0f, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
   float cw_ = cv.x * 0.2f, gap = cv.x * 0.03f, x0 = cv.x * 0.5f - (cw_ * 4 + gap * 3) * 0.5f;
   for (int i = 0; i <= HILLS; i++) card((cw_rect){ x0 + (cw_ + gap) * (float)i, cv.y * 0.26f, cw_, cv.y * 0.5f }, i, GS.pick == i, size);
-  cw_prompt_text(F, "{ui_left|ui_right} choose     {ui_accept} go!", -1, cw_v2(cv.x * 0.5f, cv.y * 0.86f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  prompt_at("{ui_left|ui_right} choose     {ui_accept} go!", -1, cw_v2(cv.x * 0.5f, cv.y * 0.86f), size * 1.1f);
 }
 
 static void lineup_hud(int i, float size) {
@@ -262,8 +342,8 @@ static void lineup_hud(int i, float size) {
   text(KIDS[r->kid].name, cx, y - S * 0.2f, S * 1.5f, hexc(KIDS[r->kid].color, 1), CW_ALIGN_CENTER);
   snprintf(s, sizeof s, "{ui_left|ui_right} %s", sim_sled_name(GS.racer_sled[i]));
   if (!GS.ready[i]) {
-    cw_prompt_text(F, s, i, cw_v2(cx, y + S * 1.7f), S * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
-    cw_prompt_text(F, "{ui_accept} ready!", i, cw_v2(cx, y + S * 3.3f), S * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+    prompt_at(s, i, cw_v2(cx, y + S * 1.7f), S * 1.1f);
+    prompt_at("{ui_accept} ready!", i, cw_v2(cx, y + S * 3.3f), S * 1.1f);
   } else {
     text(sim_sled_name(GS.racer_sled[i]), cx, y + S * 1.4f, S * 1.1f, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
     text("Ready!", cx, y + S * 2.9f, S * 1.3f, cw_rgba(0.5f, 1, 0.6f, 1), CW_ALIGN_CENTER);
@@ -322,10 +402,14 @@ static void results(float size) {
     /* the award under the tag, gold */
     int aw = GS.award[i][0] > AW_THIRD || GS.award[i][1] < 0 ? GS.award[i][0] : GS.award[i][1];
     if (aw >= 0 && aw != AW_FIRST && aw != AW_SECOND && aw != AW_THIRD) {
-      cw_text_style bs = { .size = S * 0.95f };
-      float bw = cw_font_measure(F, AWARD_NAME[aw], &bs).width + S * 1.2f;
-      cw_r2d_round_rect((cw_rect){ x - bw * 0.5f, y + h + S * 0.15f, bw, S * 1.35f }, S * 0.65f, 8, cw_rgba(1, 0.8f, 0.25f, 0.95f * a));
-      text(AWARD_NAME[aw], x, y + h + S * 0.28f, S * 0.95f, cw_rgba(0.25f, 0.12f, 0.02f, a), CW_ALIGN_CENTER);
+      /* dark ink with no outline on a solid gold pill (an outline in the ink's own dark fills the strokes in) */
+      cw_text_style bs = { .size = S * 1.05f };
+      float bw = cw_font_measure(F, AWARD_NAME[aw], &bs).width + S * 1.3f;
+      cw_r2d_round_rect((cw_rect){ x - bw * 0.5f, y + h + S * 0.15f, bw, S * 1.5f }, S * 0.75f, 8, cw_rgba(1, 0.82f, 0.3f, a));
+      static int old_pill = -1; /* SLED_PILL_OLD=1: the contrast check's control, the award as it was drawn (an outlined dark word) */
+      if (old_pill < 0) { const char *e = cw_test_env("SLED_PILL_OLD"); old_pill = e && atoi(e) ? 1 : 0; }
+      if (a > 0.3f && old_pill) text(AWARD_NAME[aw], x, y + h + S * 0.3f, S * 0.95f, cw_rgba(0.25f, 0.12f, 0.02f, 1), CW_ALIGN_CENTER);
+      else if (a > 0.3f) text_plain(AWARD_NAME[aw], x, y + h + S * 0.3f, S * 1.05f, cw_rgba(0.13f, 0.06f, 0.0f, 1), CW_ALIGN_CENTER);
     }
   }
   if (GS.cup) { /* the cup so far, down the left */
@@ -344,8 +428,65 @@ static void results(float size) {
   }
   if (GS.results_t > 90) {
     const char *nx = GS.cup && GS.cup_round < HILLS - 1 ? "{ui_accept} next hill" : "{ui_accept} race again";
-    cw_prompt_text(F, nx, -1, cw_v2(cv.x * 0.5f, cv.y - size * 2.2f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+    prompt_pill(nx, -1, cv.x * 0.5f, cv.y - size * 2.4f, size * 1.1f, 1); /* on a backing: under it is bright snow */
   }
+}
+
+/* three players: the spare quadrant shows the whole hill from above, a winter map: the course as a candy-striped ribbon
+ * on blue snow, the finish flag, and every racer a dot in their coat's colour (the people ringed in white) */
+static void course_map(float size) {
+  const sim_race *R = &GS.race;
+  const sim_hill *h = R->hill;
+  if (!h) return;
+  cw_vec2 cv = cw_r2d_canvas_size();
+  cw_rect q = { cv.x * 0.5f, cv.y * 0.5f, cv.x * 0.5f, cv.y * 0.5f };
+  cw_r2d_rect(q, hexc(0x2a4a86, 1));
+  cw_r2d_round_rect((cw_rect){ q.x + size * 0.5f, q.y + size * 0.5f, q.w - size, q.h - size }, size * 0.8f, 10, hexc(0xdfeaf8, 1));
+  float pad = size * 2.2f, top = size * 3.4f;
+  cw_rect m = { q.x + pad, q.y + top, q.w - pad * 2, q.h - top - pad };
+  float span_x = h->maxx - h->minx, span_z = h->maxz - h->minz;
+  /* down the hill runs left to right across the map (its long side) */
+  float k = fminf(m.w / (span_z + 1), m.h / (span_x + 1));
+  float ox = m.x + (m.w - span_z * k) * 0.5f, oy = m.y + (m.h - span_x * k) * 0.5f;
+  #define MAPP(X, Z) cw_v2(ox + ((Z) - h->minz) * k, oy + ((X) - h->minx) * k)
+  /* the course: a wide white ribbon edged in red */
+  enum { NP = 96 };
+  cw_vec2 pts[NP];
+  for (int j = 0; j < NP; j++) {
+    float s = -PRE_S + (h->len + PRE_S + 30) * (float)j / (NP - 1), x, z;
+    sim_world(h, s, 0, &x, &z);
+    pts[j] = MAPP(x, z);
+  }
+  /* little firs scattered over the snow, clear of the course */
+  for (int t = 0; t < 70; t++) {
+    uint32_t hsh = (uint32_t)t * 2654435761u + (uint32_t)h->id * 40503u;
+    float u = (float)((hsh >> 8) & 1023) / 1023.0f, v = (float)((hsh >> 18) & 1023) / 1023.0f;
+    cw_vec2 p = cw_v2(m.x + u * m.w, m.y + v * m.h);
+    bool clear = true;
+    for (int j = 0; j < NP && clear; j++) clear = (pts[j].x - p.x) * (pts[j].x - p.x) + (pts[j].y - p.y) * (pts[j].y - p.y) > size * size * 2.2f;
+    if (!clear) continue;
+    cw_vec2 tri[3] = { cw_v2(p.x, p.y - size * 0.55f), cw_v2(p.x - size * 0.32f, p.y + size * 0.15f), cw_v2(p.x + size * 0.32f, p.y + size * 0.15f) };
+    cw_r2d_polyline(tri, 3, size * 0.25f, true, cw_rgba(0.35f, 0.6f, 0.48f, 0.75f));
+  }
+  cw_r2d_polyline(pts, NP, size * 0.95f, false, hexc(0xd8202c, 1));
+  cw_r2d_polyline(pts, NP, size * 0.6f, false, hexc(0xffffff, 1));
+  /* the finish flag */
+  { float x, z; sim_world(h, h->len, 0, &x, &z); cw_vec2 f = MAPP(x, z); flag(f.x, f.y - size * 0.2f, size * 1.2f); }
+  /* the racers, the back ones first so the leaders sit on top */
+  for (int pass = 0; pass < 2; pass++)
+    for (int i = RACERS - 1; i >= 0; i--) {
+      const sim_racer *r = &R->r[i];
+      bool person = i < GS.players;
+      if ((pass == 1) != person) continue;
+      float x, z;
+      sim_world(h, fminf(r->s, h->len + 25), r->d, &x, &z);
+      cw_vec2 p = MAPP(x, z);
+      float rr = size * (person ? 0.55f : 0.4f);
+      cw_r2d_circle(p, rr + size * 0.12f, 16, person ? hexc(0xffffff, 1) : hexc(0x203050, 1));
+      cw_r2d_circle(p, rr, 16, hexc(KIDS[r->kid].color, 1));
+    }
+  #undef MAPP
+  text(sim_hill_name(h->id), q.x + q.w * 0.5f, q.y + size * 1.1f, size * 1.35f, cw_rgba(0.1f, 0.16f, 0.36f, 1), CW_ALIGN_CENTER);
 }
 
 void hud_draw(void) {
@@ -353,6 +494,7 @@ void hud_draw(void) {
   const char *nh = cw_test_env("SLED_NO_HUD"); /* the art script's clean frames */
   if (nh && atoi(nh)) return;
   cw_r2d_begin(NULL);
+  aud_begin();
   float size = cw_r2d_canvas_size().y * 0.032f;
   for (int i = 0; i < GS.players; i++) cw_prompt_force_device(i, CW_PROMPT_PAD);
   switch (GS.ph) {
@@ -366,10 +508,12 @@ void hud_draw(void) {
         cue_arrow(i, GS.players > 1 ? size * 0.85f : size);
         TO[i].t++;
       }
+      if (GS.players == 3) course_map(size);
       break;
     case PH_RESULTS: results(size); break;
     default: break;
   }
+  aud_end();
   cw_r2d_end();
 }
 

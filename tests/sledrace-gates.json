@@ -158,6 +158,11 @@
     "note": "romdev: every prop on every hill (trees, snowmen, presents, gates, cabins, lanterns, fences, arches, the podium) placed with its base on the snow; the control lifts every prop (SLED_LIFT=1) and must fail."
   },
   {
+    "name": "sledrace-jump",
+    "script": "tests/sledrace-jump.mjs",
+    "note": "romdev, GL and WebGPU: a race on Lantern Ridge, and the most any racer flew: at least 0.7 s in the air, a metre over the snow under the sled, and a whole turn of the rider and the sled in one trick. The control flattens every kicker (SLED_FLAT=1) and must fail."
+  },
+  {
     "name": "sledrace-frametime",
     "script": "tests/sledrace-frametime.mjs",
     "note": "romdev, GL and WebGPU on the integrated GPU: the GPU frame time mid-race against the 60 fps budget: one view on High, four split views on High and on Medium; the control is the same numbers against a tenth of the budget, which must fail."

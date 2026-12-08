@@ -23,7 +23,7 @@
 #define PRESENT_MAX 96
 #define GATE_MAX 16
 #define SNOWMAN_MAX 24
-#define BERM 4.5f            /* the berm's width past the lane's edge */
+#define BERM 3.0f            /* the berm's width past the lane's edge: low enough that what stands on its crest reads from a sled */
 #define TICK (1.0f / 60.0f)
 
 enum { SLED_TOBOGGAN, SLED_RUNNER, SLED_SAUCER, SLED_TUBE, SLEDS };

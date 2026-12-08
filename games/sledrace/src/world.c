@@ -40,18 +40,21 @@ static t3_material *snow_material(const char *c, const char *n, float rough, t3_
 void world_init(void) {
   level_n = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
   m_lane = snow_material("textures/packed_c.png", "textures/packed_n.png", 0.62f, (t3_color){ 1.32f, 1.34f, 1.38f });
+  m_lane->normal_scale = (t3_vec2){ 1.35f, 1.35f }; /* the groomed grain stands out a little more under the low sun */
   m_berm = snow_material("textures/drift_c.png", "textures/drift_n.png", 0.8f, (t3_color){ 1.08f, 1.1f, 1.12f });
   m_snow = snow_material("textures/snow_c.png", "textures/snow_n.png", 0.85f, (t3_color){ 1.0f, 1.0f, 1.0f });
   fir_res = cw_res_load("models/trees/fir.glb", CW_RES_GLTF);
   /* the game's two surfaces (shaders/): snow on the boughs, glints in the snow */
   static const cw_surface_param cap[] = { { "amount", CW_SURFACE_FLOAT, 0, { 0.85f } }, { "scale", CW_SURFACE_FLOAT, 0, { 1.3f } } };
-  static const cw_surface_param sp[] = { { "amount", CW_SURFACE_FLOAT, 0, { 14 } }, { "density", CW_SURFACE_FLOAT, 0, { 18 } }, { "sun", CW_SURFACE_VEC3, 0, { 0.4f, 0.6f, 0.7f } } };
+  static const cw_surface_param sp[] = { { "amount", CW_SURFACE_FLOAT, 0, { 14 } }, { "density", CW_SURFACE_FLOAT, 0, { 18 } }, { "sun", CW_SURFACE_VEC3, 0, { 0.4f, 0.6f, 0.7f } }, { "time", CW_SURFACE_FLOAT, 0, { 0 } } };
   cw_surface_register(&(cw_surface_desc){ .name = "snowcap", .params = cap, .param_count = 2 });
-  cw_surface_register(&(cw_surface_desc){ .name = "sparkle", .params = sp, .param_count = 3 });
+  cw_surface_register(&(cw_surface_desc){ .name = "sparkle", .params = sp, .param_count = 4 });
   cw_surface_apply(m_lane, "sparkle");
   cw_surface_apply(m_berm, "sparkle");
   cw_surface_apply(m_snow, "sparkle");
-  cw_surface_set_float(m_lane, "sparkle", "amount", 3);
+  /* the groomed lane glitters: more crystals, brighter, each swelling and fading on its own slow beat */
+  cw_surface_set_float(m_lane, "sparkle", "amount", 9);
+  cw_surface_set_float(m_lane, "sparkle", "density", 22);
 }
 
 /* ── mesh building ─────────────────────────────────────────────────── */
@@ -145,8 +148,8 @@ static void snow_tint(float shade, float *r, float *g, float *b) {
 
 /* the firs by distance: each chunk of instanced firs is drawn only in the views whose camera is near enough (a full
  * fir within 300 m, 230 with three or four views; a light fir within 700 m) */
-#define LOD_MAX 900
-static struct { t3_object *o; float x, y, z; int far; } lod[LOD_MAX]; /* far: 0 a full fir (and small props), 1 a light fir, 2 the land, 3 buildings and arches */
+#define LOD_MAX 2400
+static struct { t3_object *o; float x, y, z; int far; } lod[LOD_MAX]; /* far: 0 small props, 1 a light fir, 2 the land, 3 buildings and arches, 4 a fir's shadow proxy, 5 a full fir by the course, 6 the light stand-in for a class 5 chunk past its reach */
 static int nlod;
 static void lod_add(t3_object *o, float x, float y, float z, int far) {
   if (nlod < LOD_MAX) lod[nlod].o = o, lod[nlod].x = x, lod[nlod].y = y, lod[nlod].z = z, lod[nlod].far = far, nlod++;
@@ -159,14 +162,27 @@ void world_lod(int views) {
   if (sv != shadow_views) {
     shadow_views = sv;
     cw_node_set(cw_node_get(level_n, "Sun"), "shadow_size", cw_val_int(sv == 2 ? 2048 : 4096));
+    /* and they reach 80 m rather than 120 (in a quarter of the screen a shadow past that is a few pixels) */
+    cw_node_set(cw_node_get(level_n, "Sun"), "shadow_distance", cw_val_float(sv == 2 ? 80.0f : 120.0f));
   }
   t3_vec3 cam[4];
   int n = views < 1 ? 1 : views > 4 ? 4 : views;
   for (int v = 0; v < n; v++) cam[v] = cw_node3d_global_position(view_camera(v));
   for (int k = 0; k < nlod; k++) {
-    static const float LIM[5][2] = { { 260, 130 }, { 650, 420 }, { 1200, 650 }, { 520, 300 }, { 150, 130 } }; /* one or two views; three or four */
+    /* the full firs by the course are the frame's biggest cost: with three or four views (each a quarter of the
+     * screen, where a fir 50 m off is a few pixels tall) a chunk of them past 50 m is drawn as the light fir instead */
+    static const float LIM[7][2] = { { 260, 110 }, { 650, 420 }, { 1200, 650 }, { 520, 220 }, { 150, 70 }, { 300, 50 }, { 650, 420 } };
     float lim = LIM[lod[k].far][n > 2], l2 = lim * lim;
     uint32_t mask = 0;
+    if (lod[k].far == 6) { /* within the light firs' reach and past the full ones' */
+      float near = LIM[5][n > 2];
+      for (int v = 0; v < n; v++) {
+        float dx = cam[v].x - lod[k].x, dy = cam[v].y - lod[k].y, dz = cam[v].z - lod[k].z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < l2 && d2 >= near * near) mask |= 1u << v;
+      }
+      lod[k].o->visible = mask != 0, cw_object_set_views(lod[k].o, n == 1 || !mask ? CW_VIEWS_ALL : mask);
+      continue;
+    }
     /* a fir's shadow proxy (class 4): the sun's shadow maps are drawn from the first view's list, so it is drawn there
      * alone, and only within the shadows' reach */
     for (int v = 0; v < (lod[k].far == 4 ? 1 : n); v++) {
@@ -238,7 +254,7 @@ static void build_course(void) {
           /* a jump's lip is painted: a blue band across the kicker's last half metre, so it reads from far off */
           for (int q = 0; q < h->ramps && part == 0; q++)
             if (s > h->ramp[q].s - 0.75f && s < h->ramp[q].s && d > h->ramp[q].d0 - 0.2f && d < h->ramp[q].d1 + 0.2f) r = 0.25f, g = 0.5f, bl = 1.0f;
-          float u = part == 0 ? d / 6.0f : x / 7.0f, v = part == 0 ? s / 6.0f : z / 7.0f;
+          float u = part == 0 ? d / 3.5f : x / 7.0f, v = part == 0 ? s / 3.5f : z / 7.0f; /* the groomed snow's grain finer on the lane, so it reads under the sled */
           mb_vert(b, x, y, z, u, v, r, g, bl);
         }
       }
@@ -253,6 +269,95 @@ static void build_course(void) {
     add_obj(&lm->base), add_obj(&sm->base);
     { float cx, cz, sm_ = 0.5f * (s0 + s1); sim_world(h, sm_, 0, &cx, &cz); lod_add(&lm->base, cx, sim_lerp_at(h, h->y, sm_), cz, 2); lod_add(&sm->base, cx, sim_lerp_at(h, h->y, sm_), cz, 2); }
     mb_free(&lane), mb_free(&side);
+  }
+}
+
+/* ── the lane's trim: a candy-striped kerb painted along each edge of the groomed lane, and the grooves earlier sleds
+ * cut down it (pairs of runner tracks along the racing line and either side), so the snow under the camera always has
+ * something to read: speed in the stripes rushing past, the line to take in the tracks ── */
+static t3_material *m_kerb;
+#define KERB_STRIPE 1.6f
+static const float KERB_COL[HILLS][2][3] = {
+  { { 0.55f, 0.01f, 0.02f }, { 0.92f, 0.91f, 0.89f } }, /* Cocoa Bend: candy-cane red and white */
+  { { 0.5f, 0.012f, 0.015f }, { 0.92f, 0.9f, 0.86f } }, /* Pinewood Run: the same, a little warmer */
+  { { 0.75f, 0.06f, 0.22f }, { 0.93f, 0.91f, 0.92f } }, /* Lantern Ridge: pink and white */
+};
+static void build_trim(void) {
+  const sim_hill *h = H;
+  if (!m_kerb) {
+    m_kerb = t3_mesh_standard_material_new(0xffffff);
+    m_kerb->vertex_colors = true;
+    m_kerb->roughness = 0.42f;
+    m_kerb->metalness = 0;
+  }
+  float start = 4, end = h->len + 12;
+  for (float s0 = start; s0 < end; s0 += RIB_CHUNK) {
+    float s1 = fminf(s0 + RIB_CHUNK, end);
+    mb kb = { 0 }, gb = { 0 };
+    /* the kerb: each stripe its own little grid (so its edges stay sharp), across from just inside the lane's edge to a
+     * little way up the berm, following the snow (and a ramp's side) a hand above it */
+    static const float ACROSS[4] = { -0.85f, -0.3f, 0.2f, 0.6f };
+    for (float a = s0; a < s1 - 1e-3f; a += KERB_STRIPE) {
+      int stripe = (int)floorf(a / KERB_STRIPE);
+      const float *c = KERB_COL[h->id][stripe & 1];
+      float b = fminf(a + KERB_STRIPE, s1);
+      for (int side = -1; side <= 1; side += 2) {
+        /* not where a jump's kicker runs out to this edge (the kerb would stand up as a wall on its side) */
+        bool on_ramp = false;
+        for (int q = 0; q < h->ramps; q++)
+          if (b > h->ramp[q].s - h->ramp[q].len - 0.5f && a < h->ramp[q].s + 0.5f && (side < 0 ? h->ramp[q].d0 < -sim_width(h, a) + 2 : h->ramp[q].d1 > sim_width(h, a) - 2)) on_ramp = true;
+        if (on_ramp) continue;
+        int base = kb.nv;
+        for (int ri = 0; ri <= 4; ri++) {
+          float s = a + (b - a) * (float)ri / 4.0f, w = sim_width(h, s);
+          for (int ci = 0; ci < 4; ci++) {
+            float d = (float)side * (w + ACROSS[ci]), x, z;
+            sim_world(h, s, d, &x, &z);
+            float shade = ci == 0 || ci == 3 ? 0.86f : 1.0f; /* rounded edges a touch darker */
+            mb_vert(&kb, x, sim_surface(h, s, d) + 0.03f, z, 0, 0, c[0] * shade, c[1] * shade, c[2] * shade);
+          }
+        }
+        for (int ri = 0; ri < 4; ri++)
+          for (int ci = 0; ci < 3; ci++) {
+            int q = base + ri * 4 + ci, q1 = q + 1, q4 = q + 4, q5 = q + 5;
+            if (side > 0) mb_tri(&kb, q, q1, q4), mb_tri(&kb, q1, q5, q4);
+            else mb_tri(&kb, q, q4, q1), mb_tri(&kb, q1, q4, q5);
+          }
+      }
+    }
+    /* the grooves: pairs of runner tracks 0.5 m apart, a shade of blue cut into the groomed snow */
+    static const float OFF[3] = { 0, 2.8f, -3.3f };
+    for (int t = 0; t < 3; t++)
+      for (int run = -1; run <= 1; run += 2) {
+        int base = gb.nv, rows = 0;
+        for (float s = s0; s <= s1 + 1e-3f; s += 1.0f, rows++) {
+          float w = sim_width(h, s), line = sim_lerp_at(h, h->line, s) * (t == 0 ? 1.0f : 0.6f);
+          float dc = fmaxf(-w + 1.0f, fminf(w - 1.0f, line + OFF[t] + 0.6f * cw_sin(s * 0.021f + (float)t * 2.0f))) + (float)run * 0.25f;
+          for (int e = 0; e < 2; e++) {
+            float d = dc + (e ? 0.05f : -0.05f), x, z;
+            sim_world(h, s, d, &x, &z);
+            float k = t == 0 ? 0.62f : 0.7f;
+            mb_vert(&gb, x, sim_surface(h, s, d) + 0.012f, z, d / 6.0f, s / 6.0f, 0.66f * k + 0.1f, 0.76f * k + 0.1f, 1.0f * k + 0.12f);
+          }
+        }
+        for (int ri = 0; ri + 1 < rows; ri++) {
+          int q = base + ri * 2;
+          mb_tri(&gb, q, q + 1, q + 2), mb_tri(&gb, q + 1, q + 3, q + 2);
+        }
+      }
+    float cx, cz, sm_ = 0.5f * (s0 + s1), cy = sim_lerp_at(h, h->y, sm_);
+    sim_world(h, sm_, 0, &cx, &cz);
+    if (kb.nv) {
+      t3_mesh *m = mb_mesh(&kb, m_kerb, true);
+      add_obj(&m->base);
+      lod_add(&m->base, cx, cy, cz, 0);
+    }
+    if (gb.nv) {
+      t3_mesh *m = mb_mesh(&gb, m_lane, false);
+      add_obj(&m->base);
+      lod_add(&m->base, cx, cy, cz, 0);
+    }
+    mb_free(&kb), mb_free(&gb);
   }
 }
 
@@ -413,9 +518,18 @@ static void build_trees(void) {
       im->mesh.base.cast_shadow = false; /* the proxy below casts */
       im->mesh.base.receive_shadow = true;
       add_obj((t3_object *)im);
-      { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); lod_add((t3_object *)im, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz, 0); }
+      { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); lod_add((t3_object *)im, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz, 5); }
     }
     if (n) { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); shadow_proxy(mats, n, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz); }
+    /* the same firs as light ones, for when the full ones are past their reach */
+    for (int p = 0; p < nlo && n; p++) {
+      t3_instanced_mesh *im = t3_instanced_mesh_new(lo[p].g, lo[p].m, n);
+      for (int i = 0; i < n; i++) t3_instanced_mesh_set_matrix_at(im, i, &mats[i]);
+      im->mesh.base.cast_shadow = false;
+      im->mesh.base.receive_shadow = true;
+      add_obj((t3_object *)im);
+      { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); lod_add((t3_object *)im, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz, 6); }
+    }
     for (int p = 0; p < nlo && nf; p++) {
       t3_instanced_mesh *im = t3_instanced_mesh_new(lo[p].g, lo[p].m, nf);
       for (int i = 0; i < nf; i++) t3_instanced_mesh_set_matrix_at(im, i, &far[i]);
@@ -439,12 +553,15 @@ static const char *const PROP_FILE[P_COUNT] = { "models/props/snowman.glb", "mod
   "models/props/crowd_kid.glb", "models/props/trophy.glb", "models/props/bunting.glb" };
 /* instanced props: whether each casts a shadow (small ones do not: their shadow is a few pixels for a whole draw of the
  * shadow map), and how far each is drawn (the lod table's class) */
-static const bool PROP_CAST[P_COUNT] = { [P_CABIN] = true, [P_FIR] = true, [P_ARCH_LIGHTS] = true, [P_ARCH_LANTERNS] = true, [P_GINGER] = true, [P_CROWD] = true };
+static const bool PROP_CAST[P_COUNT] = { [P_CABIN] = true, [P_FIR] = true, [P_ARCH_LIGHTS] = true, [P_ARCH_LANTERNS] = true, [P_GINGER] = true };
 static const uint8_t PROP_FAR[P_COUNT] = { [P_CABIN] = 3, [P_ARCH_LIGHTS] = 3, [P_ARCH_LANTERNS] = 3, [P_GINGER] = 3, [P_FIR] = 0, [P_FIR_DRESS] = 0 };
 static cw_res prop_res[P_COUNT];
 static t3_object *present_o[PRESENT_MAX], *snowman_o[SNOWMAN_MAX];
 static float present_y[PRESENT_MAX];
 static bool lift_ctl;
+/* SLED_PERF (a test switch for frame time work): leave parts of the dressing out, by bits: 1 the lane's posts, strings,
+ * crowds and snowmen; 2 the arches; 4 the kerbs and tracks; 8 the firs */
+static int perf_off(void) { const char *e = cw_test_env("SLED_PERF"); return e ? atoi(e) : 0; }
 
 static void tint(t3_object *o, uint32_t color) {
   if (o->type == T3_MESH) {
@@ -497,45 +614,7 @@ static void place_s(int p, float s, float d, float yaw_off, float scale, float r
   place(p, x, z, heading_at(s) + yaw_off, scale, r, sink);
 }
 
-/* strings of coloured bulbs hung between the lantern posts, sagging between them (Lantern Ridge) */
 static t3_material *m_bulb[4];
-static void build_light_strings(float off, float step, float high) {
-  const sim_hill *h = H;
-  static const uint32_t COL[4] = { 0xff3a40, 0x40d060, 0xffc830, 0x4a90ff };
-  mb b[4] = { 0 };
-  int k = 0;
-  for (float s = 10; s + step < h->len; s += step)
-    for (int side = -1; side <= 1; side += 2) {
-      float x0, z0, x1, z1;
-      float d0 = (float)side * (sim_width(h, s) + off), d1 = (float)side * (sim_width(h, s + step) + off);
-      sim_world(h, s, d0, &x0, &z0), sim_world(h, s + step, d1, &x1, &z1);
-      float y0 = foot_ground(x0, z0, 0.08f) - 0.25f + high, y1 = foot_ground(x1, z1, 0.08f) - 0.25f + high;
-      for (int n = 1; n < 16; n++, k++) {
-        float t = (float)n / 16, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = y0 + (y1 - y0) * t - step * 0.04f * 4 * t * (1 - t);
-        mb *m = &b[k % 4];
-        /* a small bulb: an octahedron stretched down */
-        int c0 = mb_vert(m, x, y + 0.06f, z, 0, 0, 1, 1, 1), c1 = mb_vert(m, x, y - 0.1f, z, 0, 0, 1, 1, 1);
-        int r0 = mb_vert(m, x + 0.05f, y - 0.02f, z, 0, 0, 1, 1, 1), r1 = mb_vert(m, x, y - 0.02f, z + 0.05f, 0, 0, 1, 1, 1);
-        int r2 = mb_vert(m, x - 0.05f, y - 0.02f, z, 0, 0, 1, 1, 1), r3 = mb_vert(m, x, y - 0.02f, z - 0.05f, 0, 0, 1, 1, 1);
-        int ring[4] = { r0, r1, r2, r3 };
-        for (int q = 0; q < 4; q++) mb_tri(m, c0, ring[(q + 1) % 4], ring[q]), mb_tri(m, c1, ring[q], ring[(q + 1) % 4]);
-      }
-    }
-  for (int c = 0; c < 4; c++) {
-    if (!m_bulb[c]) {
-      m_bulb[c] = t3_mesh_standard_material_new(COL[c]);
-      m_bulb[c]->emissive = t3_color_hex(COL[c]);
-      m_bulb[c]->emissive_intensity = 6;
-      m_bulb[c]->vertex_colors = true;
-    }
-    if (b[c].nv) {
-      t3_mesh *m = mb_mesh(&b[c], m_bulb[c], true);
-      m->base.receive_shadow = false;
-      add_obj(&m->base);
-    }
-    mb_free(&b[c]);
-  }
-}
 
 /* ── instanced props: every repeated prop (firs by the course, their dress, arches, lanterns, fences, cabins, the crowd)
  * goes into a list, then into one instanced mesh per part per stretch of the course, drawn only in the views near
@@ -573,10 +652,10 @@ static binst *batch_s(int p, float s, float d, float yaw_off, float sc, float r,
   sim_world(H, s, d, &x, &z);
   return batch_at(p, s, x, z, heading_at(s) + yaw_off, sc, r, sink);
 }
-/* an arch over the course at s: its two posts on the berms either side (the model is 20 m between posts, stretched
- * across), its base at the lower post's snow */
+/* an arch over the course at s: its two posts just past the berms' crests either side (out of every sled's reach; the
+ * model is 20 m between posts, stretched across), its base at the lower post's snow */
 static void arch_over(int p, float s) {
-  float w = sim_width(H, s), half = w + BERM * 0.55f, xl, zl, xr, zr, x, z;
+  float w = sim_width(H, s), half = w + BERM + 0.35f, xl, zl, xr, zr, x, z;
   sim_world(H, s, -half, &xl, &zl), sim_world(H, s, half, &xr, &zr), sim_world(H, s, 0, &x, &z);
   float gl = foot_ground(xl, zl, 0.25f), gr = foot_ground(xr, zr, 0.25f), y = fminf(gl, gr) - 0.35f;
   if (lift_ctl) y += 0.6f;
@@ -672,6 +751,158 @@ static const uint32_t COATS[] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b, 0x8a4a
 static const uint32_t HATS[] = { 0xf4f0ea, 0xe0202c, 0x1f9a48, 0xf5c21b, 0x2b6fe8, 0xf05a9a };
 static const uint32_t SKINS[] = { 0xf3c9a6, 0xe0a882, 0xb87a52, 0x8a5636, 0x6a4028, 0xf6d6bc };
 
+/* ── the lane's own dressing, where a racer's camera sees it every second: posts on the berms' crests either side
+ * (candy canes and lamp posts), strings of coloured bulbs and bunting swagged between them, arches over the lane every
+ * forty metres or so, little crowds of cheering kids and snowmen just past the posts, piles of presents at their feet ── */
+#define POST_STEP 12.0f
+#define POST_OUT 0.45f /* past the berm's crest: beyond where any sled can ride (sim.c holds a sled to w + BERM - 0.6) */
+static float post_d(float s) { return sim_width(H, s) + BERM + POST_OUT; }
+/* is a place beside the lane at s really beside this part of the course (not on another part looping back near)? */
+static bool beside_here(float s, float x, float z, float margin) {
+  float ns, nd;
+  sim_nearest(H, x, z, &ns, &nd);
+  return fabsf(ns - s) < 25 || fabsf(nd) > sim_width(H, ns) + BERM + margin;
+}
+/* a string of bulbs and (on some spans) a swag of bunting between two post tops a and b */
+static void swag(mb *bulbs, mb *flags, const float a[3], const float b[3], float sag, int k, bool bunting, const uint32_t *paper) {
+  int n = 14;
+  /* the wire: a thin dark green strip, so the bulbs hang from something */
+  {
+    float px = 0, py = 0, pz = 0;
+    for (int q = 0; q <= 28; q++) {
+      float t = (float)q / 28.0f, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t);
+      if (q) {
+        int v0 = mb_vert(flags, px, py + 0.018f, pz, 0, 0, 0.02f, 0.06f, 0.03f), v1 = mb_vert(flags, x, y + 0.018f, z, 0, 0, 0.02f, 0.06f, 0.03f);
+        int v2 = mb_vert(flags, px, py - 0.018f, pz, 0, 0, 0.02f, 0.06f, 0.03f), v3 = mb_vert(flags, x, y - 0.018f, z, 0, 0, 0.02f, 0.06f, 0.03f);
+        mb_tri(flags, v0, v1, v2), mb_tri(flags, v1, v3, v2), mb_tri(flags, v0, v2, v1), mb_tri(flags, v1, v2, v3);
+      }
+      px = x, py = y, pz = z;
+    }
+  }
+  for (int q = 1; q < n; q++) {
+    float t = (float)q / (float)n, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
+    float y = a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t);
+    mb *m = &bulbs[(q + k) % 4];
+    /* a bulb: a rounded drop of six sides on a short cap, hanging under the wire, big enough to read from a sled 30 m
+     * away */
+    float r = 0.07f;
+    static const float RING[3][2] = { { -0.25f, 0.75f }, { -1.1f, 1.0f }, { -1.9f, 0.62f } }; /* (height in r, radius in r) */
+    int top = mb_vert(m, x, y - 0.02f, z, 0, 0, 1, 1, 1), bot = mb_vert(m, x, y - r * 2.6f, z, 0, 0, 1, 1, 1), ring[3][6];
+    for (int g = 0; g < 3; g++)
+      for (int e = 0; e < 6; e++) {
+        float ang = (float)e * 1.0471976f;
+        ring[g][e] = mb_vert(m, x + cw_cos(ang) * r * RING[g][1], y + r * RING[g][0], z + cw_sin(ang) * r * RING[g][1], 0, 0, 1, 1, 1);
+      }
+    for (int e = 0; e < 6; e++) {
+      int f = (e + 1) % 6;
+      mb_tri(m, top, ring[0][f], ring[0][e]);
+      for (int g = 0; g < 2; g++) mb_tri(m, ring[g][e], ring[g][f], ring[g + 1][e]), mb_tri(m, ring[g][f], ring[g + 1][f], ring[g + 1][e]);
+      mb_tri(m, bot, ring[2][e], ring[2][f]);
+    }
+  }
+  if (!bunting) return;
+  /* bunting: pennants hanging from a lower swag, both faces */
+  int nf = 11;
+  float dx = (b[0] - a[0]) / (float)nf, dz = (b[2] - a[2]) / (float)nf;
+  for (int q = 0; q < nf; q++) {
+    float t0 = ((float)q + 0.12f) / (float)nf, t1 = ((float)q + 0.88f) / (float)nf, tm = 0.5f * (t0 + t1);
+    float x0 = a[0] + (b[0] - a[0]) * t0, z0 = a[2] + (b[2] - a[2]) * t0, x1 = a[0] + (b[0] - a[0]) * t1, z1 = a[2] + (b[2] - a[2]) * t1;
+    float y0 = a[1] + (b[1] - a[1]) * t0 - 0.35f - sag * 1.6f * 4 * t0 * (1 - t0), y1 = a[1] + (b[1] - a[1]) * t1 - 0.35f - sag * 1.6f * 4 * t1 * (1 - t1);
+    float xm = a[0] + (b[0] - a[0]) * tm, zm = a[2] + (b[2] - a[2]) * tm, ym = 0.5f * (y0 + y1) - 0.42f;
+    uint32_t c = paper[(q + k) % 6];
+    float cr = powf(((c >> 16) & 255) / 255.0f, 2.2f), cg = powf(((c >> 8) & 255) / 255.0f, 2.2f), cb = powf((c & 255) / 255.0f, 2.2f);
+    int v0 = mb_vert(flags, x0, y0, z0, 0, 0, cr, cg, cb), v1 = mb_vert(flags, x1, y1, z1, 0, 0, cr, cg, cb), v2 = mb_vert(flags, xm + dz * 0.05f, ym, zm - dx * 0.05f, 0, 0, cr * 0.8f, cg * 0.8f, cb * 0.8f);
+    mb_tri(flags, v0, v1, v2), mb_tri(flags, v1, v0, v2);
+  }
+}
+/* the strings and bunting of a stretch of the course, drawn only in the views near it */
+static void dressing_flush(mb *bulbs, mb *flags, float sm) {
+  float cx, cz;
+  sim_world(H, sm, 0, &cx, &cz);
+  for (int c = 0; c < 5; c++) {
+    mb *b = c < 4 ? &bulbs[c] : flags;
+    if (b->nv) {
+      t3_mesh *m = mb_mesh(b, c < 4 ? m_bulb[c] : m_kerb, c == 4);
+      m->base.receive_shadow = c == 4;
+      add_obj(&m->base);
+      lod_add(&m->base, cx, sim_lerp_at(H, H->y, sm), cz, 0);
+    }
+    mb_free(b);
+  }
+}
+static void build_lane_dressing(cw_rng *rng, const uint32_t *paper) {
+  const sim_hill *h = H;
+  static const uint32_t COL[4] = { 0xff3a40, 0x40d060, 0xffc830, 0x4a90ff };
+  for (int c = 0; c < 4; c++) {
+    if (!m_bulb[c]) {
+      m_bulb[c] = t3_mesh_standard_material_new(COL[c]);
+      m_bulb[c]->emissive = t3_color_hex(COL[c]);
+      m_bulb[c]->emissive_intensity = 6;
+      m_bulb[c]->vertex_colors = true;
+    }
+  }
+  mb bulbs[4] = { 0 }, flags = { 0 };
+  float chunk_s = 6;
+  float prev[2][3] = { { 0 } };
+  bool have[2] = { false, false };
+  int k = 0;
+  for (float s = 6; s < h->len + 8 + POST_STEP; s += POST_STEP, k++) {
+    if (s - chunk_s >= 96 || s >= h->len + 8) {
+      dressing_flush(bulbs, &flags, 0.5f * (chunk_s + s));
+      chunk_s = s;
+      if (s >= h->len + 8) break;
+    }
+    for (int si = 0; si < 2; si++) {
+      float side = si ? 1.0f : -1.0f, d = side * post_d(s), x, z;
+      /* the random numbers are drawn whatever is placed, so a place left out (beside_here, which a last bit of float can
+       * tip on another host) never shifts what comes after it */
+      float pile_r[6];
+      for (int q = 0; q < 6; q++) pile_r[q] = cw_rng_float(rng);
+      sim_world(h, s, d, &x, &z);
+      if (!beside_here(s, x, z, 0.5f)) { have[si] = false; continue; }
+      /* candy canes and lamp posts by turns (Lantern Ridge: lamp posts, a cane every fourth) */
+      bool lamp = h->id == 2 ? (k % 4 != 2) : ((k + si) % 2 == 1);
+      binst *p = lamp ? batch_at(P_LANTERN, s, x, z, heading_at(s) + (side > 0 ? 3.14159f : 0), 1.0f, 0.12f, 0.3f)
+                      : batch_at(P_CANE, s, x, z, heading_at(s) + (side > 0 ? 3.14159f : 0), 1.0f, 0.1f, 0.35f);
+      if (!p) continue;
+      float top[3] = { x, p->y + (lamp ? 2.84f : 2.3f), z }; /* the lamp post's ring, the cane's crook */
+      if (have[si]) swag(bulbs, &flags, prev[si], top, 0.32f, k + si, (k + si) % 3 == 0, paper);
+      memcpy(prev[si], top, sizeof top);
+      have[si] = true;
+      /* a pile of presents at the foot of some posts, on the far side of it */
+      if ((k * 7 + si * 3) % 5 == 0) {
+        for (int q = 0; q < 3; q++) {
+          float ox, oz;
+          sim_world(h, s + (float)(q - 1) * 0.75f, d + side * (0.7f + 0.35f * (float)(q % 2)), &ox, &oz);
+          binst *pb = batch_at(P_PRESENT_A + (q + k) % 3, s, ox, oz, pile_r[q * 2] * 6.28f, 2.2f + pile_r[q * 2 + 1], 0.4f, 0.04f);
+          if (pb) pb->col[0] = paper[(q + k + si) % 6];
+        }
+      }
+    }
+  }
+  /* little crowds of cheering kids along the lane, a snowman with some of them, facing the racers */
+  for (float s = 40; s < h->len - 30; s += cw_rng_range(rng, 22, 34)) {
+    if (!clear_of_ramps(s, 4, 10)) continue;
+    float side = cw_rng_int(rng, 0, 1) ? 1.0f : -1.0f;
+    int n = cw_rng_int(rng, 2, 4);
+    for (int q = 0; q < n; q++) {
+      float ss = s + (float)q * 1.15f + cw_rng_range(rng, -0.2f, 0.2f), d = side * (post_d(ss) + 1.0f + (float)(q % 2) * 0.8f), x, z;
+      float yaw = cw_rng_range(rng, -0.3f, 0.3f), sc = cw_rng_range(rng, 0.95f, 1.15f);
+      int coat = cw_rng_int(rng, 0, 7), hat = cw_rng_int(rng, 0, 5), skin = cw_rng_int(rng, 0, 5);
+      sim_world(h, ss, d, &x, &z);
+      if (!beside_here(ss, x, z, 1.0f)) continue;
+      binst *b = batch_at(P_CROWD, ss, x, z, heading_at(ss) + (side > 0 ? -1.5708f : 1.5708f) - side * 0.5f + yaw, sc, 0.2f, 0.04f);
+      if (b) b->col[0] = COATS[coat], b->col[1] = HATS[hat], b->col[2] = SKINS[skin];
+    }
+    float snow_sc = cw_rng_range(rng, 1.0f, 1.2f);
+    if (cw_rng_float(rng) < 0.55f) {
+      float ss = s + (float)n * 1.15f + 0.6f, d = side * (post_d(ss) + 1.3f), x, z;
+      sim_world(h, ss, d, &x, &z);
+      if (beside_here(ss, x, z, 1.0f)) batch_at(P_SNOWMAN, ss, x, z, heading_at(ss) + (side > 0 ? -1.5708f : 1.5708f) - side * 0.6f, snow_sc, 0.45f, 0.08f);
+    }
+  }
+}
+
 static void build_props(void) {
   const sim_hill *h = H;
   const char *lc = cw_test_env("SLED_LIFT");
@@ -720,7 +951,12 @@ static void build_props(void) {
     sim_world(h, s, 0, &x, &z);
     t3_object *pod = place(P_PODIUM, x, z, heading_at(s), 1.0f, 0.9f, 0.05f);
     g_podium_y = pod ? pod->position.y : sim_surface(h, s, 0);
-    place_s(P_TROPHY, s + 1.3f, -2.1f, 0.4f, 1.0f, 0.25f, 0.02f);
+    { /* the trophy on the snow at the front corner of the top block, clear of the kids and their sleds */
+      float tx, tz;
+      sim_world(h, s + 1.45f, 1.25f, &tx, &tz);
+      t3_object *tr = place(P_TROPHY, tx, tz, heading_at(s) + 0.3f, 0.72f, 0.2f, 0.02f);
+      (void)tr;
+    }
     /* a crowd of kids cheering behind the podium, facing down the hill (the results camera) */
     for (int k = 0; k < 12; k++) {
       float d = (float)(k - 6) * 1.25f + 0.6f + cw_rng_range(&rng, -0.25f, 0.25f), ss = s - 3.6f - (float)(k % 2) * 1.1f - fabsf(d) * 0.15f;
@@ -766,15 +1002,15 @@ static void build_props(void) {
     float s = h->len + 18 + (float)(k / 2) * 22, side = k % 2 ? 1.0f : -1.0f, w = sim_width(h, s);
     batch_s(P_CABIN, s, side * (w + BERM + 9 + (float)(k % 3) * 2), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
   }
-  /* light arches over the course: candy-striped with coloured bulbs, or paper lanterns on Lantern Ridge */
+  /* light arches over the course: candy-striped with coloured bulbs, or paper lanterns (most of them on Lantern Ridge) */
   {
-    int want = h->id == 0 ? 9 : h->id == 1 ? 11 : 13;
+    int want = (int)((h->len - 80) / 40.0f); /* one every forty metres or so: always one ahead */
     float step = (h->len - 80) / (float)want;
     for (int k = 0; k < want; k++) {
       float s = 50 + step * ((float)k + 0.5f);
       for (int t = 0; t < 12 && !clear_of_ramps(s, 6, 32); t++) s += 6;
       if (!clear_of_ramps(s, 6, 32)) continue;
-      arch_over(h->id == 2 && k % 4 != 3 ? P_ARCH_LANTERNS : P_ARCH_LIGHTS, s);
+      if (!(perf_off() & 2)) arch_over(h->id == 2 ? (k % 3 != 2 ? P_ARCH_LANTERNS : P_ARCH_LIGHTS) : (k % 3 == 1 ? P_ARCH_LANTERNS : P_ARCH_LIGHTS), s);
     }
   }
   /* small decorated firs by the course, dressed with balls, bulbs and a star */
@@ -782,7 +1018,7 @@ static void build_props(void) {
     float every = h->id == 0 ? 20 : h->id == 1 ? 13 : 24;
     int side = 1;
     for (float s = 30; s < h->len - 10; s += every * cw_rng_range(&rng, 0.8f, 1.2f), side = -side) {
-      float w = sim_width(h, s), d = (float)side * (w + BERM + cw_rng_range(&rng, -0.2f, 1.8f)), x, z; /* on the berm's crest, in sight of the lane */
+      float d = (float)side * (post_d(s) + cw_rng_range(&rng, 2.6f, 4.2f)), x, z; /* just past the posts and the crowds, in sight of the lane */
       sim_world(h, s, d, &x, &z);
       float ns, nd;
       sim_nearest(h, x, z, &ns, &nd);
@@ -803,15 +1039,12 @@ static void build_props(void) {
   }
   /* each hill its own dressing */
   if (h->id == 0) {
-    /* Cocoa Bend: a few cabins up the hill, gingerbread houses, candy-cane posts along the berms */
+    /* Cocoa Bend: a few cabins up the hill, gingerbread houses */
     for (float s = 160; s < h->len - 100; s += 260) {
       float side = ((int)s / 260) % 2 ? 1.0f : -1.0f;
       batch_s(P_CABIN, s, side * (sim_width(h, s) + BERM + 14), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
       batch_s(P_GINGER, s + 30, -side * (sim_width(h, s + 30) + BERM + 9), side > 0 ? 1.5708f : -1.5708f, 1.0f, 2.6f, 0.15f);
     }
-    for (float s = 10; s < h->len; s += 17)
-      for (int side = -1; side <= 1; side += 2) batch_s(P_CANE, s, (float)side * (sim_width(h, s) + BERM - 0.4f), side > 0 ? 3.14159f : 0, 0.8f, 0.08f, 0.25f);
-    build_light_strings(BERM - 0.4f, 17, 2.2f);
   }
   if (h->id == 1) {
     /* Pinewood Run: cabins in clearings, a gingerbread house half way */
@@ -820,26 +1053,23 @@ static void build_props(void) {
     batch_s(P_GINGER, h->len * 0.5f, sim_width(h, h->len * 0.5f) + BERM + 9, -1.5708f, 1.0f, 2.6f, 0.15f);
   }
   if (h->id == 2) {
-    /* Lantern Ridge: lanterns all the way down with strings of bulbs between them, gingerbread houses */
-    build_light_strings(1.6f, 22, 2.3f);
-    for (float s = 10; s < h->len; s += 22)
-      for (int side = -1; side <= 1; side += 2) batch_s(P_LANTERN, s, (float)side * (sim_width(h, s) + 1.6f), side > 0 ? 3.14159f : 0, 1.0f, 0.1f, 0.35f);
+    /* Lantern Ridge: gingerbread houses */
     for (float s = 240; s < h->len - 100; s += 330) {
       float side = ((int)s / 330) % 2 ? 1.0f : -1.0f;
       batch_s(P_GINGER, s, side * (sim_width(h, s) + BERM + 9), side > 0 ? -1.5708f : 1.5708f, 1.0f, 2.6f, 0.15f);
     }
   }
-  /* little candy-cane stakes lining the lane on Cocoa Bend and Pinewood Run (Lantern Ridge has its lanterns) */
-  if (h->id != 2)
-    for (float s = 14; s < h->len - 6; s += 12) {
-      if (!clear_of_ramps(s, 2, 4)) continue;
-      for (int side = -1; side <= 1; side += 2) batch_s(P_CANE, s, (float)side * (sim_width(h, s) + 0.7f), side > 0 ? 3.14159f : 0, 0.38f, 0.05f, 0.12f);
-    }
-  /* fences along the berms on some stretches */
+  /* posts, strings of bulbs, bunting, arches, little crowds and snowmen along the lane */
+  if (!(perf_off() & 1)) build_lane_dressing(&rng, paper);
+  /* fences behind the crowds on some stretches */
   for (float s = 30; s < h->len - 20; s += 4.0f) {
     int seg = (int)(s / 90);
     if (seg % 3 != 1) continue;
-    for (int side = -1; side <= 1; side += 2) batch_s(P_FENCE, s, (float)side * (sim_width(h, s) + BERM + 1.2f), 1.5708f, 1.0f, 2.0f, 0.3f);
+    for (int side = -1; side <= 1; side += 2) {
+      float x, z, d = (float)side * (post_d(s) + 4.2f);
+      sim_world(h, s, d, &x, &z);
+      if (beside_here(s, x, z, 2)) batch_at(P_FENCE, s, x, z, heading_at(s) + 1.5708f, 1.0f, 2.0f, 0.3f);
+    }
   }
   batch_flush();
 }
@@ -903,8 +1133,9 @@ void world_build(const sim_hill *h) {
   for (int k = 0; k < n_crowd_im; k++) cw_free(crowd_im[k].base);
   n_crowd_im = 0;
   build_course();
+  if (!(perf_off() & 4)) build_trim();
   build_land();
-  build_trees();
+  if (!(perf_off() & 8)) build_trees();
   build_props();
   build_mountains();
   world_light(h->id);
@@ -994,6 +1225,7 @@ void world_tick(const sim_race *R, int views) {
     float v[3] = { m->e[8], m->e[9], m->e[10] }, l = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (l > 1e-6f) v[0] /= l, v[1] /= l, v[2] /= l, cw_surface_set_global("sparkle", "sun", v, 3);
   }
+  { float t = fmodf(spin_t, 600.0f); cw_surface_set_global("sparkle", "time", &t, 1); }
   /* the crowd hops, each kid on a beat of their own */
   for (int k = 0; k < n_crowd_im; k++)
     for (int i = 0; i < crowd_im[k].n; i++) {
