@@ -152,14 +152,24 @@ static void lod_add(t3_object *o, float x, float y, float z, int far) {
   if (nlod < LOD_MAX) lod[nlod].o = o, lod[nlod].x = x, lod[nlod].y = y, lod[nlod].z = z, lod[nlod].far = far, nlod++;
 }
 void world_lod(int views) {
+  /* three or four views: each view is a quarter of the screen, so the sun's shadow map is drawn at half the size
+   * (the same detail on screen as one full view's) */
+  static int shadow_views = -1;
+  int sv = views > 2 ? 2 : 1;
+  if (sv != shadow_views) {
+    shadow_views = sv;
+    cw_node_set(cw_node_get(level_n, "Sun"), "shadow_size", cw_val_int(sv == 2 ? 2048 : 4096));
+  }
   t3_vec3 cam[4];
   int n = views < 1 ? 1 : views > 4 ? 4 : views;
   for (int v = 0; v < n; v++) cam[v] = cw_node3d_global_position(view_camera(v));
   for (int k = 0; k < nlod; k++) {
-    static const float LIM[4][2] = { { 260, 130 }, { 650, 420 }, { 1200, 650 }, { 520, 300 } }; /* one or two views; three or four */
+    static const float LIM[5][2] = { { 260, 130 }, { 650, 420 }, { 1200, 650 }, { 520, 300 }, { 150, 130 } }; /* one or two views; three or four */
     float lim = LIM[lod[k].far][n > 2], l2 = lim * lim;
     uint32_t mask = 0;
-    for (int v = 0; v < n; v++) {
+    /* a fir's shadow proxy (class 4): the sun's shadow maps are drawn from the first view's list, so it is drawn there
+     * alone, and only within the shadows' reach */
+    for (int v = 0; v < (lod[k].far == 4 ? 1 : n); v++) {
       float dx = cam[v].x - lod[k].x, dy = cam[v].y - lod[k].y, dz = cam[v].z - lod[k].z;
       if (dx * dx + dy * dy + dz * dz < l2) mask |= 1u << v;
     }
@@ -347,7 +357,7 @@ static void shadow_proxy(const t3_mat4 *mats, int n, float cx, float cy, float c
     for (int i = 0; i < n; i++) t3_instanced_mesh_set_matrix_at(im, i, &mats[i]);
     im->mesh.base.cast_shadow = true, im->mesh.base.receive_shadow = false;
     add_obj((t3_object *)im);
-    lod_add((t3_object *)im, cx, cy, cz, 0);
+    lod_add((t3_object *)im, cx, cy, cz, 4);
   }
 }
 static void build_trees(void) {

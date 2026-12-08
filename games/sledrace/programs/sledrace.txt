@@ -81,3 +81,7 @@ physical+vcol+skin+morph+senv+morphn+cc+l0001+xcsm_plain
 # closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
 physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm_plain_skinshade
 physical+vcol+skin+senv+sheen+l0001+xcsm_plain_skinshade
+# surveyed (tools/programs.mjs): 3 state(s) the runs drew
+basic+instbig
+standard+instbig+senv+icol+l0001+xcsm
+standard+instbig+senv+icol+l0001+xcsm_plain
