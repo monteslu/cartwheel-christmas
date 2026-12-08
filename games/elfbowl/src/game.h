@@ -76,6 +76,7 @@ extern game G;
 /* the seat colours (ornaments, names) and names */
 cw_color seat_color(int seat);
 const char *seat_name(int seat);
+bool fx_off(const char *part); /* a celebration part left out by ELFBOWL_FX_OFF (main.c) */
 cw_color seat_ink(int seat);
 
 /* hud.c */

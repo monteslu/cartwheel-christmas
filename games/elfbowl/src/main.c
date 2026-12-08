@@ -89,7 +89,14 @@ static void rumble(int seat, float low, float high, int ms) {
   D.rumbles++;
 }
 
+/* ELFBOWL_FX_OFF="glow,burst,banner,crowd" (the strike look check, tests/elfbowl-strike.mjs): leaves out each named
+ * part of a celebration, so the check can measure what each one does to the frame */
+bool fx_off(const char *part) {
+  const char *v = cw_test_env("ELFBOWL_FX_OFF");
+  return v && strstr(v, part);
+}
 static void banner(const char *s, cw_color c, float secs) {
+  if (fx_off("banner")) return;
   snprintf(G.msg, sizeof G.msg, "%s", s);
   G.msg_c = c, G.msg_t = G.msg_len = secs;
 }
@@ -295,13 +302,14 @@ static void end_of_ball(void) {
     hud_burst(3);
   }
   if (r.strike) {
-    banner("STRIKE!", seat_ink(up), 2.8f);
+    banner("STRIKE!", seat_color(up), 2.8f);
     bw_sound_play(SND_STRIKE, 0.8f, 1), bw_sound_play(SND_YAY, 0.6f, 1);
-    hud_burst(2), view_celebrate(2), rumble(up, 0.5f, 0.7f, 450);
-    elves_crowd(2);
+    if (!fx_off("burst")) hud_burst(2);
+    view_celebrate(2), rumble(up, 0.5f, 0.7f, 450);
+    if (!fx_off("crowd")) elves_crowd(2);
     s->strikes++, D.strikes++;
   } else if (r.spare) {
-    banner("SPARE!", seat_ink(up), 2.4f);
+    banner("SPARE!", seat_color(up), 2.4f);
     bw_sound_play(SND_SPARE, 0.75f, 1), bw_sound_play(SND_YAY, 0.45f, 1.08f);
     hud_burst(1), view_celebrate(1), rumble(up, 0.35f, 0.5f, 300);
     elves_crowd(1);
@@ -583,8 +591,9 @@ static void match_tick(float dt) {
   switch (G.state) {
   case ST_SETUP: setup_tick(); break;
   case ST_TURN: {
-    /* the turn card: a moment (it lets a banner have its first second), or the throw button / a tap to go on */
-    if (G.msg_t <= 1.8f) G.card_t += dt;
+    /* the turn card: it waits until a STRIKE! or SPARE! banner has gone (they never share the screen), then a moment,
+     * or the throw button / a tap to go on */
+    if (G.msg_t <= 0) G.card_t += dt;
     bool cpu = G.seat[G.match.up].kind == SEAT_CPU;
     float wait = G.turn_card ? (cpu ? 0.9f : 1.2f) : 0.6f;
     if (G.card_t > wait || (G.card_t > 0.3f && !cpu && (pressed(G.thr) || tapped()))) G.state = ST_AIM, G.state_t = 0, view_camera_release();
