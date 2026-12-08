@@ -53,6 +53,29 @@ star. One to four bowlers take turns on one lane, with computer bowlers (Easy, N
 
 Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/elfbowl/CREDITS).
 
+### Sled Dash (`sledrace`)
+
+![Sled Dash: four players in split screen on Lantern Ridge](docs/screenshots/sledrace.jpg)
+
+A sledding race down snowy Christmas hills for one to four players, with computer kids in every other sled. Six
+kids race on toboggans, runner sleds, saucers and snow tubes past snowmen, firs, cabins and candy-cane gates: grab
+presents and ride through the gates for a burst of speed, fly off the jumps with spins, flips and grabs, and land
+them for a boost. Three hills (Cocoa Bend on a bright morning, Pinewood Run through the firs, Lantern Ridge at sunset
+with the giant jump) or the Holiday Cup over all three. Each person gets their own view (side by side for two, in
+quadrants for three and four).
+
+Kind to young players: the sled goes down the hill by itself, and with the stick let go the steering help follows the
+good line; nobody crashes out (a snowman is a poof of snow, a landing mid-trick a wobble); whoever is behind gets a
+gentle tailwind and bigger present boosts; every racer is celebrated on the podium with an award. For grown-ups: the
+inside line is shorter, carving costs speed, a tuck is faster but steers wider, drafting, a push start on the green
+light, trick combos, and Speedy computer kids.
+
+| Pad | |
+|---|---|
+| Stick or d-pad | Steer |
+| South (hold) | Tuck down and go faster; press on GO for a push start |
+| West, North, East in the air | Spin, flip, grab |
+| Start | Pause |
 
 ## License
 

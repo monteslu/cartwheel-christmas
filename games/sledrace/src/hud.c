@@ -120,7 +120,8 @@ static void race_hud(int i, float size) {
     float u = (float)((tk - 30) % 60) / 60.0f;
     if (tk >= 30) {
       const char *w = beat >= 3 ? "GO!" : beat == 2 ? "1" : beat == 1 ? "2" : "3";
-      float a = flash_feed(&fm_count, smooth01(u * 4) * (1 - smooth01((u - 0.6f) * 2.5f)));
+      float a = smooth01(u * 4) * (1 - smooth01((u - 0.6f) * 2.5f));
+      if (i == 0) a = flash_feed(&fm_count, a); /* (each view draws the same; the meter watches the first) */
       float sz = S * (3.5f + 1.2f * smooth01(u * 3)) * (beat >= 3 ? 1.2f : 1);
       text(w, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.3f - sz * 0.5f, sz, beat >= 3 ? cw_rgba(0.4f, 1, 0.5f, a) : cw_rgba(1, 0.95f, 0.6f, a), CW_ALIGN_CENTER);
     }
@@ -144,7 +145,8 @@ static void race_hud(int i, float size) {
   toast *t = &TO[i];
   if (t->text[0] && t->t < 100) {
     float u = (float)t->t / 100.0f;
-    float a = flash_feed(&fm_toast, smooth01(u * 6) * (1 - smooth01((u - 0.7f) * 3.3f)));
+    float a = smooth01(u * 6) * (1 - smooth01((u - 0.7f) * 3.3f));
+    if (i == 0) a = flash_feed(&fm_toast, a);
     text(t->text, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.36f - u * S * 1.5f, S * 1.6f, hexc(t->color, a), CW_ALIGN_CENTER);
   }
   /* finished: the place, big and warm */
@@ -228,49 +230,75 @@ static void lineup_hud(int i, float size) {
   }
 }
 
+/* the results: a tag over each kid on the podium (place, name, time, award), the hill's line at the top, the cup's
+ * points down the side in a cup; everything fades in one kid after another */
 static void results(float size) {
   const sim_race *R = &GS.race;
   cw_vec2 cv = cw_r2d_canvas_size();
-  float u = smooth01((float)GS.results_t / 40.0f);
-  cw_rect p = { cv.x * 0.5f - size * 19, cv.y * 0.12f, size * 38, size * (GS.cup ? 20.5f : 18.5f) };
-  cw_r2d_round_rect(p, size * 0.8f, 12, cw_rgba(0.05f, 0.08f, 0.22f, 0.72f * u));
   static const char *const NAME[HILLS] = { "Cocoa Bend", "Pinewood Run", "Lantern Ridge" };
   char s[80];
-  snprintf(s, sizeof s, "%s: everyone made it!", NAME[GS.hill]);
-  text(s, cv.x * 0.5f, p.y + size * 0.6f, size * 1.6f, cw_rgba(1, 0.92f, 0.6f, u), CW_ALIGN_CENTER);
-  int order[RACERS];
-  for (int i = 0; i < RACERS; i++) order[R->r[i].place - 1 < 0 ? 0 : R->r[i].place - 1] = i;
+  float u = smooth01((float)GS.results_t / 40.0f);
+  if (GS.cup && GS.cup_round == HILLS - 1) {
+    int best = 0;
+    for (int i = 1; i < RACERS; i++)
+      if (GS.cup_points[i] > GS.cup_points[best]) best = i;
+    snprintf(s, sizeof s, "Holiday Cup champion: %s!", KIDS[R->r[best].kid].name);
+  } else snprintf(s, sizeof s, "%s: everyone made it!", NAME[GS.hill]);
+  cw_text_style hs = { .size = size * 1.7f };
+  float hw = cw_font_measure(F, s, &hs).width;
+  cw_r2d_round_rect((cw_rect){ cv.x * 0.5f - hw * 0.5f - size, size * 0.5f, hw + size * 2, size * 2.6f }, size * 0.8f, 10, cw_rgba(0.05f, 0.08f, 0.22f, 0.7f * u));
+  text(s, cv.x * 0.5f, size * 0.8f, size * 1.7f, cw_rgba(1, 0.92f, 0.6f, u), CW_ALIGN_CENTER);
+  cw_node cam = view_camera(0);
+  cw_rect full = { 0, 0, cv.x, cv.y };
   for (int k = 0; k < RACERS; k++) {
-    int i = order[k];
+    int i = -1;
+    for (int j = 0; j < RACERS; j++)
+      if (R->r[j].place == k + 1) i = j;
+    if (i < 0) continue;
     const sim_racer *r = &R->r[i];
-    float a = smooth01(((float)GS.results_t - 20 - k * 12) / 25.0f);
-    float y = p.y + size * (3.0f + k * 2.4f);
+    float a = smooth01(((float)GS.results_t - 20 - (RACERS - 1 - k) * 10) / 25.0f);
+    t3_vec3 head = racer_pos(i);
+    head.y += 1.75f;
+    float depth = 0;
+    cw_vec2 p = cw_camera3d_world_to_screen(cam, full, head, &depth);
+    if (depth <= 0) continue;
     uint32_t col = KIDS[r->kid].color;
-    cw_r2d_round_rect((cw_rect){ p.x + size, y - size * 0.25f, p.w - size * 2, size * 2.0f }, size * 0.4f, 8, cw_rgba(1, 1, 1, (r->human ? 0.16f : 0.07f) * a));
-    text(ord(r->place), p.x + size * 1.6f, y, size * 1.3f, hexc(col, a), CW_ALIGN_LEFT);
-    text(KIDS[r->kid].name, p.x + size * 5.0f, y, size * 1.3f, hexc(col, a), CW_ALIGN_LEFT);
-    if (r->human) {
-      snprintf(s, sizeof s, "P%d", i + 1);
-      text(s, p.x + size * 10.2f, y + size * 0.15f, size * 0.95f, cw_rgba(1, 1, 1, a), CW_ALIGN_LEFT);
-    }
+    float S = size * 0.78f, w = S * 6.4f, h = S * 3.3f;
+    float x = fminf(fmaxf(p.x, w * 0.5f + 8), cv.x - w * 0.5f - 8), y = p.y - h - S * (k % 2 ? 2.6f : 0.4f); /* alternate heights so tags never overlap */
+    cw_r2d_round_rect((cw_rect){ x - w * 0.5f, y, w, h }, S * 0.6f, 10, cw_rgba(0.05f, 0.08f, 0.22f, 0.78f * a));
+    cw_r2d_round_rect((cw_rect){ x - w * 0.5f, y, w, S * 0.3f }, S * 0.15f, 6, hexc(col, a));
+    snprintf(s, sizeof s, "%s %s", ord(r->place), KIDS[r->kid].name);
+    text(s, x, y + S * 0.35f, S * 1.25f, hexc(col, a), CW_ALIGN_CENTER);
     int t = (int)(r->finish_time * 100);
-    snprintf(s, sizeof s, "%d:%02d.%02d", t / 6000, t / 100 % 60, t % 100);
-    text(s, p.x + size * 12.5f, y, size * 1.15f, cw_rgba(1, 1, 1, a), CW_ALIGN_LEFT);
-    for (int w = 0; w < 2; w++) {
-      int aw = GS.award[i][w];
-      if (aw < 0 || aw <= AW_THIRD) continue;
-      float bx = p.x + size * (19.5f + (w && GS.award[i][0] > AW_THIRD ? 9.0f : 0.0f));
-      cw_r2d_round_rect((cw_rect){ bx, y - size * 0.05f, size * 8.6f, size * 1.6f }, size * 0.8f, 8, cw_rgba(1, 0.8f, 0.25f, 0.9f * a));
-      text(AWARD_NAME[aw], bx + size * 4.3f, y + size * 0.1f, size * 1.0f, cw_rgba(0.2f, 0.1f, 0.02f, a), CW_ALIGN_CENTER);
+    if (r->human) snprintf(s, sizeof s, "P%d  %d:%02d.%d", i + 1, t / 6000, t / 100 % 60, t / 10 % 10);
+    else snprintf(s, sizeof s, "%d:%02d.%d", t / 6000, t / 100 % 60, t / 10 % 10);
+    text(s, x, y + S * 1.6f, S * 0.9f, cw_rgba(1, 1, 1, a), CW_ALIGN_CENTER);
+    /* the award under the tag, gold */
+    int aw = GS.award[i][0] > AW_THIRD || GS.award[i][1] < 0 ? GS.award[i][0] : GS.award[i][1];
+    if (aw >= 0 && aw != AW_FIRST && aw != AW_SECOND && aw != AW_THIRD) {
+      cw_text_style bs = { .size = S * 0.95f };
+      float bw = cw_font_measure(F, AWARD_NAME[aw], &bs).width + S * 1.2f;
+      cw_r2d_round_rect((cw_rect){ x - bw * 0.5f, y + h + S * 0.15f, bw, S * 1.35f }, S * 0.65f, 8, cw_rgba(1, 0.8f, 0.25f, 0.95f * a));
+      text(AWARD_NAME[aw], x, y + h + S * 0.28f, S * 0.95f, cw_rgba(0.25f, 0.12f, 0.02f, a), CW_ALIGN_CENTER);
     }
-    if (GS.cup) {
-      snprintf(s, sizeof s, "%d pts", GS.cup_points[i]);
-      text(s, p.x + p.w - size * 1.4f, y, size * 1.0f, cw_rgba(1, 1, 1, a), CW_ALIGN_RIGHT);
+  }
+  if (GS.cup) { /* the cup so far, down the left */
+    float y = size * 4.2f;
+    text("Holiday Cup", size * 1.2f, y, size * 1.1f, cw_rgba(1, 0.9f, 0.5f, u), CW_ALIGN_LEFT);
+    int order[RACERS];
+    for (int i = 0; i < RACERS; i++) order[i] = i;
+    for (int i = 0; i < RACERS; i++)
+      for (int j = i + 1; j < RACERS; j++)
+        if (GS.cup_points[order[j]] > GS.cup_points[order[i]]) { int t = order[i]; order[i] = order[j], order[j] = t; }
+    for (int k = 0; k < RACERS; k++) {
+      int i = order[k];
+      snprintf(s, sizeof s, "%s  %d", KIDS[R->r[i].kid].name, GS.cup_points[i]);
+      text(s, size * 1.2f, y + size * (1.5f + 1.3f * k), size * 1.0f, hexc(KIDS[R->r[i].kid].color, u), CW_ALIGN_LEFT);
     }
   }
   if (GS.results_t > 90) {
     const char *nx = GS.cup && GS.cup_round < HILLS - 1 ? "{ui_accept} next hill" : "{ui_accept} race again";
-    cw_prompt_text(F, nx, -1, cw_v2(cv.x * 0.5f, p.y + p.h - size * 1.6f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+    cw_prompt_text(F, nx, -1, cw_v2(cv.x * 0.5f, cv.y - size * 2.2f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
   }
 }
 

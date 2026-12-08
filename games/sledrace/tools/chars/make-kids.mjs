@@ -1082,6 +1082,7 @@ function build(sp) {
     const tl = (r, t) => { const th = tilt * (1 - ss(0.45, 1.0, t)); return { ...r, V: [0, Math.sin(th), Math.cos(th)] }; };
     m.loft('hat', shell(t0, 1.0, 1.04, 0.007, 14, { mod: (t) => (a) => 1 + 0.012 * Math.sin(a * 24) }).map((r, i, A) => tl(sl(r), t0 + (1 - t0) * Math.min(1, i / (A.length - 2)))), { n: 40, bone: BI.Head, tile: 0.25 });
     m.loft('hat', [[t0 - 0.06, 1.03, 0.005], [t0 - 0.03, 1.05, 0.01], [t0 + 0.12, 1.05, 0.01], [t0 + 0.16, 1.04, 0.006]].map(([t, k, ad]) => tl(headRing(t, k, ad), t)), { n: 40, bone: BI.Head, tile: 0.25 });
+    if (sp.pompom) { const r = 0.05 * HS, k = sp.slouch ?? 0; m.ellipsoid('hat', [0, hc[1] + HY * 1.02 + r * 0.55, hc[2] - 0.07 * k * HS * 1.4], r, r, r, { bone: BI.Head, steps: 8, n: 16, e: 2 }); } // a knit bobble on top
   }
   if (hairCut === 'cap' || hairCut === 'capback') {
     scalp(1.05, 0.004, 5);
@@ -1524,33 +1525,33 @@ export const SPECS = [
   // (a roomy hoodie or long sleeve), snow pants, knit gloves, boots, and a knit hat or a hood. Each reads from behind by
   // the colour of the coat: the four seat colours (red, blue, green, yellow) then purple and orange.
   { name: 'pip', kid: true, shoulders: 2.0, heads: 6.1, skull: { chinZ: 0.98, slope: 0.35, chin: 0.92 }, face: { noseW: 0.9, noseLen: 0.82, noseProj: 0.8, tipUp: 0.9, brow: 0.8, browThick: 0.04, jawAng: 0.8, chin: 0.85, cheek: 1.25, lidUp: 0.24, eyeR: 0.17 }, paint: { iris: 0x4a2a14, freckles: 0.6, hairline: true },
-    scale: 0.8, width: 0.98, chest: 0.95, sw: 0.19, hw: 0.095, arm: 0.95, leg: 0.95, head: 1.0, hand: 1.12, jaw: 0.85, nose: 0.85, neck: 1.0, hair: 'beanie', hatFab: 'knit', slouch: 0.2, gloves: true,
-    top: 'hoodie', shirtFab: 'cloth', bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.026, hemAt: 0.045,
+    scale: 0.8, width: 0.98, chest: 0.95, sw: 0.19, hw: 0.095, arm: 0.95, leg: 0.95, head: 1.0, hand: 1.12, jaw: 0.85, nose: 0.85, neck: 1.0, hair: 'beanie', hatFab: 'knit', slouch: 0.2, pompom: true, gloves: true,
+    top: 'hoodie', shirtFab: 'cloth', quilt: 0.075, bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.026, hemAt: 0.045,
     print: 'chevrons', printY: 0.52, inks: [0xf4f0e6, 0x1e2a50], shoe: { guard: 0x2a2018, heel: 0xe33b2e, stripe: 0xf4f0e6, sole: 0x2a2420, line: 0xe33b2e },
     colors: { skin: 0xf0c4a0, shirt: 0xe33b2e, pants: 0x1e2a50, shoes: 0x3a2a20, hair: 0x6a3a1c, accent: 0xf4f0e6, hat: 0xf4f0e6, band: 0xe33b2e, glove: 0x1e2a50 } },
   { name: 'juno', kid: true, fig: { waist: 0.82, hip: 1.02, bust: 0.0 }, neckShort: 0.01, hairlineH: 0.64, shoulders: 1.9, heads: 6.0, skull: { w: 0.97, h: 0.98, slope: 0.25, chin: 0.85 }, adam: false, face: { eyeR: 0.175, noseLen: 0.8, noseW: 0.82, noseProj: 0.8, tipUp: 0.9, lipU: 1.05, lipL: 1.1, mw: 0.23, cheek: 1.3, jawAng: 0.65, chin: 0.82, chinW: 0.8, brow: 0.6, browThick: 0.04, browArch: 0.05 }, paint: { freckles: 0.0, iris: [0.18, 0.12, 0.08], hairline: true },
     scale: 0.79, width: 0.92, chest: 0.92, sw: 0.18, hw: 0.094, arm: 0.92, leg: 0.95, head: 1.0, hand: 1.1, jaw: 0.78, nose: 0.8, hair: 'ponytail', hairRoot: [0, 0.203, -0.1], hairB: [0, -0.13, -0.06], headband: true, gloves: true,
-    top: 'longsleeve', shirtFab: 'cloth', bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.024, hemAt: 0.045,
+    top: 'longsleeve', shirtFab: 'cloth', quilt: 0.075, bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.024, hemAt: 0.045,
     print: 'waves', printY: 0.56, inks: [0xf4f0e6, 0xf5c21b], shoe: { guard: 0x202838, heel: 0x2b6fe8, stripe: 0xf4f0e6, sole: 0x2a2420, line: 0x2b6fe8 },
     colors: { skin: 0x6a4028, shirt: 0x2b6fe8, pants: 0x2a2a38, shoes: 0x303848, hair: 0x140e0a, accent: 0xf5c21b, band: 0xf4f0e6, glove: 0xf4f0e6 } },
   { name: 'theo', kid: true, shoulders: 2.0, heads: 6.1, skull: { w: 0.98, d: 1.0, chinZ: 1.0, slope: 0.3 }, face: { noseW: 1.0, noseLen: 0.82, noseProj: 0.8, tipUp: 0.85, lipU: 1.1, lipL: 1.15, mw: 0.245, browThick: 0.045, cheek: 1.25, jawAng: 0.85, chin: 0.88, eyeR: 0.17 }, paint: { iris: [0.16, 0.09, 0.05] },
     scale: 0.81, width: 1.0, sw: 0.19, arm: 0.95, leg: 0.95, head: 1.0, hand: 1.12, hair: 'buzz', hood: 'up', gloves: true,
-    top: 'hoodie', shirtFab: 'cloth', bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.12, legLoose: 0.026, hemAt: 0.045,
+    top: 'hoodie', shirtFab: 'cloth', quilt: 0.075, bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.12, legLoose: 0.026, hemAt: 0.045,
     print: 'sun', printY: 0.52, inks: [0xf5c21b, 0xf4f0e6], shoe: { guard: 0x202020, heel: 0x2fb350, stripe: 0xf5c21b, sole: 0x2a2420, line: 0x2fb350 },
     colors: { skin: 0x8a5838, shirt: 0x2fb350, pants: 0x3a3a42, shoes: 0x202020, hair: 0x141010, accent: 0xf5c21b, hat: 0x2fb350, band: 0x2fb350, glove: 0xf5c21b } },
   { name: 'mira', kid: true, fig: { waist: 0.84, hip: 1.02, bust: 0.0 }, neckShort: 0.008, hairlineH: 0.64, shoulders: 1.92, heads: 6.0, skull: { w: 1.0, slope: 0.3, chin: 0.9 }, adam: false, face: { jawAng: 0.75, chin: 0.85, brow: 0.8, browThick: 0.042, noseW: 0.9, noseLen: 0.8, noseProj: 0.78, tipUp: 0.9, cheek: 1.3, lipU: 1.0, lipL: 1.1, mw: 0.235, lidUp: 0.24, eyeR: 0.172 }, paint: { iris: [0.2, 0.35, 0.22], hairline: true, freckles: 0.4 },
     scale: 0.78, width: 0.93, chest: 0.94, sw: 0.18, hw: 0.096, arm: 0.92, leg: 0.95, head: 1.0, hand: 1.1, jaw: 0.8, neck: 1.0, hair: 'beanie', hatFab: 'knit', slouch: 0.3, longHair: true, gloves: true,
-    top: 'longsleeve', shirtFab: 'cloth', bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.024, hemAt: 0.045,
+    top: 'longsleeve', shirtFab: 'cloth', quilt: 0.075, bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.024, hemAt: 0.045,
     print: 'arcs', printY: 0.56, inks: [0xe33b2e, 0xf4f0e6], shoe: { guard: 0x6a3ab0, heel: 0xf5c21b, stripe: 0x6a3ab0, sole: 0x2a2420, line: 0xf5c21b },
     colors: { skin: 0xe8b890, shirt: 0xf5c21b, pants: 0x5a3a8a, shoes: 0x4a3060, hair: 0xb06a2a, accent: 0xe33b2e, band: 0xe33b2e, hat: 0xe33b2e, glove: 0xe33b2e } },
   { name: 'rosa', kid: true, fig: { waist: 0.82, hip: 1.02, bust: 0.0 }, neckShort: 0.01, hairlineH: 0.66, shoulders: 1.9, heads: 6.0, skull: { w: 0.96, h: 0.97, slope: 0.25, chin: 0.86 }, adam: false, face: { eyeR: 0.175, noseLen: 0.8, noseW: 0.86, noseProj: 0.8, tipUp: 0.85, lipU: 1.1, lipL: 1.2, mw: 0.235, cheek: 1.3, jawAng: 0.7, chin: 0.84, chinW: 0.82, brow: 0.65, browThick: 0.042 }, paint: { iris: [0.25, 0.15, 0.08], hairline: true },
     scale: 0.8, width: 0.92, chest: 0.92, sw: 0.18, hw: 0.094, arm: 0.92, leg: 0.95, head: 1.0, hand: 1.1, jaw: 0.78, nose: 0.82, hair: 'ponytail', hairRoot: [0, 0.203, -0.1], hairB: [0, -0.13, -0.06], headband: true, gloves: true,
-    top: 'hoodie', shirtFab: 'cloth', bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.024, hemAt: 0.045,
+    top: 'hoodie', shirtFab: 'cloth', quilt: 0.075, bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.024, hemAt: 0.045,
     print: 'arcs', printY: 0.52, inks: [0xf4f0e6, 0x40d0ff], shoe: { guard: 0x2a2030, heel: 0x8a4ad0, stripe: 0xf4f0e6, sole: 0x2a2420, line: 0x8a4ad0 },
     colors: { skin: 0xc98e60, shirt: 0x8a4ad0, pants: 0x2a2a38, shoes: 0x3a2a40, hair: 0x2a1810, accent: 0x40d0ff, band: 0x40d0ff, glove: 0x40d0ff } },
   { name: 'kit', kid: true, shoulders: 2.0, heads: 6.1, skull: { chinZ: 0.98, slope: 0.35, chin: 0.92 }, face: { noseW: 0.92, noseLen: 0.82, noseProj: 0.8, tipUp: 0.9, brow: 0.85, browThick: 0.045, jawAng: 0.85, chin: 0.88, cheek: 1.25, eyeR: 0.17 }, paint: { iris: [0.2, 0.3, 0.45], freckles: 0.3, hairline: true },
-    scale: 0.8, width: 1.0, chest: 0.96, sw: 0.19, hw: 0.096, arm: 0.95, leg: 0.95, head: 1.0, hand: 1.12, jaw: 0.85, nose: 0.85, neck: 1.0, hair: 'beanie', hatFab: 'knit', slouch: 0.0, gloves: true,
-    top: 'longsleeve', shirtFab: 'cloth', bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.026, hemAt: 0.045,
+    scale: 0.8, width: 1.0, chest: 0.96, sw: 0.19, hw: 0.096, arm: 0.95, leg: 0.95, head: 1.0, hand: 1.12, jaw: 0.85, nose: 0.85, neck: 1.0, hair: 'beanie', hatFab: 'knit', slouch: 0.0, pompom: true, gloves: true,
+    top: 'longsleeve', shirtFab: 'cloth', quilt: 0.075, bottom: 'cargo', pantsFab: 'cloth', fit: 0.03, hemDrop: 0.1, legLoose: 0.026, hemAt: 0.045,
     print: 'sun', printY: 0.56, inks: [0xf4f0e6, 0x2a2a38], shoe: { guard: 0x2a2018, heel: 0xf08c1e, stripe: 0xf4f0e6, sole: 0x2a2420, line: 0xf08c1e },
     colors: { skin: 0xf2d0b0, shirt: 0xf08c1e, pants: 0x2a4a5a, shoes: 0x3a2a20, hair: 0xd8b060, accent: 0x2a4a5a, hat: 0x2a4a5a, band: 0xf08c1e, glove: 0x2a4a5a } },
 ];

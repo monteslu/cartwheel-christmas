@@ -109,6 +109,8 @@ static void mb_normals(mb *b) {
   }
 }
 static t3_mesh *mb_mesh(mb *b, t3_material *m, bool normals) {
+  for (int k = 0; k < b->ni; k++)
+    if (b->idx[k] >= (uint32_t)b->nv) CW_FATAL("sledrace: mesh index %u past its %d vertices", b->idx[k], b->nv);
   if (normals) mb_normals(b);
   t3_geometry *g = t3_geometry_new();
   t3_attribute *a = t3_attribute_new(T3_FLOAT32, b->pos, b->nv, 3);
@@ -175,7 +177,7 @@ static void build_course(void) {
         float ds[96];
         int n = 0;
         if (part == 0) {
-          int m = (int)ceilf(2 * w / 0.75f);
+          const int m = 30; /* the same count on every row: the grid below needs it */
           for (int c = 0; c <= m; c++) ds[n++] = -w + 2 * w * (float)c / (float)m;
         } else {
           /* each side: the berm in 0.6 m steps, then the land, out to OUT (less on the inside of a tight turn) */
@@ -310,18 +312,22 @@ static void build_trees(void) {
   }
   cw_rng rng;
   cw_rng_seed(&rng, 991 + (uint64_t)h->id * 31);
+  /* far away: the light fir (models/props/fir_lo.glb) */
+  part lo[4];
+  int nlo = gltf_parts(cw_res_load("models/props/fir_lo.glb", CW_RES_GLTF), lo, 4);
   enum { CH = 80, MAXT = 900 };
-  static t3_mat4 mats[MAXT];
+  static t3_mat4 mats[MAXT], far[MAXT];
   /* scatter in chunks of the course, both sides; density by hill (Pinewood is a forest) */
   float dens = h->id == 1 ? 1.0f : h->id == 2 ? 0.7f : 0.45f;
   for (float s0 = -PRE_S; s0 < h->len + RUNOUT; s0 += CH) {
-    int n = 0;
-    int want = (int)(70 * dens);
-    for (int t = 0; t < want * 3 && n < want && n < MAXT; t++) {
+    int n = 0, nf = 0;
+    int want = (int)(150 * dens);
+    for (int t = 0; t < want * 3 && n + nf < want && n < MAXT && nf < MAXT; t++) {
       float s = s0 + cw_rng_range(&rng, 0, CH);
       float side = cw_rng_int(&rng, 0, 1) ? 1.0f : -1.0f;
       float w = sim_width(h, s);
-      float off = w + BERM + 3.0f + cw_rng_float(&rng) * cw_rng_float(&rng) * 110.0f;
+      float off = w + BERM + 3.0f + cw_rng_float(&rng) * cw_rng_float(&rng) * 150.0f;
+      bool is_far = off > w + BERM + 30;
       float d = side * off, x, z;
       sim_world(h, s, d, &x, &z);
       /* not where the course comes back near: the nearest course place must be this one's side */
@@ -334,22 +340,29 @@ static void build_trees(void) {
       float y = sim_ground_height(h, x, z) - 0.25f; /* the trunk sunk a hand into the snow */
       float sc = cw_rng_range(&rng, 0.55f, 1.05f), rot = cw_rng_range(&rng, 0, 6.2831853f);
       float cs = cw_cos(rot), sn = cw_sin(rot);
-      t3_mat4 *m = &mats[n++];
+      t3_mat4 *m = is_far ? &far[nf++] : &mats[n++];
       memset(m, 0, sizeof *m);
       m->e[0] = cs * sc, m->e[2] = -sn * sc, m->e[5] = sc, m->e[8] = sn * sc, m->e[10] = cs * sc;
       m->e[12] = x, m->e[13] = y, m->e[14] = z, m->e[15] = 1;
       g_props_placed++;
     }
-    if (!n) continue;
-    for (int p = 0; p < np; p++) {
+    for (int p = 0; p < np && n; p++) {
       t3_instanced_mesh *im = t3_instanced_mesh_new(parts[p].g, parts[p].m, n);
       for (int i = 0; i < n; i++) t3_instanced_mesh_set_matrix_at(im, i, &mats[i]);
       im->mesh.base.cast_shadow = true;
       im->mesh.base.receive_shadow = true;
       add_obj((t3_object *)im);
     }
+    for (int p = 0; p < nlo && nf; p++) {
+      t3_instanced_mesh *im = t3_instanced_mesh_new(lo[p].g, lo[p].m, nf);
+      for (int i = 0; i < nf; i++) t3_instanced_mesh_set_matrix_at(im, i, &far[i]);
+      im->mesh.base.cast_shadow = false;
+      im->mesh.base.receive_shadow = true;
+      add_obj((t3_object *)im);
+    }
   }
   for (int p = 0; p < np; p++) t3_release(parts[p].g), t3_release(parts[p].m);
+  for (int p = 0; p < nlo; p++) t3_release(lo[p].g), t3_release(lo[p].m);
 }
 
 /* ── props: glb models placed on the snow (by sim_ground_height at their footprint, so none floats) ── */
@@ -413,6 +426,46 @@ static void place_s(int p, float s, float d, float yaw_off, float scale, float r
   place(p, x, z, heading_at(s) + yaw_off, scale, r, sink);
 }
 
+/* strings of coloured bulbs hung between the lantern posts, sagging between them (Lantern Ridge) */
+static t3_material *m_bulb[4];
+static void build_light_strings(void) {
+  const sim_hill *h = H;
+  static const uint32_t COL[4] = { 0xff3a40, 0x40d060, 0xffc830, 0x4a90ff };
+  mb b[4] = { 0 };
+  int k = 0;
+  for (float s = 10; s + 22 < h->len; s += 22)
+    for (int side = -1; side <= 1; side += 2) {
+      float x0, z0, x1, z1;
+      float d0 = (float)side * (sim_width(h, s) + 1.6f), d1 = (float)side * (sim_width(h, s + 22) + 1.6f);
+      sim_world(h, s, d0, &x0, &z0), sim_world(h, s + 22, d1, &x1, &z1);
+      float y0 = world_ground(x0, z0) - 0.35f + 2.3f, y1 = world_ground(x1, z1) - 0.35f + 2.3f;
+      for (int n = 1; n < 16; n++, k++) {
+        float t = (float)n / 16, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = y0 + (y1 - y0) * t - 0.9f * 4 * t * (1 - t);
+        mb *m = &b[k % 4];
+        /* a small bulb: an octahedron stretched down */
+        int c0 = mb_vert(m, x, y + 0.06f, z, 0, 0, 1, 1, 1), c1 = mb_vert(m, x, y - 0.1f, z, 0, 0, 1, 1, 1);
+        int r0 = mb_vert(m, x + 0.05f, y - 0.02f, z, 0, 0, 1, 1, 1), r1 = mb_vert(m, x, y - 0.02f, z + 0.05f, 0, 0, 1, 1, 1);
+        int r2 = mb_vert(m, x - 0.05f, y - 0.02f, z, 0, 0, 1, 1, 1), r3 = mb_vert(m, x, y - 0.02f, z - 0.05f, 0, 0, 1, 1, 1);
+        int ring[4] = { r0, r1, r2, r3 };
+        for (int q = 0; q < 4; q++) mb_tri(m, c0, ring[(q + 1) % 4], ring[q]), mb_tri(m, c1, ring[q], ring[(q + 1) % 4]);
+      }
+    }
+  for (int c = 0; c < 4; c++) {
+    if (!m_bulb[c]) {
+      m_bulb[c] = t3_mesh_standard_material_new(COL[c]);
+      m_bulb[c]->emissive = t3_color_hex(COL[c]);
+      m_bulb[c]->emissive_intensity = 6;
+      m_bulb[c]->vertex_colors = true;
+    }
+    if (b[c].nv) {
+      t3_mesh *m = mb_mesh(&b[c], m_bulb[c], true);
+      m->base.receive_shadow = false;
+      add_obj(&m->base);
+    }
+    mb_free(&b[c]);
+  }
+}
+
 static const uint32_t PAPER[] = { 0xd8202c, 0x1f9a48, 0x2b6fe8, 0xe8b020, 0x9a40d0, 0xf06a9a };
 static void build_props(void) {
   const sim_hill *h = H;
@@ -472,6 +525,7 @@ static void build_props(void) {
       float side = ((int)s / 260) % 2 ? 1.0f : -1.0f;
       place_s(P_CABIN, s, side * (sim_width(h, s) + BERM + 14), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
     }
+  if (h->id == 2) build_light_strings();
   if (h->id == 2)
     for (float s = 10; s < h->len; s += 22)
       for (int side = -1; side <= 1; side += 2) place_s(P_LANTERN, s, (float)side * (sim_width(h, s) + 1.6f), side > 0 ? 3.14159f : 0, 1.0f, 0.1f, 0.35f);
@@ -480,6 +534,54 @@ static void build_props(void) {
     if (seg % 3 != 1) continue;
     for (int side = -1; side <= 1; side += 2) place_s(P_FENCE, s, (float)side * (sim_width(h, s) + BERM + 1.2f), 1.5708f, 1.0f, 2.0f, 0.3f);
   }
+}
+
+/* ── the mountains all round: a ring of snowy peaks a kilometre and more out, rock showing on the steep faces,
+ * blue with distance (the fog) ── */
+static float ridge(float a, int seed) {
+  float v = 0, amp = 1, fr = 1;
+  for (int o = 0; o < 5; o++) {
+    float x = a * fr * 3.0f + (float)seed * 1.7f;
+    float n = cw_sin(x * 1.0f + (float)o) * 0.5f + cw_sin(x * 2.17f + 1.3f * (float)o) * 0.3f + cw_sin(x * 4.9f) * 0.2f;
+    v += (1 - fabsf(n)) * amp;
+    amp *= 0.5f, fr *= 2.1f;
+  }
+  return v;
+}
+static t3_material *m_mount;
+static void build_mountains(void) {
+  const sim_hill *h = H;
+  if (!m_mount) {
+    m_mount = t3_mesh_standard_material_new(0xffffff);
+    m_mount->vertex_colors = true;
+    m_mount->roughness = 0.9f;
+  }
+  float cx = 0.5f * (h->minx + h->maxx), cz = 0.5f * (h->minz + h->maxz);
+  float base = sim_lerp_at(h, h->y, h->len * 0.5f);
+  mb b = { 0 };
+  enum { SEG = 220, RINGS = 6 };
+  for (int j = 0; j <= RINGS; j++)
+    for (int i = 0; i <= SEG; i++) {
+      float a = (float)i / SEG * 6.2831853f, t = (float)j / RINGS;
+      float R = 1500 + t * 900 + 250 * ridge(a * 0.7f, h->id + 3);
+      float peak = 120 + 330 * ridge(a, h->id) * (0.55f + 0.45f * cw_sin(a * 3 + (float)h->id));
+      float y = base - 60 + peak * (t < 0.5f ? t * 2 : 1.0f - (t - 0.5f) * 0.3f);
+      float x = cx + cw_sin(a) * R, z = cz + cw_cos(a) * R;
+      /* snow above the tree line and on the gentle faces, rock below and on the steep */
+      float steep = fabsf(ridge(a + 0.01f, h->id) - ridge(a, h->id)) * 30;
+      float snow = t > 0.25f && steep < 0.6f ? 1.0f : 0.35f;
+      float r = 0.55f + 0.45f * snow, g = 0.58f + 0.42f * snow, bl = 0.68f + 0.32f * snow;
+      mb_vert(&b, x, y, z, 0, 0, r, g, bl);
+    }
+  for (int j = 0; j < RINGS; j++)
+    for (int i = 0; i < SEG; i++) {
+      int a = j * (SEG + 1) + i, c = a + 1, d = a + SEG + 1, e = d + 1;
+      mb_tri(&b, a, c, d), mb_tri(&b, c, e, d);
+    }
+  t3_mesh *m = mb_mesh(&b, m_mount, true);
+  m->base.receive_shadow = false;
+  add_obj(&m->base);
+  mb_free(&b);
 }
 
 void world_build(const sim_hill *h) {
@@ -493,6 +595,7 @@ void world_build(const sim_hill *h) {
   build_land();
   build_trees();
   build_props();
+  build_mountains();
   world_light(h->id);
 }
 
@@ -503,9 +606,9 @@ typedef struct {
   float sky_col[3], ground_col[3], fog_col[3];
 } hill_light;
 static const hill_light LIGHT[HILLS] = {
-  { 10.2f, 5.4f, 1.7f, 0.55f, 0.66f, 0.0007f, { 0.42f, 0.6f, 1.0f }, { 0.5f, 0.55f, 0.68f }, { 0.62f, 0.75f, 0.96f } },
-  { 15.0f, 5.0f, 1.6f, 0.5f, 0.68f, 0.0008f, { 0.45f, 0.58f, 0.95f }, { 0.55f, 0.52f, 0.6f }, { 0.75f, 0.74f, 0.85f } },
-  { 16.9f, 3.6f, 1.9f, 0.62f, 0.74f, 0.0009f, { 0.55f, 0.5f, 0.85f }, { 0.6f, 0.5f, 0.6f }, { 0.95f, 0.72f, 0.72f } },
+  { 11.0f, 5.4f, 1.7f, 0.55f, 0.66f, 0.0007f, { 0.42f, 0.6f, 1.0f }, { 0.5f, 0.55f, 0.68f }, { 0.62f, 0.75f, 0.96f } },
+  { 13.9f, 5.0f, 1.6f, 0.5f, 0.68f, 0.0008f, { 0.45f, 0.58f, 0.95f }, { 0.55f, 0.52f, 0.6f }, { 0.75f, 0.74f, 0.85f } },
+  { 15.5f, 4.2f, 1.9f, 0.62f, 0.72f, 0.0009f, { 0.55f, 0.5f, 0.85f }, { 0.6f, 0.5f, 0.6f }, { 0.95f, 0.72f, 0.72f } },
 };
 void world_light(int hill) {
   const hill_light *L = &LIGHT[hill];

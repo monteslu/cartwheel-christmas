@@ -202,7 +202,7 @@ static void racer_tick(sim_race *R, int i, sim_input in) {
   if (!r->air) {
     float along = -G * gs / sqrtf(1 + gs * gs);
     float a = along - drag * r->v * r->v - 0.02f * G;
-    a -= sl->carve * 0.55f * steer * steer * (r->v > 6 ? 1.0f : 0.0f); /* carving scrubs speed */
+    a -= sl->carve * 0.35f * steer * steer * clampf_((r->v - 6) / 8, 0, 1); /* carving scrubs speed */
     if (r->boost_t > 0) a += 2.5f;
     if (r->start_boost_t > 0) a += 6.0f;
     if (r->finished) a -= 2.5f + r->v * 0.15f;
@@ -215,8 +215,8 @@ static void racer_tick(sim_race *R, int i, sim_input in) {
     r->vd += k * r->v * r->v * 0.30f * dt;
     if (absf(r->d) > w) { /* up the berm: it turns you back and costs a little */
       float e = absf(r->d) - w;
-      r->vd -= (r->d > 0 ? 1.0f : -1.0f) * e * 6.0f * dt;
-      r->v *= 1 - 0.25f * dt * clampf_(e / 2, 0, 1);
+      r->vd -= (r->d > 0 ? 1.0f : -1.0f) * e * 10.0f * dt;
+      r->v *= 1 - 0.05f * dt * clampf_(e / 2, 0, 1);
       if (e > 0.5f && !(r->ev & EV_BERM) && r->bump_t <= 0) r->ev |= EV_BERM, r->bump_t = 0.6f;
     }
   } else {

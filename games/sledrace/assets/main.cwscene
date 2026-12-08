@@ -6,7 +6,7 @@
 sun = "../Sun"
 time_of_day = 10.5
 latitude = 42
-declination = -20
+declination = -12
 north = 200
 
 [node name="Sun" parent="." type="DirectionalLight3D"]

@@ -84,6 +84,7 @@ export function shirtTex(spec, d) {
         const edge = Math.max(ridge(px - 0.163, 0.003) * smooth(slant - 0.004, slant + 0.01, y) * smooth(bot + 0.002, bot - 0.01, y), ridge(y - slant, 0.003) * smooth(0.168, 0.16, px));
         hgt += 0.15 * inside - 0.4 * edge; valley += 0.5 * edge;
       }
+      if (spec.quilt) { /* a puffer: stitched channels across, each one filled out between its seams */ const ch = (y / spec.quilt) % 1, puff = Math.sin(ch * PI); hgt += 0.9 * puff; valley += 0.6 * (1 - puff) * (1 - puff); shade(o, 0.9 + 0.12 * puff); ro = 0.85; }
       // the print on the back (plastisol: a little raised, smoother, cracked here and there)
       if (print) {
         const yc = spec.printY ?? 0.42, py = -(y - yc * d.H), cov = print(-x, py);
@@ -96,6 +97,7 @@ export function shirtTex(spec, d) {
       }
     } else if (v >= 0.62 && v < 0.9) { // ── the sleeves
       const vs = (v - 0.62) / 0.28, y = vs * d.SH, ins = Math.abs(du(u, 0.5)), cuffW = d.long ? 0.05 : 0.02, fromEnd = d.SH - y;
+      if (spec.quilt) { /* a puffer: stitched channels across, each one filled out between its seams */ const ch = (y / spec.quilt) % 1, puff = Math.sin(ch * PI); hgt += 0.9 * puff; valley += 0.6 * (1 - puff) * (1 - puff); shade(o, 0.9 + 0.12 * puff); ro = 0.85; }
       if (d.long) { // bunched at the inside of the elbow, stacked over the cuff
         const el = d.elbow * d.SH, ringy = ringFolds(u, y, 0.028, seed + 11);
         const atElbow = gauss(y - el, 0.05) * (0.45 + 0.55 * gauss(ins, 0.22)), stack = smooth(0.18, 0.06, fromEnd - cuffW) * smooth(0, 0.01, fromEnd - cuffW);

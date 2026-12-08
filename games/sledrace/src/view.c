@@ -78,6 +78,7 @@ static void chase_target(const sim_race *R, int i, t3_vec3 *eye, t3_vec3 *look, 
   float ground_here = sim_surface(h, s, r->d);
   float above = r->y - ground_here;
   float ey = fmaxf(ground_b + 3.1f, r->y + 2.4f + above * 0.15f);
+  if (R->state == RACE_COUNT) ey += 2.2f; /* on the grid: over the heads of the row behind */
   *eye = v3(bx, ey, bz);
   float ly = r->y + 0.6f - (r->air ? above * 0.4f : 0);
   *look = v3(ax, fminf(ly, sim_surface(h, s + 9, r->d) + 1.2f + (r->air ? above * 0.5f : 0)), az);

@@ -109,7 +109,10 @@ static void start(int players, void *user) {
 
 static void quit(void *user) {
   (void)user;
-  GS.ph = PH_ATTRACT;
+  extern void audio_quiet(void);
+  audio_quiet();
+  racers_podium(false);
+  GS.ph = PH_ATTRACT, attract_built = false;
   view_setup(1);
   audio_music(MUS_TITLE);
 }
@@ -202,11 +205,11 @@ static void give_awards(void) {
       if (v[a] > 0 && (best[a] < 0 || v[a] > bv[a] || (v[a] == bv[a] && R->r[best[a]].human < r->human))) best[a] = i, bv[a] = v[a];
   }
   for (int i = 0; i < RACERS; i++) {
-    int pl = R->r[i].place, n = 0;
+    int pl = R->r[i].place, n = 0, own = 0;
     if (pl >= 1 && pl <= 3) GS.award[i][n++] = AW_FIRST + pl - 1;
     for (int a = AW_TRICKS; a <= AW_GATES && n < 2; a++)
-      if (best[a] == i) GS.award[i][n++] = a;
-    if (n == 0) GS.award[i][n++] = AW_TRIER; /* everyone gets one */
+      if (best[a] == i) GS.award[i][n++] = a, own++;
+    if (!own) GS.award[i][n < 2 ? n : 1] = AW_TRIER; /* everyone gets one of their own */
   }
 }
 
@@ -372,12 +375,14 @@ static void tick_results(void) {
 #endif
   if (next) {
     audio_ui(UI_SELECT);
-    if (loops_left > 0 && --loops_left == 0) { GS.ph = PH_ATTRACT; return; }
+    if (loops_left > 0 && --loops_left == 0) { GS.ph = PH_ATTRACT, attract_built = false; racers_podium(false); view_setup(1); return; }
     if (GS.cup && GS.cup_round < HILLS - 1) { GS.cup_round++; go_lineup(GS.cup_round); return; }
 #ifdef SLEDRACE_AUTOPILOT
     go_lineup((GS.hill + (ENV("SLED_HILL") ? 0 : 1)) % HILLS);
 #else
     GS.ph = PH_PICK;
+    racers_podium(false);
+    attract_built = false;
     view_setup(1);
 #endif
   }

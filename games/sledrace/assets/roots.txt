@@ -50,3 +50,4 @@ models/props/lantern.glb
 models/props/fence.glb
 models/props/tree_dress.glb
 models/props/podium.glb
+models/props/fir_lo.glb

@@ -79,6 +79,29 @@ static void human_right(sim_race *R, int tick, sim_input *in) {
   for (int i = 0; i < R->humans; i++) in[i].steer = 1;
 }
 
+/* the newcomer, as the game's bot (src/bot.c) plays from the screen: the arrow toward the good line (the game
+ * computes it from the computer's target), seen a third of a second late, a little wrong; g_newcomer_dir -1 steers
+ * the wrong way (the control) */
+static int g_newcomer_dir = 1;
+static float nc_hist[20];
+static int nc_head;
+static uint32_t nc_rs = 0x2545f491u;
+static float nc_rnd(void) { nc_rs ^= nc_rs << 13, nc_rs ^= nc_rs >> 17, nc_rs ^= nc_rs << 5; return (float)(nc_rs >> 8) / 16777216.0f; }
+static void human_newcomer(sim_race *R, int tick, sim_input *in) {
+  (void)tick;
+  sim_input a;
+  sim_cpu_input(R, 0, &a, CPU_NORMAL);
+  float cue = R->r[0].finished || R->state != RACE_GO ? 0 : fmaxf(-1, fminf(1, (R->r[0].ai_target - R->r[0].d) / 4.0f));
+  nc_hist[nc_head] = cue;
+  nc_head = (nc_head + 1) % 20;
+  float seen = nc_hist[nc_head];
+  float steer = seen * (0.8f + 0.4f * nc_rnd()) + (nc_rnd() - 0.5f) * 0.3f;
+  if (g_newcomer_dir < 0) steer = -steer * 1.5f;
+  in[0].steer = fmaxf(-1, fminf(1, steer));
+  in[0].tuck = fabsf(seen) < 0.3f;
+  if (R->r[0].air && R->r[0].air_peak > 0.5f && !R->r[0].trick && nc_rnd() < 0.08f) in[0].spin = true;
+}
+
 static void report(void) {
   for (int hill = 0; hill < HILLS; hill++)
     for (int lv = 0; lv < 3; lv++) {
@@ -115,6 +138,26 @@ static void trace(int hill, int humans, int lv) {
 
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "report")) { report(); return 0; }
+  if (argc > 3 && !strcmp(argv[1], "ntrace")) {
+    static sim_race R;
+    g_newcomer_dir = atoi(argv[3]);
+    if (argc > 4) nc_rs = (uint32_t)atoi(argv[4]);
+    bool quiet = argc > 5;
+    sim_build_hill(&H, atoi(argv[2]));
+    sim_race_init(&R, &H, 1, NULL, NULL, CPU_NORMAL, 7);
+    R.no_help = true;
+    sim_race_go(&R);
+    for (int t = 0; t < 60 * 200 && !R.r[0].finished; t++) {
+      sim_input in[RACERS];
+      memset(in, 0, sizeof in);
+      human_newcomer(&R, t, in);
+      sim_race_tick(&R, in);
+      if (R.r[0].finished && argc > 5) printf("seed %s finished %.1f\n", argv[4], R.r[0].finish_time);
+      if (quiet && R.r[0].s > 30 && R.r[0].v < 8) { printf("slow at t%.1f s%.1f d%.2f v%.2f vd%.2f air%d\n", t / 60.0, R.r[0].s, R.r[0].d, R.r[0].v, R.r[0].vd, R.r[0].air); quiet = false; }
+      if (!quiet && argc <= 5 && t % 120 == 0) printf("t%5.1f s%6.1f d%6.2f w%4.1f v%5.2f vd%6.2f air%d steer%5.2f tgt%6.2f k%7.4f\n", t / 60.0, R.r[0].s, R.r[0].d, sim_width(&H, R.r[0].s), R.r[0].v, R.r[0].vd, R.r[0].air, in[0].steer, R.r[0].ai_target, sim_lerp_at(&H, H.k, R.r[0].s));
+    }
+    return 0;
+  }
   if (argc > 4 && !strcmp(argv[1], "trace")) { trace(atoi(argv[2]), atoi(argv[3]), atoi(argv[4])); return 0; }
   /* the hills: lengths, a falling course, lane widths, features where they belong, nothing beyond the bounds */
   for (int hill = 0; hill < HILLS; hill++) {
@@ -206,6 +249,25 @@ int main(int argc, char **argv) {
   {
     race_out o = run_race(0, 1, CPU_NORMAL, 2, false, true, NULL, 60 * 300);
     CHECK(o.finish[0] > 0, "an idle person with no help never finished");
+  }
+  /* the newcomer finishes from the cues close to the field, hitting few snowmen; steering against them does worse */
+  for (int hill = 0; hill < HILLS; hill++) {
+    static sim_race R2;
+    float gap[2];
+    int hit[2];
+    for (int c = 0; c < 2; c++) {
+      g_newcomer_dir = c ? -1 : 1;
+      memset(nc_hist, 0, sizeof nc_hist), nc_head = 0;
+      race_out o = run_race(hill, 1, CPU_NORMAL, 7, false, true, human_newcomer, 60 * 300);
+      float slow = 0;
+      for (int i = 1; i < RACERS; i++) slow = o.finish[i] < 0 ? 1e9f : fmaxf(slow, o.finish[i]); /* a computer kid still on the hill is behind */
+      gap[c] = o.finish[0] - slow, hit[c] = o.snowmen[0];
+      if (getenv("NC_DEBUG")) { for (int i = 0; i < RACERS; i++) printf(" %.1f", o.finish[i]); printf(" (rs %u)\n", nc_rs); }
+      (void)R2;
+    }
+    printf("%s newcomer: %.1f s after the last computer kid, %d snowmen; the wrong way: %.1f s, %d snowmen\n", sim_hill_name(hill), gap[0], hit[0], gap[1], hit[1]);
+    CHECK(gap[0] <= 2.0f && hit[0] <= 2, "%s: the newcomer is %.1f s behind the field with %d snowmen", sim_hill_name(hill), gap[0], hit[0]);
+    CONTROL(gap[1] > 2.0f || hit[1] > 2, "%s: steering against the cues", sim_hill_name(hill));
   }
   printf("%s: %d failures, %d controls caught\n", fails ? "FAIL" : "ok", fails, controls);
   return fails ? 1 : 0;

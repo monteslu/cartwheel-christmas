@@ -93,6 +93,11 @@ const textures = {
   // satin ribbon: a sheen across it
   ribbon: () => bake('ribbon', 128, (u, v, o) => { const s = 0.85 + 0.15 * Math.cos(v * TAU); o.c = [s, s, s]; o.r = 0.3; }, 1),
   checker: () => bake('checker', 256, (u, v, o) => { const c = (Math.floor(u * 16) + Math.floor(v * 2)) % 2; o.c = c ? [0.06, 0.06, 0.08] : [0.97, 0.97, 0.97]; o.r = 0.8; }, 1),
+  // fir needles: dark blue-green sprays with lighter tips, streaked down the bough
+  needles: () => bake('needles', 256, (u, v, o) => {
+    const n = fbm(u * 2, v * 8, 16, 4, 31), streak = fbm(u * 12, v * 2, 24, 3, 7);
+    o.c = mix(srgb(0x1c4a2c), srgb(0x3a7a44), n * 0.6 + streak * 0.4); o.h = n * 0.7 + streak * 0.3; o.r = 0.95; o.ao = 0.7 + 0.3 * n;
+  }, 3),
   // candy stripes: diagonal (a spiral round a post), red over white
   candy: () => bake('candy', 256, (u, v, o) => {
     const t = (u + v * 3) % 1, red = t < 0.33, thin = Math.abs(t - 0.5) < 0.04;
@@ -301,7 +306,7 @@ function wreath(mesh, c, r, ry = 0) {
 function archStart() {
   const glb = glbOf();
   const logs = new Mesh(), board = new Mesh(), green = new Mesh(), red = new Mesh(), gold = new Mesh();
-  const W = 22, H = 5.2;
+  const W = 22, H = 6.6;
   for (const sx of [-1, 1]) { logs.lathe([[0.26, -0.6], [0.25, H], [0.22, H + 0.25], [0.0, H + 0.3]], 16, { us: 1, vs: 3, at: [sx * W / 2, 0, 0] }); }
   { const f = board.nv; board.rbox([0, 0, 0], [W / 2 - 0.1, 0.55, 0.08], 0.03, { us: 6, vs: 1 }); board.xform(f, { t: [0, H - 0.7, 0] }); }
   for (const sx of [-1, 1]) wreath(green, [sx * W / 2, H - 1.9, 0.3], 0.5);
@@ -320,7 +325,7 @@ function archStart() {
 function archFinish() {
   const glb = glbOf();
   const posts = new Mesh(), board = new Mesh(), green = new Mesh(), gold = new Mesh();
-  const W = 26, H = 6;
+  const W = 26, H = 7;
   for (const sx of [-1, 1]) posts.sweep([[sx * W / 2, -0.6, 0], [sx * W / 2, H + 0.2, 0]], 0.32, { seg: 16, vs: 12 });
   { const f = board.nv; board.box([0, 0, 0], [W / 2 - 0.2, 0.7, 0.06], { us: 1, vs: 1 }); board.xform(f, { t: [0, H - 0.8, 0] }); }
   const sw = [];
@@ -438,6 +443,22 @@ function podium() {
   const metal = (c) => glb.pbr("medal", TEX, "steel", { tint: lin(srgb(c)), rough: 0.35, metal: 1 });
   write("podium", [[snow, glb.pbr("snow", TEX, "snowball", { rough: 1 })], [bands[0], metal(0xf0c040)], [bands[1], metal(0xc8ccd4)], [bands[2], metal(0xc88a50)]], glb);
 }
+// ── a far fir: tiers of drooping boughs with ragged rims, snow lying on each tier's top, a trunk. Drawn past
+// thirty metres from the course in place of the full fir (fir.glb), about 1/15 of its triangles ──
+function firLo() {
+  const glb = glbOf();
+  const needles = new Mesh(), snow = new Mesh(), trunk = new Mesh();
+  const H = 16.5, tiers = 7;
+  trunk.lathe([[0.35, -0.4], [0.3, 2.5], [0.12, H * 0.8], [0.0, H * 0.85]], 8, { vs: 4 });
+  for (let k = 0; k < tiers; k++) {
+    const t = k / tiers, y0 = 1.8 + t * (H - 3.2), h = (H - 1.8) / tiers * 1.7, r = 4.0 * (1 - t) * (1 - t * 0.25) + 0.5;
+    const rag = (a) => 1 + 0.12 * Math.sin(a * 9 + k) + 0.06 * Math.sin(a * 23 + k * 3);
+    needles.grid((u, v) => { const a = u * TAU, rr = r * rag(a) * (1 - v) + 0.05, droop = v < 0.25 ? -0.35 * (1 - v / 0.25) : 0; return [Math.sin(a) * rr, y0 + v * h + droop, Math.cos(a) * rr]; }, 18, 3, { us: 6, vs: 2, wrapU: true });
+    // the snow on top: the upper part of the tier, a hand above it, thinning to the rim
+    snow.grid((u, v) => { const a = u * TAU, vv = 0.3 + v * 0.62, rr = r * rag(a) * (1 - vv) * 0.98 + 0.05; return [Math.sin(a) * rr, y0 + vv * h + 0.06, Math.cos(a) * rr]; }, 18, 2, { us: 4, vs: 1, wrapU: true });
+  }
+  write('fir_lo', [[needles, glb.pbr('needles', TEX, 'needles', { rough: 1, normal: 1 })], [snow, glb.pbr('snow', TEX, 'snowball', { rough: 1 })], [trunk, glb.pbr('bark', TEX, 'bark', { rough: 1 })]], glb);
+}
 function L_rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 if (want('sled_toboggan')) toboggan();
@@ -454,3 +475,4 @@ if (want('lantern')) lantern();
 if (want('fence')) fence();
 if (want('tree_dress')) treeDress();
 if (want('podium')) podium();
+if (want('fir_lo')) firLo();

@@ -142,8 +142,8 @@ typedef struct { float seat, thigh, knee, arm_fwd, arm_out, elbow, back; } seat_
 static const seat_def SEAT[SLEDS] = {
   { 0.15f, -1.42f, 0.25f, -0.75f, 0.18f, -0.55f, 0.18f }, /* toboggan: legs out straight along the deck, hands on the rope */
   { 0.24f, -1.30f, 0.55f, -0.95f, 0.10f, -0.45f, 0.22f }, /* runner sled: feet on the steering bar */
-  { 0.12f, -1.05f, 1.55f, -0.55f, 0.55f, -0.65f, 0.12f }, /* saucer: knees up, hands on the handles at the sides */
-  { 0.10f, -1.10f, 1.05f, -0.45f, 0.75f, -0.45f, 0.05f }, /* tube: sat in the ring, legs over its front */
+  { 0.12f, -2.05f, 2.25f, -0.55f, 0.55f, -0.65f, 0.12f }, /* saucer: knees up, hands on the handles at the sides */
+  { 0.14f, -1.85f, 1.45f, -0.45f, 0.75f, -0.45f, 0.05f }, /* tube: sat in the ring, legs over its front */
 };
 
 /* the sled's place and turn from the racer's state: heading along the course plus its yaw, pitched and rolled to the

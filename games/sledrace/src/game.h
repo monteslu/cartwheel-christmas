@@ -14,6 +14,7 @@
 #include "cartwheel/ik.h"
 #include "cartwheel/input.h"
 #include "cartwheel/particles.h"
+#include "cartwheel/pick3d.h"
 #include "cartwheel/pipeline.h"
 #include "cartwheel/project.h"
 #include "cartwheel/prompt.h"
