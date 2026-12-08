@@ -9,6 +9,7 @@ static cw_node level_n, hill_n;
 static t3_material *m_lane, *m_snow, *m_berm;
 static cw_res fir_res;
 int32_t g_props_placed, g_props_floating;
+float g_podium_y; /* the podium's base (racers.c stands the winners on it) */
 static const sim_hill *H;
 
 cw_node world_level(void) { return level_n; }
@@ -492,7 +493,12 @@ static void build_props(void) {
   /* the start gate over the start line, the finish arch over the finish line */
   place_s(P_ARCH_START, 0, 0, 0, 1.0f, 0, 0.2f);
   place_s(P_ARCH_FINISH, h->len, 0, 0, 1.0f, 0, 0.2f);
-  place_s(P_PODIUM, h->len + PODIUM_S, 0, 0, 1.0f, 0.9f, 0.05f);
+  {
+    float x, z;
+    sim_world(h, h->len + PODIUM_S, 0, &x, &z);
+    t3_object *pod = place(P_PODIUM, x, z, heading_at(h->len + PODIUM_S), 1.0f, 0.9f, 0.05f);
+    g_podium_y = pod ? pod->position.y : sim_surface(h, h->len + PODIUM_S, 0);
+  }
   /* the village at the foot of the hill: cabins round the runout, the big tree */
   for (int k = 0; k < 6; k++) {
     float s = h->len + 18 + (float)(k / 2) * 22, side = k % 2 ? 1.0f : -1.0f, w = sim_width(h, s);

@@ -446,9 +446,9 @@ function podium() {
     for (let i = 0; i < 10; i++) { const c = stars.vert([x, h * 0.5, 0.87], [0.5, 0.5], [0, 0, 1]), p = stars.vert([pts[i][0], pts[i][1], 0.87], [0, 0], [0, 0, 1]), q = stars.vert([pts[(i + 1) % 10][0], pts[(i + 1) % 10][1], 0.87], [1, 0], [0, 0, 1]); stars.tri(c, q, p); }
   });
   // a red carpet in front, a hand above the snow
-  carpet.rbox([0, 0.02, 2.2], [3.6, 0.03, 1.3], 0.02, { seg: 20, rings: 8, us: 4, vs: 2 });
-  const metal = (c, r = 0.35) => glb.pbr("medal", TEX, "steel", { tint: lin(srgb(c)), rough: r, metal: 1 });
-  write("podium", [[blocks[0], metal(0xf0c040)], [blocks[1], metal(0xc8ccd4)], [blocks[2], metal(0xc88a50)], [snow, glb.pbr("snow", TEX, "snowball", { rough: 1 })],
+  carpet.rbox([0, 0.06, 2.2], [3.6, 0.05, 1.3], 0.02, { seg: 20, rings: 8, us: 4, vs: 2 });
+  const metal = (c, n) => glb.pbr(n, TEX, null, { tint: lin(srgb(c)), rough: 0.45, metal: 0.1 }); /* glossy paint: reads gold, silver, bronze against the snow */
+  write("podium", [[blocks[0], metal(0xd08800, "gold")], [blocks[1], metal(0x6f82a6, "silver")], [blocks[2], metal(0x9a3c10, "bronze")], [snow, glb.pbr("snow", TEX, "snowball", { rough: 1 })],
     [carpet, glb.pbr("carpet", TEX, "felt", { tint: lin(srgb(0xc81828)), rough: 1 })], [stars, glb.pbr("star", TEX, "plastic", { tint: [1, 1, 1], rough: 0.4 })]], glb);
 }
 function L_rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

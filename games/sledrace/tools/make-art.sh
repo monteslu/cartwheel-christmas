@@ -22,7 +22,7 @@ if [ "${1:-}" != --compose-only ]; then
   shot 2700 play-1.png 1920x1080 SLED_PLAYERS=2 SLED_HILL=1 SLED_SEED=4
   shot 3000 play-2.png 1920x1080 SLED_PLAYERS=4 SLED_HILL=2 SLED_SEED=2
   shot 4210 play-3.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=2 SLED_SEED=5
-  shot 6200 play-4.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3
+  shot 4950 play-4.png 1920x1080 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3
   # key frames: the pack mid-race from beside and in front, no HUD
   shot 560 key-0.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=0 SLED_SEED=3 SLED_NO_HUD=1 --cmd "camr 0 3.6 1.3 1.1 22 46"
   shot 700 key-1.png 3840x2160 SLED_PLAYERS=1 SLED_HILL=1 SLED_SEED=4 SLED_NO_HUD=1 --cmd "camr 0 6 2.4 -2 30 55"
@@ -61,7 +61,7 @@ cat > "$ART/art.json" <<'JSON'
     { "path": "shot-1.jpg", "label": "Cocoa Bend on a bright morning: a red toboggan racing between snowy berms, presents on the course and the computer kids ahead" },
     { "path": "shot-2.jpg", "label": "Pinewood Run in split screen for two, through the snowy firs in the golden afternoon" },
     { "path": "shot-3.jpg", "label": "Four players on Lantern Ridge at sunset, each in a quadrant of the screen" },
-    { "path": "shot-4.jpg", "label": "Off the giant jump on Lantern Ridge with a trick in the air" },
+    { "path": "shot-4.jpg", "label": "Lantern Ridge at golden hour: lanterns and strings of lights along the course, a jump flag ahead" },
     { "path": "shot-5.jpg", "label": "Every kid celebrated at the podium at the foot of the hill, with an award each" }
   ]
 }

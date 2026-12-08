@@ -174,13 +174,14 @@ static float podium_t;
 void racers_podium(bool on) { podium_on = on; podium_t = 0; }
 /* the podium: first on the top block, second and third either side, the rest standing beside them; every kid cheers */
 static void podium_place(const sim_race *R, int i, t3_vec3 *p, t3_quat *q) {
-  static const float SLOT[RACERS][2] = { { 0, 1.28f }, { -2.2f, 0.93f }, { 2.2f, 0.63f }, { -4.4f, 0 }, { 4.4f, 0 }, { -6.2f, 0 } };
+  static const float SLOT[RACERS][2] = { { 0, 1.19f }, { -2.2f, 0.85f }, { 2.2f, 0.56f }, { -4.4f, 0 }, { 4.4f, 0 }, { -6.2f, 0 } };
   const sim_hill *h = R->hill;
   int pl = R->r[i].place < 1 ? 1 : R->r[i].place > RACERS ? RACERS : R->r[i].place;
   float s = h->len + PODIUM_S, d = -SLOT[pl - 1][0], x, z;
   if (pl == 6) d = 6.1f * (R->r[i].kid % 2 ? 1.0f : -1.0f);
   sim_world(h, s, d, &x, &z);
-  float y = SLOT[pl - 1][1] > 0 ? sim_surface(h, s, 0) + SLOT[pl - 1][1] - 0.05f : world_ground(x, z);
+  extern float g_podium_y;
+  float y = SLOT[pl - 1][1] > 0 ? g_podium_y + SLOT[pl - 1][1] : world_ground(x, z); /* on its block's snow */
   int k = sim_sample(h, s);
   *q = qaxis((t3_vec3){ 0, 1, 0 }, cw_atan2(h->tx[k], h->tz[k]));
   *p = (t3_vec3){ x, y, z };

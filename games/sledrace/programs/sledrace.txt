@@ -58,3 +58,5 @@ standard+map+rep+nmap+ao+rmap+mmap+skin+senv+l0001+xcsm
 physical+map+rep+nmap+ao+rmap+mmap+skin+morph+senv+morphn+sheen+l0001+xcsm_plain_skinshade
 depth+xcsm_snowcap
 depth+xcsm_plain_snowcap
+standard+senv+l0001+xcsm
+standard+senv+l0001+xcsm_plain
