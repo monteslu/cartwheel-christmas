@@ -156,13 +156,11 @@ static void place(const sim_race *R, int i, t3_vec3 *p, t3_quat *q) {
   sim_world(h, r->s, r->d, &x, &z);
   int k = sim_sample(h, r->s);
   float hd = cw_atan2(h->tx[k], h->tz[k]) + r->yaw; /* +Z toward the tangent */
-  float fx = cw_sin(hd), fz = cw_cos(hd);
   /* the snow's slope under the sled along its heading and across it */
   float s1 = r->s + 0.6f, s0 = r->s - 0.6f;
   float pitch = cw_atan2(sim_surface(h, s0, r->d) - sim_surface(h, s1, r->d), 1.2f);
   float roll = cw_atan2(sim_surface(h, r->s, r->d + 0.4f) - sim_surface(h, r->s, r->d - 0.4f), 0.8f);
   if (r->air) pitch *= 0.6f, roll *= 0.3f;
-  (void)fx, (void)fz;
   t3_quat qh = qaxis((t3_vec3){ 0, 1, 0 }, hd);
   t3_quat qp = qaxis((t3_vec3){ 1, 0, 0 }, pitch);
   t3_quat qr = qaxis((t3_vec3){ 0, 0, 1 }, -roll);
@@ -227,9 +225,7 @@ static void pose(racer_vis *v, const sim_racer *r, float dt) {
   float c = v->cheer, t = v->tuck * (1 - c), g = v->grab, ln = v->lean * (1 - c);
   /* the hips down onto the seat */
   float seat = S->seat + 0.02f;
-  v->pose.pos[v->hips] = (t3_vec3){ v->hip_rest.x, seat + (v->hip_rest.y - v->hip_rest.y) + 0.0f, v->hip_rest.z };
-  v->pose.pos[v->hips].y = seat + 0.09f; /* the hip joint sits a little above the seat */
-  v->pose.pos[v->hips].z = v->hip_rest.z - 0.05f;
+  v->pose.pos[v->hips] = (t3_vec3){ v->hip_rest.x, seat + 0.09f, v->hip_rest.z - 0.05f }; /* the hip joint a little above the seat */
   /* sat up, leaning a little forward; into the turn (the outside hand pulls the rope); down into a tuck */
   rot(v, v->hips, 0, 0, 0);
   rot(v, v->spine, S->back + 0.45f * t + 0.25f * g - 0.25f * c, 0, -ln * 0.32f);
@@ -255,11 +251,6 @@ static void pose(racer_vis *v, const sim_racer *r, float dt) {
   rot(v, v->ua_r, fwd + pull_r, 0, -out);
   rot(v, v->la_l, elbow - 0.3f * t, 0, 0);
   rot(v, v->la_r, elbow - 0.3f * t, 0, 0);
-  /* a cheer waves: the arms bob */
-  if (c > 0.05f) {
-    float w = cw_sin(r->finish_time * 0.0f + (float)v->blink_next * 0.0f + v->cheer * 0.0f) * 0.0f;
-    (void)w;
-  }
   cw_pose_flush(&v->pose);
 }
 

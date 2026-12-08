@@ -144,13 +144,8 @@ static void snow_tint(float shade, float *r, float *g, float *b) {
 /* ── the course: a ribbon along the centreline, the lane, the berms and the land each side out to OUT metres ── */
 #define OUT 34.0f
 #define RIB_CHUNK 60
-static int ncol;
 
 static void build_course(void) {
-  /* the columns across: 0.75 m in the lane and up the berms, then wider out over the land */
-  ncol = 0;
-  float w0 = 9.5f; /* columns in units of the local width are set per row; these are offsets past the lane edge */
-  (void)w0;
   const sim_hill *h = H;
   float start = -PRE_S, end = (float)(h->n - 2) - PRE_S;
   for (float s0 = start; s0 < end; s0 += RIB_CHUNK) {
@@ -180,14 +175,7 @@ static void build_course(void) {
           const int m = 30; /* the same count on every row: the grid below needs it */
           for (int c = 0; c <= m; c++) ds[n++] = -w + 2 * w * (float)c / (float)m;
         } else {
-          /* each side: the berm in 0.6 m steps, then the land, out to OUT (less on the inside of a tight turn) */
-          for (int side_i = 0; side_i < 2; side_i++) {
-            float sg = side_i ? 1.0f : -1.0f;
-            float lim = OUT;
-            if (k * sg < 0 && fabsf(k) > 1e-4f) lim = fminf(lim, 0.75f / fabsf(k) - w - BERM);
-            if (lim < 6) lim = 6;
-            (void)lim;
-          }
+          /* each side: the berm in 0.6 m steps, then the land, out to OUT metres; a placeholder in the middle (the lane) */
           static const float off[] = { 0, 0.6f, 1.2f, 1.8f, 2.4f, 3.0f, 3.6f, 4.5f, 5.5f, 7, 9, 12, 16, 21, 27, 34 };
           int no = (int)(sizeof off / sizeof off[0]);
           for (int c = no - 1; c >= 0; c--) ds[n++] = -(w + off[c]);
