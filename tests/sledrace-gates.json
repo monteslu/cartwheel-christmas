@@ -3,11 +3,35 @@
     "name": "sledrace-race-1p",
     "app": "sledrace_auto",
     "frames": 6600,
-    "env": { "SLED_PLAYERS": "1", "SLED_HILL": "0", "SLED_SEED": "1", "SLED_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "900000" },
-    "controlEnv": { "SLED_PLAYERS": "1", "SLED_HILL": "0", "SLED_SEED": "2", "SLED_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "900000" },
-    "fields": ["sled.races_done", "sled.hash", "sled.place", "sled.finish", "sled.presents", "sled.tricks"],
-    "expect": { "sled.races_done": 1 },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "SLED_PLAYERS": "1",
+      "SLED_HILL": "0",
+      "SLED_SEED": "1",
+      "SLED_LOOPS": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "SLED_PLAYERS": "1",
+      "SLED_HILL": "0",
+      "SLED_SEED": "2",
+      "SLED_LOOPS": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "sled.races_done",
+      "sled.hash",
+      "sled.place",
+      "sled.finish",
+      "sled.presents",
+      "sled.tricks"
+    ],
+    "expect": {
+      "sled.races_done": 1
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
     "note": "One person (the autopilot steering like a computer kid) and five computer kids race Cocoa Bend to the podium: the race ends with everyone over the line, and every host reaches the same state hash, places and times. The control is another seed: another race."
   },
@@ -15,11 +39,35 @@
     "name": "sledrace-race-4p",
     "app": "sledrace_auto",
     "frames": 7200,
-    "env": { "SLED_PLAYERS": "4", "SLED_HILL": "2", "SLED_SEED": "3", "SLED_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "900000" },
-    "controlEnv": { "SLED_PLAYERS": "4", "SLED_HILL": "2", "SLED_SEED": "4", "SLED_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "900000" },
-    "fields": ["sled.races_done", "sled.hash", "sled.place", "sled.finish", "sled.players"],
-    "expect": { "sled.races_done": 1, "sled.players": 4 },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "SLED_PLAYERS": "4",
+      "SLED_HILL": "2",
+      "SLED_SEED": "3",
+      "SLED_LOOPS": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "SLED_PLAYERS": "4",
+      "SLED_HILL": "2",
+      "SLED_SEED": "4",
+      "SLED_LOOPS": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "sled.races_done",
+      "sled.hash",
+      "sled.place",
+      "sled.finish",
+      "sled.players"
+    ],
+    "expect": {
+      "sled.races_done": 1,
+      "sled.players": 4
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
     "note": "Four people in quadrants and two computer kids race Lantern Ridge, the longest hill with the giant jump, to the podium; every host the same. The control is another seed."
   },
@@ -27,11 +75,35 @@
     "name": "sledrace-idle-seat",
     "app": "sledrace_auto",
     "frames": 6600,
-    "env": { "SLED_PLAYERS": "2", "SLED_HILL": "1", "SLED_IDLE": "1", "SLED_SEED": "5", "SLED_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "900000" },
-    "controlEnv": { "SLED_PLAYERS": "2", "SLED_HILL": "1", "SLED_IDLE": "1", "SLED_SEED": "5", "SLED_LOOPS": "1", "SLED_NO_IDLE_READY": "1", "CW_RUN_TIMEOUT_MS": "900000" },
-    "fields": ["sled.races_done", "sled.finish", "sled.hash"],
-    "expect": { "sled.races_done": 1 },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "SLED_PLAYERS": "2",
+      "SLED_HILL": "1",
+      "SLED_IDLE": "1",
+      "SLED_SEED": "5",
+      "SLED_LOOPS": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "SLED_PLAYERS": "2",
+      "SLED_HILL": "1",
+      "SLED_IDLE": "1",
+      "SLED_SEED": "5",
+      "SLED_LOOPS": "1",
+      "SLED_NO_IDLE_READY": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "sled.races_done",
+      "sled.finish",
+      "sled.hash"
+    ],
+    "expect": {
+      "sled.races_done": 1
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
     "note": "Two people join and never touch their pads: the line-up readies an idle seat by itself, the sleds go down the hill by themselves and the steering help steers, so both finish and the race reaches the podium. The control never readies an idle seat (SLED_NO_IDLE_READY=1): the line-up waits forever and no race is run."
   },
@@ -39,18 +111,55 @@
     "name": "sledrace-newcomer",
     "app": "sledrace_auto",
     "frames": 6600,
-    "env": { "SLED_PLAYERS": "1", "SLED_HILL": "0", "SLED_BOT": "1", "SLED_HELP": "0", "SLED_SEED": "7", "SLED_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "900000" },
-    "controlEnv": { "SLED_PLAYERS": "1", "SLED_HILL": "0", "SLED_BOT": "2", "SLED_HELP": "0", "SLED_SEED": "7", "SLED_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "900000" },
-    "fields": ["sled.races_done", "sled.newcomer_ok", "sled.newcomer_gap_ms", "sled.snowmen_hit", "sled.place"],
-    "expect": { "sled.races_done": 1, "sled.newcomer_ok": 1 },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "SLED_PLAYERS": "1",
+      "SLED_HILL": "0",
+      "SLED_BOT": "1",
+      "SLED_HELP": "0",
+      "SLED_SEED": "7",
+      "SLED_LOOPS": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "SLED_PLAYERS": "1",
+      "SLED_HILL": "0",
+      "SLED_BOT": "2",
+      "SLED_HELP": "0",
+      "SLED_SEED": "7",
+      "SLED_LOOPS": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "sled.races_done",
+      "sled.newcomer_ok",
+      "sled.newcomer_gap_ms",
+      "sled.snowmen_hit",
+      "sled.place"
+    ],
+    "expect": {
+      "sled.races_done": 1,
+      "sled.newcomer_ok": 1
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
     "note": "A newcomer's first race with the steering help off: a bot that sees only the screen (the arrow toward the good line, the trick prompt in the air), a third of a second late, a little wrong, missing presses, crosses the line close to the computer kids and hits at most two snowmen. The control steers away from the arrow: it falls behind or hits snowmen, so newcomer_ok is 0."
   },
-  { "name": "sledrace-flash", "script": "tests/sledrace-flash.mjs",
-    "note": "romdev, GL and WebGPU: a race with jumps, tricks, presents, gates and the finish, the flash meter of every effect that changes the light (countdown, toasts, speed lines) held to at most 3 flashes a second; the control (SLED_STROBE=1, each effect an 8 Hz strobe) must fail." },
-  { "name": "sledrace-grounding", "script": "tests/sledrace-grounding.mjs",
-    "note": "romdev: every prop on every hill (trees, snowmen, presents, gates, cabins, lanterns, fences, arches, the podium) placed with its base on the snow; the control lifts every prop (SLED_LIFT=1) and must fail." },
-  { "name": "sledrace-frametime", "script": "tests/sledrace-frametime.mjs",
-    "note": "romdev, GL and WebGPU on the integrated GPU: the GPU frame time with one view and with four split views mid-race, on the High preset, against the 60 fps budget; the control is the same numbers against a tenth of the budget, which must fail." }
+  {
+    "name": "sledrace-flash",
+    "script": "tests/sledrace-flash.mjs",
+    "note": "romdev, GL and WebGPU: a race with jumps, tricks, presents, gates and the finish, the flash meter of every effect that changes the light (countdown, toasts, speed lines) held to at most 3 flashes a second; the control (SLED_STROBE=1, each effect an 8 Hz strobe) must fail."
+  },
+  {
+    "name": "sledrace-grounding",
+    "script": "tests/sledrace-grounding.mjs",
+    "note": "romdev: every prop on every hill (trees, snowmen, presents, gates, cabins, lanterns, fences, arches, the podium) placed with its base on the snow; the control lifts every prop (SLED_LIFT=1) and must fail."
+  },
+  {
+    "name": "sledrace-frametime",
+    "script": "tests/sledrace-frametime.mjs",
+    "note": "romdev, GL and WebGPU on the integrated GPU: the GPU frame time mid-race against the 60 fps budget, one view on High and four split views on Medium (four views on High are measured and reported: about 17 ms on WebGPU and 20 ms on GL on the 890M, where Auto steps down); the control is the same numbers against a tenth of the budget, which must fail."
+  }
 ]
