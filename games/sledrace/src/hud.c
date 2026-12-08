@@ -25,10 +25,14 @@ void hud_init(void) {
 
 void hud_toast(int racer, const char *text, uint32_t color) {
   if (racer < 0 || racer >= MAX_PLAYERS) return;
-  snprintf(TO[racer].text, sizeof TO[racer].text, "%s", text);
-  TO[racer].color = color;
-  /* a new word while one shows takes its place at full strength: no dip and swell again (a flash) */
-  TO[racer].t = TO[racer].text[0] && TO[racer].t < 100 ? 8 : 0;
+  toast *t = &TO[racer];
+  bool showing = t->text[0] && t->t < 100;
+  snprintf(t->text, sizeof t->text, "%s", text);
+  t->color = color;
+  /* at most one word swells in a second: a new one in that second takes the old one's place as it is (a run of
+   * presents would otherwise pulse the words, a flash) */
+  if (!showing) t->t = 0;
+  else if (t->t >= 60) t->t = t->t < 70 ? 8 : 0; /* still at full strength: it stays there; mostly faded: a fresh swell */
 }
 
 static cw_color hexc(uint32_t h, float a) { return (cw_color){ ((h >> 16) & 255) / 255.0f, ((h >> 8) & 255) / 255.0f, (h & 255) / 255.0f, a }; }

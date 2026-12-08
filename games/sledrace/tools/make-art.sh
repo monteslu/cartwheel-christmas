@@ -41,7 +41,7 @@ convert -size 2600x900 xc:none -font "$FONT" -pointsize 430 -gravity center \
   -fill "#fff6e8" -stroke "#fff6e8" -strokewidth 8 -annotate 0x-8+0+0 "$TITLE" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$((i + 1)).jpg"; done
-convert "$OUT/key-0.png" -gravity center -crop 1440x2160+0+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
+convert "$OUT/key-0.png" -crop 1440x2160+760+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-1.png" -resize 1920x1080! -brightness-contrast -14x-4 -quality 88 "$ART/background.jpg"
 convert "$OUT/key-2.png" -resize 1920x1080! \( -size 1920x420 gradient:"rgba(10,20,60,0.7)"-"rgba(10,20,60,0)" \) -gravity north -composite \
