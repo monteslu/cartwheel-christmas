@@ -6,14 +6,14 @@
 #include <string.h>
 
 const sl_house_dims SL_DIMS[HK_COUNT] = {
-  /* half_w peak  chim_dx chim_y chim_dz door_dx door_z yard */
-  { 3.45f, 5.65f, 1.5f, 6.54f, -0.57f, 0.0f, 4.40f, 4.3f },   /* cottage */
-  { 3.95f, 8.25f, -1.8f, 9.14f, -0.62f, 0.0f, 4.65f, 4.7f },  /* two storeys */
-  { 3.25f, 6.75f, 0.9f, 7.64f, -0.57f, 0.0f, 4.40f, 4.0f },   /* steep roof */
-  { 3.95f, 7.05f, 2.0f, 7.94f, -0.57f, -2.0f, 4.40f, 4.6f },  /* shop */
-  { 3.75f, 6.65f, 1.9f, 7.54f, -0.61f, 0.0f, 4.60f, 4.5f },   /* dormer */
-  { 2.75f, 8.55f, 1.3f, 9.44f, -0.60f, 1.35f, 3.80f, 3.5f },  /* townhouse */
-  { 4.40f, 6.20f, 2.4f, 6.74f, -0.60f, 0.0f, 4.40f, 5.1f },   /* barn */
+  /* half_w peak  chim_dx chim_y chim_dz door_dx door_z yard  eave_y eave_z */
+  { 3.45f, 5.65f, 1.5f, 6.54f, -0.57f, 0.0f, 4.40f, 4.3f, 3.25f, 2.85f },   /* cottage */
+  { 3.95f, 8.25f, -1.8f, 9.14f, -0.62f, 0.0f, 4.65f, 4.7f, 5.65f, 3.10f },  /* two storeys */
+  { 3.25f, 6.75f, 0.9f, 7.64f, -0.57f, 0.0f, 4.40f, 4.0f, 2.95f, 2.85f },   /* steep roof */
+  { 3.95f, 7.05f, 2.0f, 7.94f, -0.57f, -2.0f, 4.40f, 4.6f, 4.85f, 2.85f },  /* shop */
+  { 3.75f, 6.65f, 1.9f, 7.54f, -0.61f, 0.0f, 4.60f, 4.5f, 3.45f, 3.05f },   /* dormer */
+  { 2.75f, 8.55f, 1.3f, 9.44f, -0.60f, 1.35f, 3.80f, 3.5f, 8.50f, 2.75f },  /* townhouse (a flat roof) */
+  { 4.40f, 6.20f, 2.4f, 6.74f, -0.60f, 0.0f, 4.40f, 5.1f, 3.60f, 3.40f },   /* barn */
 };
 
 const char *const SL_STREET_NAME[SL_STREETS] = { "Maple Lane", "Pine Hill", "Harbor Row", "Town Square", "Frosty Farm" };
@@ -23,6 +23,9 @@ const char *const SL_MEDAL[6] = { "Chimney Champ", "Stocking Star", "Super Strea
 #define STOCKING_HALF 0.42f
 #define PRESENT_HOLD 32     /* ticks between drops while the button is held */
 #define DROP_COOLDOWN 16
+#define SLIDE_DOWN 16        /* ticks down a roof */
+#define SLIDE_HOP 14         /* ticks from the eave to the doorstep */
+#define GOLD_GRACE 20         /* ticks a press may come after the marker leaves its gold target */
 #define SL_MOP_ZONE 10.0f    /* with people flying, a helper takes only houses this close to leaving its reach */
 
 static uint32_t rnd(sl_world *w) {
@@ -37,7 +40,7 @@ static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : 
 static void event(sl_world *w, int kind, int player, int index, float x, float y, float z) {
   if (w->nevents >= SL_MAX_EVENTS) return;
   sl_event *e = &w->events[w->nevents++];
-  e->kind = kind, e->player = player, e->index = index, e->x = x, e->y = y, e->z = z;
+  e->kind = kind, e->player = player, e->index = index, e->x = x, e->y = y, e->z = z, e->arrived = 0;
   e->streak = player >= 0 ? (w->friendly ? w->sleighs[player].streak : w->team_streak) : 0;
 }
 
@@ -159,6 +162,7 @@ void sl_start(sl_world *w, int street, int players, uint32_t seed, int friendly,
     s->sx = players == 1 ? -6.0f : -12.0f + 10.0f * (float)(p % 2) + 2.5f * (float)(p / 2);
     s->sy = players == 1 ? 12.5f : p / 2 ? SL_Y_MIN : SL_Y_MAX;
     s->target = -1;
+    s->gold_target = -1, s->gold_age = 1000;
   }
 }
 
@@ -190,6 +194,18 @@ static void help_steer(const sl_world *w, sl_present *pr) {
   float radius = pr->glow ? 4.5f : help == 2 ? 2.6f : help == 1 ? 1.0f : 0.0f;
   if (radius <= 0) return;
   float best = radius, best_t = 0, wind = sl_wind_at(w, pr->x);
+  /* dropped over a gold marker with the big help on: it goes where the marker showed, whatever the wind does */
+  if (pr->lock && help == 2) {
+    bool stock = pr->stocking >= 0;
+    float tx = stock ? w->stockings[pr->stocking].x : w->houses[pr->house].x + SL_DIMS[w->houses[pr->house].kind].chim_dx;
+    float ty = stock ? w->stockings[pr->stocking].y : SL_DIMS[w->houses[pr->house].kind].chim_y;
+    float t = fall_time(pr->y, pr->vy, ty);
+    if (t > 0.02f) {
+      float px = pr->x + pr->vx * t + 0.5f * wind * t * t;
+      pr->vx += (tx - px) / fmaxf(t, 0.15f) * 0.3f;
+      return;
+    }
+  }
   for (int i = 0; i < w->nhouses; i++) {
     const sl_house *h = &w->houses[i];
     const sl_house_dims *m = &SL_DIMS[h->kind];
@@ -220,17 +236,25 @@ static void help_steer(const sl_world *w, sl_present *pr) {
 /* one tick of a present. ghost: a prediction (changes nothing else in the world). Returns its state after the tick. */
 static int step_present(sl_world *w, sl_present *pr, bool ghost) {
   if (pr->state == PS_SLIDE) {
-    /* down the front slope toward the camera, then off the eave onto the doorstep */
+    /* down the front slope toward the camera (speeding up, SLIDE_DOWN ticks), then a hop off the eave onto the doorstep
+     * (SLIDE_HOP ticks): one unbroken path a child can follow. pr->vx holds where it touched the roof. */
     const sl_house *h = &w->houses[pr->house];
     const sl_house_dims *m = &SL_DIMS[h->kind];
     pr->age++;
-    pr->z += 0.07f;
-    pr->y -= 0.05f;
-    float door = h->x + m->door_dx;
-    pr->x += (door - pr->x) * 0.06f;
-    if (pr->age > 40) {
+    float x0 = pr->vx, door = h->x + m->door_dx + (pr->owner - 1.5f) * 0.35f;
+    float xa = x0 + (door - x0) * 0.35f; /* where it leaves the eave */
+    if (pr->age <= SLIDE_DOWN) {
+      float t = (float)pr->age / SLIDE_DOWN, s = t * t;
+      pr->x = x0 + (xa - x0) * s, pr->y = m->peak_y + (m->eave_y - m->peak_y) * s, pr->z = m->eave_z * s;
+    } else {
+      float u = (float)(pr->age - SLIDE_DOWN) / SLIDE_HOP;
+      if (u > 1) u = 1;
+      pr->x = xa + (door - xa) * u, pr->z = m->eave_z + (m->door_z - 0.6f - m->eave_z) * u;
+      pr->y = m->eave_y + (SL_GROUND - m->eave_y) * u * u + 1.2f * u * (1 - u);
+    }
+    if (pr->age >= SLIDE_DOWN + SLIDE_HOP) {
       pr->state = PS_DOOR;
-      pr->y = SL_GROUND, pr->z = m->door_z - 0.6f, pr->x = door + (pr->owner - 1.5f) * 0.35f;
+      pr->y = SL_GROUND, pr->z = m->door_z - 0.6f, pr->x = door;
     }
     return pr->state;
   }
@@ -265,7 +289,7 @@ static int step_present(sl_world *w, sl_present *pr, bool ghost) {
       }
     }
     if (pr->y < m->peak_y && py >= m->peak_y && fabsf(pr->x - h->x) < m->half_w) {
-      pr->state = PS_SLIDE, pr->house = i, pr->y = m->peak_y, pr->age = 0;
+      pr->state = PS_SLIDE, pr->house = i, pr->y = m->peak_y, pr->z = 0, pr->age = 0, pr->vx = pr->x;
       return pr->state;
     }
   }
@@ -307,6 +331,9 @@ void sl_predict(sl_world *w, int p) {
   s->mark_z = g.state == PS_CHIMNEY ? g.z : g.state == PS_STOCKING ? 0.3f : g.state == PS_SLIDE ? 0.0f : 2.5f;
   if (g.state == PS_DOOR) s->mark_z = g.z;
   s->mark_target = g.state == PS_STOCKING ? g.stocking : g.house;
+  /* the gold target it last showed, and how long ago */
+  if (g.state == PS_CHIMNEY || (g.state == PS_STOCKING && !w->stockings[g.stocking].filled)) s->gold_kind = g.state, s->gold_target = s->mark_target, s->gold_age = 0;
+  else if (s->gold_age < 1000) s->gold_age++;
 }
 
 /* ── scoring ────────────────────────────────────────────────────────── */
@@ -357,7 +384,20 @@ static void resolve(sl_world *w, sl_present *pr, int before) {
     credit(w, p, 2, true);
     event(w, EV_STOCKING, p, pr->stocking, pr->x, pr->y, 0.3f);
     break;
+  case PS_SLIDE: /* on a roof: it counts now, a doorstep present, and the house lights while it slides down */
+    w->houses[pr->house].doorstep_hits++;
+    s->doorsteps++;
+    credit(w, p, 1, true);
+    event(w, EV_ROOF, p, pr->house, pr->x, pr->y, 0.6f);
+    light_house(w, pr->house, p);
+    break;
   case PS_DOOR:
+    if (before == PS_SLIDE) { /* down from the roof: counted when it touched it; here it arrives */
+      int n0 = w->nevents;
+      event(w, EV_DOOR, p, pr->house, pr->x, pr->y, pr->z);
+      if (w->nevents > n0) w->events[n0].arrived = 1;
+      break;
+    }
     w->houses[pr->house].doorstep_hits++;
     s->doorsteps++;
     credit(w, p, 1, true);
@@ -448,6 +488,13 @@ static void move_sleigh(sl_world *w, int p, const sl_input *in) {
       if (pr->state != PS_FREE) continue;
       memset(pr, 0, sizeof *pr);
       pr->state = PS_FALL, pr->owner = p, pr->house = -1, pr->stocking = -1, pr->glow = s->power > 0;
+      /* over a gold marker, or just after it went off (a child's press comes a moment late): the present keeps to what
+       * the marker showed (help_steer, with the big help) */
+      if (s->gold_age <= GOLD_GRACE && s->gold_target >= 0 && !sl_gold_lock_off) {
+        pr->lock = 1;
+        if (s->gold_kind == PS_CHIMNEY) pr->house = s->gold_target;
+        else pr->stocking = s->gold_target;
+      }
       drop_origin(w, p, &pr->x, &pr->y, &pr->vx, &pr->vy);
       if (s->power > 0) s->power--;
       s->cooldown = DROP_COOLDOWN;
@@ -463,6 +510,7 @@ static void move_sleigh(sl_world *w, int p, const sl_input *in) {
  * forth when one is above the other, and whatever is left after the easing is pushed apart at once. The band is tall
  * enough for one sleigh over another and wide enough for two side by side, so four always fit. */
 int sl_apart_soft_only; /* the rules test's control: the old soft easing alone */
+int sl_gold_lock_off;   /* the rules test's control: presses over a gold marker steered by the plain help alone */
 static int push_apart(sl_world *w, float k, bool sideways) {
   int moved = 0;
   const float W_ = SL_DRAW_X1 - SL_DRAW_X0 + SL_APART_X, H_ = SL_DRAW_Y1 - SL_DRAW_Y0 + SL_APART_Y;
@@ -521,8 +569,8 @@ void sl_tick(sl_world *w, const sl_input *in) {
     int before = pr->state;
     if (before == PS_FALL || before == PS_SLIDE) {
       step_present(w, pr, false);
-      if (pr->state == PS_SLIDE && before == PS_FALL) continue; /* resolves when it reaches the doorstep */
-      resolve(w, pr, before == PS_SLIDE ? PS_SLIDE : before);
+      resolve(w, pr, before);
+      if (pr->state == PS_SLIDE && before == PS_FALL) continue; /* its age counts the slide */
       if (before != pr->state) pr->age = 0;
     } else if (++pr->age > 90) {
       pr->state = PS_FREE; /* it has been shown landing; the slot is free again */

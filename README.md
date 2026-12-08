@@ -109,14 +109,21 @@ lights it up when you fly through it, snow clouds over the farm.
 - Nothing fails: a present on a roof slides down to the doorstep, a bump only spins the sleigh, and every street ends
   in a celebration with one to three stars. Aim help (Big, Small, Off) curves a near miss into the chimney.
 - Each sleigh shows where its present will land, a star, heart, tree or bell in its colour, turning gold over a
-  chimney or a stocking.
+  chimney or a stocking. With Big aim help a present dropped over the gold marker, or a moment after it moves on,
+  goes where it showed.
+- Presents are big wrapped boxes with a ribbon, in the sleigh's colour, turning as they fall with a trail of
+  sparkles. Every delivery celebrates where it lands: the house swells warm and lights up, stars pop up and fly to the
+  score, which counts it at once, with a chime and a puff of snow. A chimney is the biggest, sparkles pouring out of
+  it; a present on a roof counts as it lands and slides down and hops onto the doorstep.
 - Sleighs never crash into each other or cover one another on screen: two that meet ease apart, one over the other
   or side by side. A snow cloud frosts a sleigh white for a moment.
 - Controls: stick or d-pad to fly, any face button to drop a present.
 
 Tests: `node tests/sleigh-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file sleigh-gates.json`
 (CPU streets on GL and WebGPU, an idle seat, grounding, a newcomer from cues alone, flashes, a five-street soak, the
-frame time of four sleighs over Town Square on High and Very Low).
+frame time of four sleighs over Town Square on High and Very Low, a present's size and a delivery's feedback against
+the v0.6.0 cart, every text at 4.5:1 against what it sits on, and no "no program" banner on any preset through a
+player's whole path).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
 ## License

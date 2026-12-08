@@ -36,6 +36,12 @@
 #include "world.h"
 
 #define TITLE "Starlight Sleigh"
+/* a pop's life: up over POP_RISE ticks where the present landed, then each star flies to the score over POP_FLY ticks,
+ * one after another */
+#define POP_RISE 18
+#define POP_FLY 26
+#define POP_STAGGER 4
+#define POP_END(stars) (POP_RISE + POP_FLY + POP_STAGGER * ((stars) < 5 ? (stars) - 1 : 4))
 
 typedef struct save_data {
   int8_t stars[SL_STREETS]; /* the best stars on each street (0: never flown) */
@@ -58,9 +64,16 @@ static struct {
   int nohud, autostreet, art;
   int art_pose; /* art staging: the sleighs held in a climbing flock (cmd artpose) */
   bool title_world; /* W is the title's backdrop: the sleighs fly over the town on their own */
-  /* floating stars over each delivery: where, how many, when */
-  struct { float x, y, z; int stars, age, player; } pops[24];
+  /* stars over each delivery: they pop up where it landed, then fly to the score (where, how many, when, how big) */
+  struct { float x, y, z; int stars, age, player, big; } pops[24];
   int npop;
+  /* the score counters' pop (each player's, then the team's at SL_MAXP) and the scores they last showed */
+  float score_pop[SL_MAXP + 1];
+  int32_t shown_score[SL_MAXP + 1];
+  /* the delivery gate's fields: the drawn size of a falling present (px of a 1080-line frame), the tick of the latest
+   * landing, of the latest score change, the ticks between them, and the house's landing-to-lit time (world.c) */
+  float fx_present_px;
+  int32_t fx_land_tick, fx_land_kind, fx_score_tick, fx_land_to_score, fx_pending, fx_cel_delay, fx_cel_count, fx_landings;
   /* the cues a newcomer reads off the screen, per player (debug fields for the newcomer gate) */
   float cue_dx[SL_MAXP];      /* metres from the marker to the next chimney ahead that has no present (+: ahead) */
   int32_t cue_on[SL_MAXP];    /* the marker is gold (over a chimney or a stocking) */
@@ -70,6 +83,59 @@ static struct {
   float grounding_worst;
   float lift;
 } G;
+
+/* ── the text audit (tests/sleigh-contrast.mjs) ─────────────────────────
+ * With the test switch SLEIGH_CONTRAST_AUDIT=1 every text this file draws (cw_r2d_text, cw_prompt_text) is noted as it
+ * is drawn: its box as a share of the canvas, its colour, its outline (colour and width as a share of the size), its
+ * size in pixels of a 1080-line frame, its first characters and the line that drew it. The notes of a frame are the
+ * debug field sl.contrast (JSON), rewritten at the end of every render, so a test that screenshots a frame and reads
+ * the field without stepping gets that very frame's texts; the frame's pixels say what each sits on. Off it costs a
+ * flag test per text. SLEIGH_CONTRAST_CONTROL=1 adds the gate's control: dark outlined words on a yellow pill. */
+#define AUDIT_CAP 15000
+static struct { bool on; char json[AUDIT_CAP]; char next[AUDIT_CAP]; int len, n; } AU;
+static void au_note(int line, const char *s, float x0, float y0, float w, float h, float px, cw_color c, cw_color o, float ow) {
+  if (!AU.on || AU.len > AUDIT_CAP - 400) return;
+  cw_vec2 cv = cw_r2d_canvas_size();
+  char t[33];
+  int k = 0;
+  for (const char *p = s; *p && k < 32; p++) t[k++] = (*p == '"' || *p == '\\' || (unsigned char)*p < 32) ? ' ' : *p;
+  t[k] = 0;
+  AU.len += snprintf(AU.next + AU.len, (size_t)(AUDIT_CAP - AU.len),
+                     "%s{\"t\":\"%s\",\"at\":\"main.c:%d\",\"box\":[%.4f,%.4f,%.4f,%.4f],\"px\":%.1f,\"c\":[%.3f,%.3f,%.3f,%.3f],\"o\":[%.3f,%.3f,%.3f,%.3f],\"ow\":%.3f}",
+                     AU.n++ ? "," : "", t, line, x0 / cv.x, y0 / cv.y, (x0 + w) / cv.x, (y0 + h) / cv.y, px * 1080.0f / cv.y,
+                     c.r, c.g, c.b, c.a, o.r, o.g, o.b, o.a, ow);
+}
+static cw_text_metrics au_text(int line, cw_font f, const char *s, cw_vec2 p, const cw_text_style *st) {
+  cw_text_metrics m = cw_r2d_text(f, s, p, st);
+  if (AU.on) {
+    cw_text_metrics mm = cw_font_measure(f, s, st);
+    au_note(line, s, p.x, p.y, mm.width, mm.height, st->size, st->color, st->outline_color, st->size > 0 ? st->outline_width / st->size : 0);
+  }
+  return m;
+}
+static cw_vec2 au_prompt(int line, cw_font f, const char *text, int player, cw_vec2 pos, float size, cw_color color, cw_text_align align) {
+  cw_vec2 d = cw_prompt_text(f, text, player, pos, size, color, align);
+  if (AU.on) {
+    /* the engine's prompt text: white unless a colour is given, a dark outline of 7% of its size (prompt.c) */
+    cw_color c = color.a == 0 && color.r == 0 && color.g == 0 && color.b == 0 ? cw_rgba(1, 1, 1, 1) : color;
+    float x0 = align == CW_ALIGN_CENTER ? pos.x - d.x * 0.5f : align == CW_ALIGN_RIGHT ? pos.x - d.x : pos.x;
+    au_note(line, text, x0, pos.y, d.x, d.y, size, c, cw_rgba(0.03f, 0.03f, 0.06f, 0.85f * c.a), 0.07f);
+  }
+  return d;
+}
+static void au_begin(void) {
+  const char *e = cw_test_env("SLEIGH_CONTRAST_AUDIT");
+  AU.on = e && atoi(e);
+  AU.len = AU.n = 0;
+  AU.next[0] = 0;
+}
+static void au_end(void) {
+  if (!AU.on) return;
+  int n = snprintf(AU.json, AUDIT_CAP, "[%s]", AU.next);
+  if (n >= 0 && n < AUDIT_CAP) memset(AU.json + n, 0, (size_t)(AUDIT_CAP - n)); /* the field is read whole: no old tail */
+}
+#define cw_r2d_text(...) au_text(__LINE__, __VA_ARGS__)
+#define cw_prompt_text(...) au_prompt(__LINE__, __VA_ARGS__)
 
 static cw_action a_left, a_right, a_up, a_down, a_drop, a_accept, a_uileft, a_uiright;
 static cw_font font, logo_font; /* logo_font: room in its glyphs for the title's wide glow */
@@ -105,6 +171,8 @@ static void start_street(int street) {
   world_build(&W);
   G.grounding_floating = world_grounding(&G.grounding_worst);
   G.state = ST_PLAY, G.state_ticks = 0, G.npop = 0;
+  memset(G.shown_score, 0, sizeof G.shown_score), memset(G.score_pop, 0, sizeof G.score_pop);
+  G.fx_pending = 0, G.fx_present_px = 0;
   G.human_drops = 0, G.first_human_drop_tick = -1;
   audio_music(1);
 }
@@ -193,7 +261,13 @@ static void shell_screen(cw_shell_screen from, cw_shell_screen to, void *user) {
 }
 
 /* the 3D town shows behind every menu */
-static void draw_background(cw_shell_screen screen, cw_vec2 canvas, void *user) { (void)screen, (void)canvas, (void)user; }
+/* behind the shell's own menus: the town at night stays the backdrop, and on the busy screens (joining, settings,
+ * pause) a night-blue veil darkens the snow and the sleighs flying past, so the seat names and rows read against it */
+static void draw_background(cw_shell_screen screen, cw_vec2 canvas, void *user) {
+  (void)user;
+  if (screen != CW_SHELL_JOIN && screen != CW_SHELL_SETTINGS && screen != CW_SHELL_PAUSE) return;
+  cw_r2d_rect((cw_rect){ 0, 0, canvas.x, canvas.y }, cw_rgba(0.03f, 0.04f, 0.14f, 0.55f));
+}
 
 static void menu_update(cw_shell_screen screen, void *user) {
   (void)user;
@@ -334,8 +408,12 @@ static void fixed_update(void *user, double dt) {
   for (int i = 0; i < W.nevents; i++) {
     const sl_event *e = &W.events[i];
     audio_event(e);
+    /* the stars pop where the present comes to rest (a roof's present: on the doorstep, when it gets there) */
     int stars = e->kind == EV_CHIMNEY ? 3 : e->kind == EV_STOCKING ? 2 : e->kind == EV_DOOR ? 1 : e->kind == EV_STAR ? 2 : e->kind == EV_TREE_STAR ? 5 : 0;
-    if (stars && G.npop < 24) G.pops[G.npop++] = (typeof(G.pops[0])){ e->x, e->y + 1.0f, e->z, stars, 0, e->player };
+    float py = e->kind == EV_DOOR ? 1.6f : 1.2f;
+    if (stars && G.npop < 24) G.pops[G.npop++] = (typeof(G.pops[0])){ e->x, e->y + py, e->z, stars, 0, e->player, e->kind == EV_CHIMNEY || e->kind == EV_TREE_STAR };
+    if (e->kind == EV_CHIMNEY || e->kind == EV_ROOF || e->kind == EV_STOCKING || (e->kind == EV_DOOR && !e->arrived))
+      G.fx_land_tick = W.ticks, G.fx_land_kind = e->kind, G.fx_pending = 1, G.fx_landings++;
     int p = e->player;
     switch (e->kind) {
     case EV_CHIMNEY: G.chimneys++; if (p >= 0) cw_input_rumble(p, 0.15f, 0.5f, 120); break;
@@ -351,7 +429,21 @@ static void fixed_update(void *user, double dt) {
     }
   }
   for (int i = 0; i < G.npop; i++)
-    if (++G.pops[i].age > 70) G.pops[i--] = G.pops[--G.npop];
+    if (++G.pops[i].age > POP_END(G.pops[i].stars)) G.pops[i--] = G.pops[--G.npop];
+  /* the counters: a pop the moment a score changes */
+  for (int p = 0; p <= SL_MAXP; p++) {
+    int32_t now = p == SL_MAXP ? W.team_score : p < W.players ? W.sleighs[p].score : 0;
+    if (now != G.shown_score[p]) {
+      if (now > G.shown_score[p]) G.score_pop[p] = 1;
+      G.shown_score[p] = now;
+      if (p == SL_MAXP) {
+        G.fx_score_tick = W.ticks;
+        if (G.fx_pending) G.fx_land_to_score = G.fx_score_tick - G.fx_land_tick, G.fx_pending = 0;
+      }
+    }
+    G.score_pop[p] *= 0.9f;
+  }
+  G.fx_cel_delay = world_celebrate_delay(), G.fx_cel_count = world_celebrate_count();
   world_tick(&W);
   world_view(&W, W.scroll);
   update_cues();
@@ -361,16 +453,20 @@ static void fixed_update(void *user, double dt) {
   if (W.done && W.ticks - W.done_tick > 240) finish_street();
 }
 
+/* how much of a pop is showing (the flash meter's view): it grows in, and shrinks as it reaches the counter */
+static float pop_alpha(int age, int stars) {
+  if (age < 6) return age / 6.0f;
+  int end = POP_END(stars);
+  return age > end - 6 ? (float)(end - age) / 6.0f : 1;
+}
+
 /* ── flash meters, fed each frame from what is drawn ────────────────── */
 
 static void meters(void) {
   flash_meter_feed(&fl_glow, world_glow_level());
   flash_meter_feed(&fl_tree, world_tree_level());
   float pop = 0;
-  for (int i = 0; i < G.npop; i++) {
-    float a = G.pops[i].age < 8 ? G.pops[i].age / 8.0f : G.pops[i].age > 50 ? (70 - G.pops[i].age) / 20.0f : 1;
-    pop = fmaxf(pop, a);
-  }
+  for (int i = 0; i < G.npop; i++) pop = fmaxf(pop, pop_alpha(G.pops[i].age, G.pops[i].stars));
   flash_meter_feed(&fl_pop, pop);
 }
 
@@ -445,6 +541,14 @@ static cw_vec2 project(t3_vec3 p, bool *ok) {
   return s;
 }
 
+/* a prompt line every seat reads, centred on a dark pill so it reads over snow, sky or roofs alike */
+static void prompt_line(const char *text, cw_vec2 at, float size) {
+  cw_vec2 d = cw_prompt_text_size(font, text, -1, size);
+  float px = size * 0.7f, py = size * 0.3f;
+  cw_r2d_round_rect((cw_rect){ at.x - d.x * 0.5f - px, at.y - py, d.x + px * 2, d.y + py * 2 }, (d.y + py * 2) * 0.5f, 12, cw_rgba(0.05f, 0.06f, 0.2f, 0.8f));
+  cw_prompt_text(font, text, -1, at, size, (cw_color){ 0 }, CW_ALIGN_CENTER);
+}
+
 static void hud_play(cw_vec2 cv, float size) {
   /* the street's houses as a row of little houses, lit as they get presents */
   int n = W.nhouses;
@@ -457,9 +561,13 @@ static void hud_play(cw_vec2 cv, float size) {
   /* the team's presents and streak (together), or each sleigh's (friendly) */
   char s[48];
   if (!W.friendly) {
-    present_icon(cw_v2(size * 1.4f, size * 1.4f), size * 1.3f, cw_rgba(0.85f, 0.2f, 0.25f, 1));
+    /* the counter pops the moment a present counts: it swells gold with a warm glow behind, and settles */
+    float pp = G.score_pop[SL_MAXP];
+    if (pp > 0.02f) cw_r2d_circle(cw_v2(size * 2.6f, size * 1.4f), size * (1.6f + 1.2f * pp), 32, cw_rgba(1, 0.8f, 0.35f, 0.35f * pp));
+    present_icon(cw_v2(size * 1.4f, size * 1.4f), size * 1.3f * (1 + 0.25f * pp), cw_rgba(0.85f, 0.2f, 0.25f, 1));
     snprintf(s, sizeof s, "%d", W.team_score);
-    text_l(s, size * 2.4f, size * 0.55f, size * 1.4f, cw_rgba(1, 0.92f, 0.6f, 1));
+    float ts = size * 1.4f * (1 + 0.6f * pp);
+    text_l(s, size * 2.4f, size * 1.4f - ts * 0.6f, ts, cw_rgba(1, 0.92f - 0.1f * pp, 0.6f - 0.3f * pp, 1));
     if (W.team_streak >= 2) {
       snprintf(s, sizeof s, "x%d", W.team_streak);
       bell_shape(cw_v2(size * 1.4f, size * 3.4f), size * 0.6f, cw_rgba(1, 0.8f, 0.3f, 1));
@@ -470,9 +578,12 @@ static void hud_play(cw_vec2 cv, float size) {
       float x = p < 2 ? size * 1.2f : cv.x - size * 5.5f, y = (p % 2) ? cv.y - size * 2.4f : size * 1.4f;
       if (p < 2 && p == 1) y = size * 3.6f;
       if (p >= 2) y = p == 2 ? size * 1.4f : size * 3.6f;
-      player_shape(p, cw_v2(x, y + size * 0.6f), size * 0.75f, 1);
+      float pp = G.score_pop[p];
+      if (pp > 0.02f) cw_r2d_circle(cw_v2(x + size * 1.2f, y + size * 0.6f), size * (1.3f + 1.0f * pp), 32, cw_rgba(1, 0.8f, 0.35f, 0.35f * pp));
+      player_shape(p, cw_v2(x, y + size * 0.6f), size * 0.75f * (1 + 0.25f * pp), 1);
       snprintf(s, sizeof s, "%d", W.sleighs[p].score);
-      text_l(s, x + size * 1.1f, y - size * 0.05f, size * 1.2f, cw_rgba(1, 1, 1, 1));
+      float ts = size * 1.2f * (1 + 0.6f * pp);
+      text_l(s, x + size * 1.1f, y + size * 0.6f - ts * 0.6f, ts, cw_rgba(1, 1, 1 - 0.4f * pp, 1));
     }
   }
   /* each sleigh's own shape over its sack, so everyone finds theirs (inside the sleigh's own room: SL_DRAW_Y1) */
@@ -485,22 +596,56 @@ static void hud_play(cw_vec2 cv, float size) {
     /* a person's sleigh over a chimney shows the drop button, behind the sleigh (never up under the house bar) */
     if (!G.cpu[p] && G.cue_on[p] && !W.done) cw_prompt_action(a_drop, p, cw_v2(at.x - size * 2.2f, at.y - size * 0.55f), size * 1.1f, (cw_color){ 0 });
   }
-  /* stars popping up where presents land */
+  /* stars popping up where presents land, then flying one after another to the score (each one that arrives makes
+   * the counter twinkle) */
   for (int i = 0; i < G.npop; i++) {
-    float a = G.pops[i].age < 8 ? G.pops[i].age / 8.0f : G.pops[i].age > 50 ? (70 - G.pops[i].age) / 20.0f : 1;
+    const typeof(G.pops[0]) *pop = &G.pops[i];
+    int n = pop->stars < 5 ? pop->stars : 5;
+    float r = size * (pop->big ? 1.25f : 0.95f), gap = r * 2.0f;
     bool ok;
-    cw_vec2 at = project((t3_vec3){ G.pops[i].x, G.pops[i].y + G.pops[i].age * 0.03f, G.pops[i].z }, &ok);
+    float rise = (float)(pop->age < POP_RISE ? pop->age : POP_RISE);
+    cw_vec2 at = project((t3_vec3){ pop->x, pop->y + rise * 0.05f, pop->z }, &ok);
     if (!ok) continue;
-    for (int k = 0; k < G.pops[i].stars && k < 5; k++)
-      star_shape(cw_v2(at.x + (k - (G.pops[i].stars - 1) * 0.5f) * size * 0.9f, at.y), size * 0.45f, cw_rgba(1, 0.85f, 0.3f, a));
+    int seat = W.friendly && pop->player >= 0 && pop->player < W.players ? pop->player : SL_MAXP;
+    cw_vec2 to = cw_v2(size * 1.4f, size * 1.4f);
+    if (seat < SL_MAXP) {
+      float x = seat < 2 ? size * 1.2f : cv.x - size * 5.5f, y = seat == 1 || seat == 3 ? size * 3.6f : size * 1.4f;
+      to = cw_v2(x, y + size * 0.6f);
+    }
+    for (int k = 0; k < n; k++) {
+      cw_vec2 from = cw_v2(at.x + (k - (n - 1) * 0.5f) * gap, at.y);
+      int fa = pop->age - POP_RISE - POP_STAGGER * k; /* this star's flight */
+      float grow = pop->age < 6 ? pop->age / 6.0f * 1.35f : pop->age < 12 ? 1.35f - 0.35f * (pop->age - 6) / 6.0f : 1;
+      cw_vec2 c = from;
+      float sc = grow;
+      if (fa >= POP_FLY) continue; /* it is home */
+      if (fa >= 0) {
+        float u = (float)fa / POP_FLY, e = u * u * (3 - 2 * u);
+        c = cw_v2(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e - size * 3.0f * sinf(3.14159f * u));
+        sc = 1 - 0.5f * e;
+        if (fa == POP_FLY - 1) G.score_pop[seat] = fmaxf(G.score_pop[seat], 0.55f);
+      }
+      star_shape(c, r * sc * 1.25f, cw_rgba(0.55f, 0.3f, 0.05f, 0.55f));
+      star_shape(c, r * sc, cw_rgba(1, 0.86f, 0.3f, 1));
+    }
   }
+  /* the delivery gate's view: how tall a falling present is drawn, in pixels of a 1080-line frame */
+  float px = 0;
+  for (int k = 0; k < SL_MAX_PRESENTS; k++) {
+    const sl_present *pr = &W.presents[k];
+    if (pr->state != PS_FALL) continue;
+    bool ok1, ok2;
+    float yc = pr->y + WORLD_PRESENT_SIZE * 0.42f;
+    cw_vec2 a = project((t3_vec3){ pr->x, yc - WORLD_PRESENT_SIZE * 0.5f, 0.2f }, &ok1), b = project((t3_vec3){ pr->x, yc + WORLD_PRESENT_SIZE * 0.5f, 0.2f }, &ok2);
+    if (ok1 && ok2) px = fmaxf(px, fabsf(a.y - b.y) * 1080.0f / cv.y);
+  }
+  if (px > 0) G.fx_present_px = px;
   /* the controls, while a person has not dropped yet or for the first seconds */
   bool any_person = false;
   for (int p = 0; p < W.players; p++) any_person |= !G.cpu[p];
   G.cue_prompt = any_person && !W.done && (W.ticks < 60 * 8 || G.human_drops < 3);
   if (G.cue_prompt)
-    cw_prompt_text(font, "{fly_left|fly_right|fly_up|fly_down} fly      {drop} drop a present", -1, cw_v2(cv.x * 0.5f, cv.y - size * 2.2f), size * 1.05f,
-                   (cw_color){ 0 }, CW_ALIGN_CENTER);
+    prompt_line("{fly_left|fly_right|fly_up|fly_down} fly      {drop} drop a present", cw_v2(cv.x * 0.5f, cv.y - size * 2.2f), size * 1.05f);
   /* the street's name as it begins */
   if (W.ticks < 200) {
     float a = W.ticks < 20 ? W.ticks / 20.0f : W.ticks > 160 ? (200 - W.ticks) / 40.0f : 1;
@@ -650,7 +795,7 @@ static void hud_map(cw_vec2 cv, float size) {
       if (k < got) star_shape(c, size * 0.6f, cw_rgba(1, 0.82f, 0.28f, 1));
     }
   }
-  cw_prompt_text(font, "{fly_left|fly_right} pick      {drop} fly!", -1, cw_v2(cv.x * 0.5f, cv.y * 0.32f + size * 11.0f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  prompt_line("{fly_left|fly_right} pick      {drop} fly!", cw_v2(cv.x * 0.5f, cv.y * 0.32f + size * 11.0f), size * 1.1f);
 }
 
 /* the title: the game's name over the town, set in its own font with a warm glow, a gold star at its shoulder */
@@ -750,6 +895,7 @@ static void prompts_as_pad(void) {
 
 static void render(void *user, double alpha) {
   (void)user, (void)alpha;
+  au_begin();
   cw_quality_auto_measure(cw_shell_hud_shown());
   meters();
   prompts_as_pad();
@@ -768,6 +914,18 @@ static void render(void *user, double alpha) {
     draw_title_logo(cw_r2d_canvas_size());
     cw_r2d_end();
   }
+  const char *ctl = cw_test_env("SLEIGH_CONTRAST_CONTROL");
+  if (ctl && atoi(ctl)) {
+    /* the contrast gate's control: dark outlined words on a yellow pill, which the gate must catch */
+    cw_r2d_begin(NULL);
+    cw_vec2 cv = cw_r2d_canvas_size();
+    float s = cv.y * 0.04f;
+    cw_r2d_round_rect((cw_rect){ cv.x * 0.36f, cv.y * 0.6f, cv.x * 0.28f, s * 1.8f }, s * 0.9f, 12, cw_rgba(1, 0.84f, 0.2f, 1));
+    cw_text_style st = { .size = s, .color = cw_rgba(0.55f, 0.45f, 0.1f, 1), .outline_width = s * 0.1f, .outline_color = cw_rgba(0.3f, 0.2f, 0.05f, 1) };
+    cw_r2d_text(font, "Super Streak", cw_v2(cv.x * 0.4f, cv.y * 0.6f + s * 0.35f), &st);
+    cw_r2d_end();
+  }
+  au_end();
 }
 
 /* ── debug requests ─────────────────────────────────────────────────── */
@@ -877,6 +1035,15 @@ static void init(void *user) {
   cw_debug_field("cue.on", G.cue_on, CW_DBG_I32, SL_MAXP);
   cw_debug_f32_array("cue.sy", G.cue_sy, SL_MAXP);
   cw_debug_i32("cue.prompt", &G.cue_prompt);
+  cw_debug_f32("fx.present_px", &G.fx_present_px);
+  cw_debug_i32("fx.land_tick", &G.fx_land_tick);
+  cw_debug_i32("fx.land_kind", &G.fx_land_kind); /* sl_event_kind of the latest landing (EV_ROOF: on a roof) */
+  cw_debug_i32("fx.score_tick", &G.fx_score_tick);
+  cw_debug_i32("fx.land_to_score", &G.fx_land_to_score);
+  cw_debug_i32("fx.lit_delay", &G.fx_cel_delay);
+  cw_debug_i32("fx.lit_count", &G.fx_cel_count);
+  cw_debug_i32("fx.landings", &G.fx_landings);
+  cw_debug_bytes("sl.contrast", AU.json, AUDIT_CAP);
   cw_debug_command("street", "street <n>: fly street n (0..4) now", cmd_street);
   cw_debug_command("grounding", "grounding: how many houses, trees, lamps, fences and posts float above the ground", cmd_grounding);
   cw_debug_command("dims", "dims: the house models' marks against the rules' table", cmd_dims);

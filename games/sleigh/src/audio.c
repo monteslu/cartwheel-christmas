@@ -291,9 +291,14 @@ void audio_event(const sl_event *e) {
   int streak = e->streak > 0 ? e->streak - 1 : 0;
   switch (e->kind) {
   case EV_DROP: play(sfx_drop, 0.7f, 1.0f + 0.04f * (e->player & 3)); break;
-  case EV_CHIMNEY: play(sfx_chime[streak < 11 ? streak : 11], 1, 1); break;
+  case EV_CHIMNEY: play(sfx_chime[streak < 11 ? streak : 11], 1, 1); play(sfx_star, 0.6f, 1.25f); break;
+  case EV_ROOF: play(sfx_chime[streak < 11 ? streak : 11], 0.85f, 1); play(sfx_poof, 0.45f, 1.4f); break;
   case EV_STOCKING: play(sfx_stocking, 0.9f, 1); play(sfx_chime[streak < 11 ? streak : 11], 0.6f, 1); break;
-  case EV_DOOR: play(sfx_door, 0.8f, 1); play(sfx_poof, 0.5f, 1.3f); break;
+  case EV_DOOR:
+    /* down from a roof (its chime rang when it touched the roof): a soft thump and a twinkle as it lands at the door */
+    if (e->arrived) { play(sfx_poof, 0.5f, 1.3f); play(sfx_star, 0.45f, 1); break; }
+    play(sfx_door, 0.8f, 1); play(sfx_poof, 0.5f, 1.3f); play(sfx_star, 0.4f, 1);
+    break;
   case EV_POOF: play(sfx_poof, 0.6f, 1); break;
   case EV_BUMP_GOOSE: play(sfx_honk, 0.9f, 1); break;
   case EV_BUMP_TREE: play(sfx_boing, 0.8f, 1); break;
