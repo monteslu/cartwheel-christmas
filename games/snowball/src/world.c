@@ -20,8 +20,22 @@
 
 #define PI_F 3.14159265f
 #define PRINTS 192
+#define TRAIL 7        /* puffs behind each snowball */
+#define PATH 96        /* the tracked throw's path, ticks */
 
 int32_t g_world_stats[8];
+/* the throw check's measurements (debug fields, world_debug_fields): the last throw of one seat followed tick by tick */
+static struct {
+  int32_t track[10]; /* 0 state (0 none, 1 flying, 2 done), 1 ticks flown, 2 ticks the ball was in the frame, 3 its peak over
+                      * the launch (cm), 4 its smallest radius on the screen (px of 1080), 5 how it ended (0 the snow,
+                      * 1 a wall or a fir, 2 a snowman), 6 the target (-1), 7 launch height (cm), 8 the seat followed,
+                      * 9 the shadow under it every tick (1) */
+  int32_t path[PATH * 2]; /* its place on the screen each tick (px of 1920 x 1080) */
+  int32_t hit[6];   /* the last hit on anyone: 0 victim (-1), 1 largest lean (mrad), 2 slid back (cm) over the next
+                     * 40 ticks, 3 its size now (% of whole), 4 ticks since, 5 big ball (1) */
+  int ball;
+  float hx, hz;
+} T = { .track = { 0, 0, 0, 0, 0, -1, -1, 0, 0, 0 }, .hit = { -1, 0, 0, 100, 0, 0 }, .ball = -1 };
 
 typedef struct fort_view {
   t3_object *root, *decor;
@@ -39,6 +53,11 @@ static struct {
   t3_object *ring[MAXP];
   float face[MAXP], hop[MAXP], glow[MAXP], flop_dir[MAXP], grin[MAXP], eye_k[MAXP];
   t3_object *ball[MAXB];
+  t3_instanced_mesh *ball_shadow, *trail;
+  t3_vec3 trail_at[MAXB][TRAIL];
+  int trail_n[MAXB];
+  float trail_t[MAXB];
+  float tilt_max[MAXP]; /* the hit reaction's largest lean (radians), since the last hit */
   t3_object *star[MAXS], *star_mark[MAXS];
   t3_object *gift[MAXG][GIFT_KINDS];
   fort_view fort[MAXF];
@@ -377,6 +396,26 @@ void world_init(cw_node root) {
     W.ball[i] = put(model_snowball(0.17f, 500 + i), 0, -5, 0, 0, 1);
     W.ball[i]->visible = false;
   }
+  /* each snowball's shadow on the snow and its trail of powder: instanced, one draw each */
+  {
+    t3_mat4 zero;
+    memset(&zero, 0, sizeof zero);
+    t3_object *sh = model_ball_shadow(), *pf = model_trail_puff();
+    t3_mesh *sm = (t3_mesh *)sh->children[0], *pm = (t3_mesh *)pf->children[0];
+    W.ball_shadow = t3_instanced_mesh_new(sm->geometry, sm->materials[0], MAXB);
+    W.trail = t3_instanced_mesh_new(pm->geometry, pm->materials[0], MAXB * TRAIL);
+    t3_instanced_mesh *im[2] = { W.ball_shadow, W.trail };
+    for (int k = 0; k < 2; k++) {
+      im[k]->mesh.base.frustum_culled = false;
+      im[k]->mesh.base.cast_shadow = false;
+      im[k]->mesh.base.receive_shadow = false;
+      int n = k ? MAXB * TRAIL : MAXB;
+      for (int i = 0; i < n; i++) t3_instanced_mesh_set_matrix_at(im[k], i, &zero);
+      t3_object_add(W.yard, &im[k]->mesh.base);
+      t3_release(im[k]);
+    }
+    t3_release(sh), t3_release(pf);
+  }
   for (int i = 0; i < MAXS; i++) {
     W.star[i] = put(model_star(), 0, -5, 0, 0, 1);
     W.star[i]->visible = false;
@@ -486,7 +525,65 @@ static void print_at(float x, float z, float yaw, float w, float l) {
   W.print_yaw[i] = yaw, W.print_w[i] = w, W.print_l[i] = l, W.print_age[i] = 0;
 }
 
+/* the throw check: follow seat SNOWBALL_TRACK's (default 0) last throw, and the last hit on anyone */
+static void track_throw(const sim *s) {
+  static int seat = -2;
+  if (seat == -2) { const char *v = cw_test_env("SNOWBALL_TRACK"); seat = v && *v ? atoi(v) : 0; }
+  T.track[8] = seat;
+  cw_vec2 cv = { 1920, 1080 }, sp, sr;
+  for (int e = 0; e < s->ev_n; e++) {
+    const sb_event *v = &s->ev[e];
+    if (v->kind == EV_THROW && v->a == seat)
+      for (int k = 0; k < MAXB; k++)
+        if (s->b[k].live && s->b[k].owner == seat && s->b[k].age == 1) {
+          T.ball = k;
+          memset(T.path, 0xff, sizeof T.path);
+          T.track[0] = 1, T.track[1] = 0, T.track[2] = 0, T.track[3] = 0, T.track[4] = 9999, T.track[5] = -1;
+          T.track[6] = s->b[k].target, T.track[7] = (int32_t)(s->b[k].y * 100), T.track[9] = 1;
+          break;
+        }
+    if (v->kind == EV_HIT) {
+      T.hit[0] = v->a, T.hit[1] = 0, T.hit[2] = 0, T.hit[4] = 0, T.hx = s->p[v->a].x, T.hz = s->p[v->a].z;
+      T.hit[5] = s->p[v->a].knock > 0;
+      if (T.track[0] == 1 && T.ball >= 0 && !s->b[T.ball].live && v->b == seat) T.track[5] = 2;
+    }
+    if (v->kind == EV_SPLAT && T.track[0] == 1 && T.ball >= 0 && !s->b[T.ball].live && v->b == seat && T.track[5] < 0) T.track[5] = v->a;
+  }
+  if (T.track[0] == 1 && T.ball >= 0) {
+    const ball *b = &s->b[T.ball];
+    if (!b->live || b->owner != seat) { T.track[0] = 2; if (T.track[5] < 0) T.track[5] = 0; }
+    else {
+      int t = T.track[1]++;
+      int peak = (int32_t)(b->y * 100) - T.track[7];
+      if (peak > T.track[3]) T.track[3] = peak;
+      t3_vec3 at = { b->x, b->giant ? 0.8f : b->y, b->z };
+      bool on = world_point_on_screen(at, cv, &sp) && sp.x >= 0 && sp.y >= 0 && sp.x < cv.x && sp.y < cv.y;
+      float sc = b->giant ? 4.7f : s->old_throw ? (b->big ? 1.75f : 1.0f) : b->big ? 2.3f : 1.45f;
+      world_point_on_screen((t3_vec3){ at.x + 0.17f * sc, at.y, at.z }, cv, &sr);
+      int rpx = (int)fabsf(sr.x - sp.x);
+      if (on) T.track[2]++;
+      if (rpx < T.track[4]) T.track[4] = rpx;
+      if (s->old_throw || b->giant) T.track[9] = 0;
+      if (t < PATH) T.path[t * 2] = (int32_t)sp.x, T.path[t * 2 + 1] = (int32_t)sp.y;
+    }
+  }
+  if (T.hit[0] >= 0) {
+    const snowman *q = &s->p[T.hit[0]];
+    if (T.hit[4] < 40) T.hit[2] = (int32_t)(sqrtf((q->x - T.hx) * (q->x - T.hx) + (q->z - T.hz) * (q->z - T.hz)) * 100);
+    T.hit[4]++;
+    T.hit[1] = (int32_t)(W.tilt_max[T.hit[0]] * 1000);
+    T.hit[3] = (int32_t)(100 - (s->old_throw ? 6 : 10) * q->hits_taken);
+  }
+}
+
+void world_debug_fields(void) {
+  cw_debug_field("throw.track", T.track, CW_DBG_I32, 10);
+  cw_debug_field("throw.path", T.path, CW_DBG_I32, PATH * 2);
+  cw_debug_field("hit.react", T.hit, CW_DBG_I32, 6);
+}
+
 void world_events(const sim *s) {
+  track_throw(s);
   for (int e = 0; e < s->ev_n; e++) {
     const sb_event *v = &s->ev[e];
     if (v->kind == EV_STEP) {
@@ -494,7 +591,7 @@ void world_events(const sim *s) {
       float side = (W.side[v->a] ^= 1) ? 0.18f : -0.18f, c = cosf(p->face), sn = sinf(p->face);
       print_at(v->x - sn * side, v->z + c * side, -p->face, 0.2f, 0.3f);
     } else if (v->kind == EV_FLOP) print_at(v->x, v->z, 0, 1.3f, 1.3f), W.flop_dir[v->a] = (float)(s->tick % 628) / 100.0f;
-    else if (v->kind == EV_SPLAT && !v->a) print_at(v->x, v->z, (float)(s->tick % 7), 0.35f, 0.35f);
+    else if (v->kind == EV_SPLAT && !v->a) print_at(v->x, v->z, (float)(s->tick % 7), s->old_throw ? 0.35f : 0.6f, s->old_throw ? 0.35f : 0.55f);
     /* a big grin for a hit, a star, a gift, a wall packed up */
     if (v->kind == EV_HIT && v->b >= 0 && v->b < MAXP) W.grin[v->b] = 1.4f;
     if ((v->kind == EV_STAR_PICK || v->kind == EV_GIFT_OPEN || v->kind == EV_BUILD) && v->a >= 0 && v->a < MAXP) W.grin[v->a] = 1.4f;
@@ -545,19 +642,50 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   bool sliding = p->slide > 0, flopped = p->flop > 0;
   W.hop[i] += dt * speed * 2.4f;
   float hop = fabsf(sinf(W.hop[i] * PI_F)) * fminf(1, speed / 3.5f) * (sliding || sim_on_ice(x, z) ? 0 : 1);
-  float t_hit = (float)p->wobble / 60.0f, amp = expf(-t_hit * 5) * 0.32f;
-  float wob_z = amp * sinf(t_hit * 22), wob_x = amp * 0.6f * cosf(t_hit * 19);
+  bool old = s->old_throw;
+  float t_hit = (float)p->wobble / 60.0f, wob_x, wob_z;
+  if (old) {
+    float amp = expf(-t_hit * 5) * 0.32f;
+    wob_z = amp * sinf(t_hit * 22), wob_x = amp * 0.6f * cosf(t_hit * 19);
+  } else {
+    /* a hit: the snowman rocks away from the ball (its first swing the way the ball flew), wobbles back and settles;
+     * a big ball's knock-back leans it right over while it slides */
+    float knock = (float)p->knock / (float)KNOCK_TICKS;
+    float amp = expf(-t_hit * 4.2f) * 0.42f * cosf(t_hit * 15) + knock * 0.3f;
+    float c = cosf(W.face[i]), sn = sinf(W.face[i]);
+    float fwd = p->hdx * c + p->hdz * sn, side = p->hdx * sn - p->hdz * c;
+    wob_x = amp * fwd, wob_z = -amp * side;
+  }
+  {
+    float tilt = sqrtf(wob_x * wob_x + wob_z * wob_z);
+    if (p->wobble < 2) W.tilt_max[i] = 0;
+    if (tilt > W.tilt_max[i]) W.tilt_max[i] = tilt;
+  }
   float lean = sliding ? 0.42f : fminf(speed / 4.4f, 1) * 0.1f;
   float squash = 1 - 0.07f * (1 - hop) * fminf(1, speed / 3.0f) - (p->charge > 0 ? 0.04f : 0);
   /* the throw: a stretch up then a squash */
   float th = (float)p->throw_anim / 60.0f;
   if (th < 0.25f) squash += 0.08f * sinf(th / 0.25f * PI_F);
+  /* the wind-up and the follow-through: the body turns away from the throw and leans back while the arm goes back,
+   * then whips round past square and leans in after the ball, settling over a third of a second */
+  float twist = 0;
+  if (!old && !flopped) {
+    float wtot = p->wind_big ? (float)WINDUP_BIG : (float)WINDUP_TAP;
+    if (p->windup > 0 || p->charge > 0) {
+      float w = p->windup > 0 ? 1 - (float)p->windup / (wtot + 1) : fminf(1, (float)p->charge / 8.0f);
+      twist = 0.55f * cw_smoothstep(0, 1, w), lean -= 0.14f * w;
+    } else if (th < 0.45f) {
+      float a = cw_smoothstep(0, 0.07f, th), back = cw_smoothstep(0.16f, 0.45f, th);
+      twist = lerpf(0.55f, -0.45f, a) * (1 - back);
+      lean += 0.2f * a * (1 - back);
+    }
+  }
   t3_object_set_rotation(m->root, 0, atan2f(cosf(W.face[i]), sinf(W.face[i])), 0);
   m->body->position.y = hop * 0.09f;
   m->body->scale = (t3_vec3){ 1 + (1 - squash) * 0.6f, squash, 1 + (1 - squash) * 0.6f };
-  t3_object_set_rotation(m->body, lean + wob_x, 0, wob_z);
-  /* a little snow knocked off with each hit */
-  float lost = W.awards ? 1 : 1 - 0.06f * (float)p->hits_taken;
+  t3_object_set_rotation(m->body, lean + wob_x, twist, wob_z);
+  /* snow knocked off with each hit: a hit takes a good chunk (the snowman is smaller till it rebuilds) */
+  float lost = W.awards ? 1 : 1 - (old ? 0.06f : 0.1f) * (float)p->hits_taken;
   static const float Y[3] = { 0.44f, 1.08f, 1.58f };
   float sp[3] = { 1, 1, 1 };
   for (int k = 0; k < 3; k++) {
@@ -588,6 +716,8 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   float charge = fminf(1, (float)p->charge / (float)sim_charge_ticks_big());
   float swing = 0;
   if (p->charge > 0) swing = -1.4f * fminf(1, (float)p->charge / 8.0f) - 0.2f * charge;
+  else if (!old && p->windup > 0) swing = -1.7f * cw_smoothstep(0, 1, 1 - (float)p->windup / ((p->wind_big ? (float)WINDUP_BIG : (float)WINDUP_TAP) + 1)) - (p->wind_big ? 0.2f : 0);
+  else if (!old && th < 0.45f) swing = lerpf(-1.7f, 1.35f, cw_smoothstep(0, 0.07f, th)) * (1 - cw_smoothstep(0.2f, 0.45f, th));
   else if (th < 0.22f) swing = lerpf(-1.4f, 1.0f, cw_smoothstep(0, 0.1f, th)) * (1 - cw_smoothstep(0.12f, 0.22f, th));
   float flail = flopped ? 0 : expf(-t_hit * 6) * sinf(t_hit * 30) * 0.6f;
   t3_object_set_rotation(m->arm[0], sway - flail * 0.5f, 0, -0.15f + flail);
@@ -607,9 +737,9 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
     if (place == 1) m->body->position.y = fabsf(sinf(W.time * 5.5f + (float)i)) * 0.16f;
     t3_object_set_rotation(m->body, 0, 0, sinf(W.time * 3 + (float)i) * 0.05f);
   }
-  bool holding = !flopped && !W.awards && (p->ammo > 0 || p->gift == GIFT_CANNON) && th > 0.12f;
+  bool holding = !flopped && !W.awards && (((p->ammo > 0 || p->gift == GIFT_CANNON) && th > 0.12f) || p->windup > 0);
   m->hand_ball->visible = holding;
-  float hb = p->gift == GIFT_GIANT ? 2.0f : 1 + charge * 0.9f;
+  float hb = p->gift == GIFT_GIANT ? 2.0f : old ? 1 + charge * 0.9f : 1.6f + charge * 1.1f + (p->windup > 0 && p->wind_big ? 1.1f : 0);
   m->hand_ball->scale = (t3_vec3){ hb, hb, hb };
   m->scarf_tail->rotation.x = 0;
   t3_object_set_rotation(m->scarf_tail, -fminf(speed / 4.4f, 1) * 0.5f - (sliding ? 0.6f : 0) + sinf(W.time * 3 + (float)i) * 0.05f, 0, 0);
@@ -770,17 +900,52 @@ void world_update(const sim *s, const sim *prev, float alpha, float dt) {
   for (int k = 0; k < MAXB; k++) {
     const ball *b = &s->b[k], *pb = &prev->b[k];
     t3_object *o = W.ball[k];
-    o->visible = b->live;
-    if (!b->live) continue;
+    bool old = s->old_throw;
+    o->visible = b->live && !W.awards;
+    t3_mat4 zero;
+    memset(&zero, 0, sizeof zero);
+    if (!o->visible) {
+      t3_instanced_mesh_set_matrix_at(W.ball_shadow, k, &zero);
+      for (int t = 0; t < TRAIL; t++) t3_instanced_mesh_set_matrix_at(W.trail, k * TRAIL + t, &zero);
+      W.trail_n[k] = 0;
+      continue;
+    }
     balls++;
     bool same = pb->live && pb->owner == b->owner && pb->age < b->age;
     float x = same ? lerpf(pb->x, b->x, alpha) : b->x, z = same ? lerpf(pb->z, b->z, alpha) : b->z, y = same ? lerpf(pb->y, b->y, alpha) : b->y;
-    float sc = b->giant ? 4.7f : b->big ? 1.75f : 1.0f;
+    /* a snowball a child can follow across the yard: a fist-sized ball (a big one twice that), its shadow on the snow
+     * under it and a short trail of powder behind (0.6.0's: a small ball, no shadow, no trail) */
+    float sc = b->giant ? 4.7f : old ? (b->big ? 1.75f : 1.0f) : b->big ? 2.3f : 1.45f;
     if (b->giant) y = 0.8f;
     o->position = (t3_vec3){ x, y, z };
     o->scale = (t3_vec3){ sc, sc, sc };
     float roll = (float)b->age * (b->giant ? 0.09f : 0.25f);
     t3_object_set_rotation(o, roll, atan2f(b->vx, b->vz), 0);
+    if (old || b->giant) {
+      t3_instanced_mesh_set_matrix_at(W.ball_shadow, k, &zero);
+      for (int t = 0; t < TRAIL; t++) t3_instanced_mesh_set_matrix_at(W.trail, k * TRAIL + t, &zero);
+      continue;
+    }
+    float r = 0.17f * sc, hk = cw_clampf(1 - (y - 0.2f) / 3.5f, 0.45f, 1); /* higher: a wider, fainter shadow */
+    float ds = r * 2.4f * (1.5f - 0.5f * hk);
+    t3_mat4 m;
+    t3_mat4_compose(&m, (t3_vec3){ x, 0.025f, z }, (t3_quat){ 0, 0, 0, 1 }, (t3_vec3){ ds * hk + 0.05f, 1, ds * hk + 0.05f });
+    t3_instanced_mesh_set_matrix_at(W.ball_shadow, k, &m);
+    /* the trail: a puff dropped every 1/60 s, each shrinking as it falls behind */
+    if (!same) W.trail_n[k] = 0, W.trail_t[k] = 0;
+    W.trail_t[k] += dt;
+    if (W.trail_n[k] == 0 || W.trail_t[k] >= 1.0f / 60.0f) {
+      W.trail_t[k] = 0;
+      for (int t = TRAIL - 1; t > 0; t--) W.trail_at[k][t] = W.trail_at[k][t - 1];
+      W.trail_at[k][0] = (t3_vec3){ x, y, z };
+      if (W.trail_n[k] < TRAIL) W.trail_n[k]++;
+    }
+    for (int t = 0; t < TRAIL; t++) {
+      if (t >= W.trail_n[k] || t == 0) { t3_instanced_mesh_set_matrix_at(W.trail, k * TRAIL + t, &zero); continue; }
+      float ps = r * 1.7f * (1 - (float)t / TRAIL);
+      t3_mat4_compose(&m, W.trail_at[k][t], (t3_quat){ 0, 0, 0, 1 }, (t3_vec3){ ps, ps, ps });
+      t3_instanced_mesh_set_matrix_at(W.trail, k * TRAIL + t, &m);
+    }
   }
   g_world_stats[1] = balls;
   int stars = 0;

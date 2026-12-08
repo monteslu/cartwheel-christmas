@@ -28,7 +28,13 @@ behind the snow walls and the little firs, and walk into a broken wall to pack i
 flops into a pile of snow and builds itself back up two seconds later: nobody is ever out. Whoever has the most
 stars when the time is up wins, and everyone climbs onto the podium for an award.
 
-- One to four people on pads; computer snowmen (Easy, Normal or Hard) fill the other seats.
+- One to four people on pads; computer snowmen (Easy, Normal or Hard) fill the other seats. On the join screen the
+  seats a person does not take already hold Easy computer snowmen, so a child playing alone has three snowmen to throw
+  at; a person who joins takes one over, and up or down on a seat changes its level or empties it. A round never
+  starts with fewer than three snowmen.
+- A throw winds up, lobs a big snowball high over the yard with its shadow on the snow under it and a puff of powder
+  behind, and comes down on the snowman the ring marks (with nobody ahead, it turns to the nearest snowman). A hit
+  rocks the snowman back and knocks a chunk of snow off it; a big snowball knocks it sliding.
 - Each person picks big or small aim help on the ready card, so a young child and a grown-up can play together.
 - The player in the lead wears a crown, and a hit on the crown is worth more. Gifts come up near whoever is behind.
 - Rounds are 1, 1.5 or 2 minutes (Settings). The last 20 seconds are a snow storm with stars worth double.

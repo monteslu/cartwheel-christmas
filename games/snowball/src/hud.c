@@ -21,6 +21,8 @@
 #define MAXPOP 24
 
 static cw_font F_UI, F_BOLD, F_TITLE;
+#define AUDIT_BYTES 16384
+static char audit_json[AUDIT_BYTES]; /* the contrast audit (below, by text()) */
 
 typedef struct popup { bool live; float x, z, age; int who, kind, value; } popup;
 enum { POP_STARS, POP_GIFT, POP_SHIELD, POP_DODGE };
@@ -32,6 +34,7 @@ static struct {
   int throws[MAXP], slides[MAXP];
   float time;
   int32_t view_size[MAXP], view_out[MAXP], view_box[MAXP * 4], view_pond[4], ready_panel[4];
+  int32_t seat_box[MAXP * 4], menu_box[12];
   int32_t cue_throw[MAXP], cue_ready[MAXP], cue_target[MAXP * 2], cue_marker[MAXP * 2], awards_shown, ready_shown;
 } H;
 
@@ -68,6 +71,10 @@ void hud_debug_fields(void) {
   cw_debug_field("ready.panel", H.ready_panel, CW_DBG_I32, 4);  /* the ready card's how-to panel: x, y, w, h */
   cw_debug_i32("hud.awards_shown", &H.awards_shown);
   cw_debug_i32("hud.ready_shown", &H.ready_shown);
+  cw_debug_bytes("hud.contrast", audit_json, AUDIT_BYTES);
+  /* the join screen's seat boxes (the shell draws their words: the contrast gate reads them from the frame) */
+  cw_debug_field("menu.seat_box", H.seat_box, CW_DBG_I32, MAXP * 4);
+  cw_debug_field("menu.box", H.menu_box, CW_DBG_I32, 12); /* the title's list, the foot's hint line, the title's subtitle (-1 off) */
 }
 
 void hud_reset(void) {
@@ -167,18 +174,90 @@ static cw_color rgba(float r, float g, float b, float a) { return (cw_color){ r,
 static cw_color seat_col(int i, float a) { cw_color c = cw_hex(SEAT_HEX[i]); c.a = a; return c; }
 static cw_color darker(cw_color c, float k) { return rgba(c.r * k, c.g * k, c.b * k, c.a); }
 static const cw_color INK = { 0.06f, 0.16f, 0.36f, 1 };
+/* a seat's chips and tags (words on the seat's colour): red and blue a shade deeper under white words, green and gold
+ * (green a shade lighter) under the deep blue ink; every one 5:1 or better, no outline needed (tests/snowball-contrast.mjs) */
+static cw_color chip_col(int i, float a) {
+  static const uint32_t CHIP[MAXP] = { 0xc62a20ff, 0x2360d8ff, 0x44cc5cff, 0xf7c21cff };
+  cw_color c = cw_hex(CHIP[i]);
+  c.a = a;
+  return c;
+}
+static cw_color chip_ink(int i, float a) { return i < 2 ? rgba(1, 1, 1, a) : rgba(INK.r, INK.g, INK.b, a); }
 /* panels that hold button prompts are deep blue with white words (a prompt's words carry a dark outline) */
 static const cw_color NAVY = { 0.05f, 0.15f, 0.4f, 0.92f };
 static const cw_color WHITE = { 1, 1, 1, 1 };
 
+/* the text audit behind the contrast gate (tests/snowball-contrast.mjs): every HUD text drawn this frame, its box as a
+ * share of the canvas, its colour, its outline (colour and width as a share of its size), its size at 1080 lines and
+ * its first words, as JSON in the debug field hud.contrast (rewritten at the end of each HUD pass, so a screenshot and
+ * a read of the field without a step between them describe the same frame). Render side only. */
+typedef struct audit_rec { float x0, y0, x1, y1, px; cw_color c, o; float ow; char t[40]; bool covered; } audit_rec;
+#define AUDIT_MAX 160
+static audit_rec audit_recs[AUDIT_MAX];
+static int audit_n;
+static cw_vec2 audit_cs;
+void hud_audit_begin(cw_vec2 cs) {
+  audit_cs = cs, audit_n = 0;
+  /* the menus' boxes are set again by the backdrop when a menu shows this frame */
+  for (int i = 0; i < MAXP * 4; i++) H.seat_box[i] = -1;
+  for (int i = 0; i < 12; i++) H.menu_box[i] = -1;
+}
+/* a solid panel drawn over the HUD (a ribbon): the texts drawn before it under it are covered, not judged */
+static void audit_cover(cw_rect r) {
+  for (int i = 0; i < audit_n; i++) {
+    audit_rec *e = &audit_recs[i];
+    if (e->x0 * audit_cs.x < r.x + r.w && r.x < e->x1 * audit_cs.x && e->y0 * audit_cs.y < r.y + r.h && r.y < e->y1 * audit_cs.y) e->covered = true;
+  }
+}
+void hud_audit_end(void) {
+  static char b[AUDIT_BYTES];
+  int len = snprintf(b, AUDIT_BYTES, "{\"texts\":[");
+  for (int i = 0; i < audit_n && len < AUDIT_BYTES - 400; i++) {
+    const audit_rec *e = &audit_recs[i];
+    len += snprintf(b + len, AUDIT_BYTES - len,
+                    "%s{\"box\":[%.4f,%.4f,%.4f,%.4f],\"px\":%.1f,\"c\":[%.3f,%.3f,%.3f,%.3f],\"o\":[%.3f,%.3f,%.3f,%.3f],\"ow\":%.3f,\"t\":\"%s\",\"at\":\"hud.c\"%s}",
+                    i ? "," : "", e->x0, e->y0, e->x1, e->y1, e->px, e->c.r, e->c.g, e->c.b, e->c.a, e->o.r, e->o.g, e->o.b, e->o.a, e->ow, e->t,
+                    e->covered ? ",\"covered\":true" : "");
+  }
+  snprintf(b + len, AUDIT_BYTES - len, "]}");
+  memcpy(audit_json, b, AUDIT_BYTES);
+}
+static void audit(const char *s, float x, float y, float w, float h, float size, cw_color c, cw_color o, float ow) {
+  if (audit_cs.x <= 0 || audit_n >= AUDIT_MAX) return;
+  audit_rec *e = &audit_recs[audit_n++];
+  int k = 0;
+  for (const char *p = s; *p && k < 36; p++) if ((unsigned char)*p >= 32 && *p != '"' && *p != '\\') e->t[k++] = *p;
+  e->t[k] = 0;
+  e->x0 = x / audit_cs.x, e->y0 = y / audit_cs.y, e->x1 = (x + w) / audit_cs.x, e->y1 = (y + h) / audit_cs.y;
+  e->px = size * 1080.0f / audit_cs.y, e->c = c, e->o = o, e->ow = size > 0 ? ow / size : 0, e->covered = false;
+}
+
+/* test switch (the contrast gate's control): every HUD word in pale cream with no outline, unreadable on snow and on
+ * the light panels alike */
+static bool low_contrast(void) {
+  static int v = -1;
+  if (v < 0) { const char *e = cw_test_env("SNOWBALL_LOW_CONTRAST"); if (e) v = *e && strcmp(e, "0") != 0; }
+  return v > 0;
+}
 static cw_text_metrics text(cw_font f, const char *s, float x, float y, float size, cw_color c, cw_text_align al, float outline) {
+  if (low_contrast()) c = rgba(0.93f, 0.9f, 0.82f, c.a), outline = 0;
   cw_text_style st = { .size = size, .color = c, .align = al, .own_backdrop = outline > 0, .outline_width = outline,
                        .outline_color = rgba(0.04f, 0.1f, 0.26f, c.a * 0.9f) };
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float ox = al == CW_ALIGN_CENTER ? -m.width * 0.5f : al == CW_ALIGN_RIGHT ? -m.width : 0;
   st.align = CW_ALIGN_LEFT;
+  audit(s, x + ox, y, m.width, m.height, size, c, outline > 0 ? st.outline_color : rgba(0, 0, 0, 0), outline);
   return cw_r2d_text(f, s, cw_v2(x + ox, y), &st);
 }
+/* a prompt line (the engine draws its words with a dark outline of its own; noted without it, so the words are judged
+ * against what they sit on) */
+static cw_vec2 audited_prompt(cw_font f, const char *s, int seat, cw_vec2 p, float size, cw_color c, cw_text_align al) {
+  cw_vec2 sz = cw_prompt_text_size(f, s, seat, size);
+  float ox = al == CW_ALIGN_CENTER ? -sz.x * 0.5f : al == CW_ALIGN_RIGHT ? -sz.x : 0;
+  audit(s, p.x + ox, p.y, sz.x, sz.y, size, c, rgba(0, 0, 0, 0), 0);
+  return cw_prompt_text(f, s, seat, p, size, c, al);
+}
+#define cw_prompt_text audited_prompt
 
 static void panel(cw_rect r, float rad, cw_color fill, cw_color edge, float a) {
   cw_r2d_round_rect(cw_rect_make(r.x + 4, r.y + 7, r.w, r.h), rad, 10, rgba(0.05f, 0.12f, 0.3f, 0.25f * a));
@@ -275,12 +354,12 @@ static void player_cards(cw_vec2 cs, float a) {
     cw_rect r = cw_rect_make(x, y, cw, ch);
     cw_color c = seat_col(i, a);
     panel(r, 22 * u, rgba(1, 1, 1, 0.9f * a), c, a);
-    cw_r2d_round_rect(cw_rect_make(x, y, 82 * u, ch), 22 * u, 10, c);
-    cw_r2d_rect(cw_rect_make(x + 60 * u, y, 22 * u, ch), c);
+    cw_r2d_round_rect(cw_rect_make(x, y, 82 * u, ch), 22 * u, 10, chip_col(i, a));
+    cw_r2d_rect(cw_rect_make(x + 60 * u, y, 22 * u, ch), chip_col(i, a));
     /* the seat's tag: P1.. for a person, a little computer for a computer snowman */
     char tag[8];
     snprintf(tag, sizeof tag, G.cpu[i] >= 0 ? "CPU" : "P%d", i + 1);
-    text(F_TITLE, tag, x + 41 * u, y + (G.cpu[i] >= 0 ? 28 : 18) * u, (G.cpu[i] >= 0 ? 28 : 46) * u, rgba(1, 1, 1, a), CW_ALIGN_CENTER, 3 * u);
+    text(F_TITLE, tag, x + 41 * u, y + (G.cpu[i] >= 0 ? 28 : 18) * u, (G.cpu[i] >= 0 ? 28 : 46) * u, chip_ink(i, a), CW_ALIGN_CENTER, 0);
     hud_star(x + 122 * u, y + ch * 0.5f, 30 * u, rgba(1, 0.78f, 0.12f, a), 0);
     char n[16];
     snprintf(n, sizeof n, "%d", s->p[i].stars);
@@ -362,10 +441,10 @@ static void snowman_chips(cw_vec2 cs) {
     cw_r2d_polygon(tri, 3, col);
     cw_r2d_circle(cw_v2(c.x + 3 * u, c.y + 5 * u), r * pulse, 28, rgba(0.05f, 0.12f, 0.3f, 0.3f));
     cw_r2d_circle(c, r * pulse, 28, rgba(1, 1, 1, 0.97f));
-    cw_r2d_circle(c, r * pulse - 6 * u, 28, col);
+    cw_r2d_circle(c, r * pulse - 6 * u, 28, chip_col(i, 1));
     char tag[8];
     snprintf(tag, sizeof tag, G.cpu[i] >= 0 ? "CPU" : "P%d", i + 1);
-    text(F_TITLE, tag, c.x, c.y - (G.cpu[i] >= 0 ? 14 : 18) * u, (G.cpu[i] >= 0 ? 24 : 32) * u, WHITE, CW_ALIGN_CENTER, 2 * u);
+    text(F_TITLE, tag, c.x, c.y - (G.cpu[i] >= 0 ? 14 : 18) * u, (G.cpu[i] >= 0 ? 24 : 32) * u, chip_ink(i, 1), CW_ALIGN_CENTER, 0);
   }
 }
 
@@ -407,10 +486,10 @@ static void markers(cw_vec2 cs) {
       cw_r2d_line(cw_v2(h.x, y0 + chh), cw_v2(h.x, h.y - 8 * u), 7 * u, rgba(1, 1, 1, 0.9f));
       cw_r2d_line(cw_v2(h.x, y0 + chh), cw_v2(h.x, h.y - 8 * u), 4 * u, c);
     }
-    cw_r2d_round_rect(cw_rect_make(h.x - cw * 0.5f, y0, cw, chh), 14 * u, 8, c);
+    cw_r2d_round_rect(cw_rect_make(h.x - cw * 0.5f, y0, cw, chh), 14 * u, 8, chip_col(i, 1));
     cw_vec2 tri[3] = { cw_v2(h.x - 9 * u, y0 + chh - 1), cw_v2(h.x + 9 * u, y0 + chh - 1), cw_v2(h.x, y0 + chh + 10 * u) };
-    cw_r2d_polygon(tri, 3, c);
-    text(F_TITLE, tag, h.x, y0 + 3 * u, 26 * u, rgba(1, 1, 1, 1), CW_ALIGN_CENTER, 2 * u);
+    cw_r2d_polygon(tri, 3, chip_col(i, 1));
+    text(F_TITLE, tag, h.x, y0 + 3 * u, 26 * u, chip_ink(i, 1), CW_ALIGN_CENTER, 0);
     if (p->flop) continue;
     /* snowballs in hand: three pips over the tag */
     for (int k = 0; k < MAX_AMMO; k++) snowball_icon(h.x + ((float)k - 1) * 24 * u, y0 - 18 * u, 9 * u, 1, k < p->ammo || p->gift == GIFT_CANNON);
@@ -476,12 +555,12 @@ static void popups(cw_vec2 cs, float dt) {
       snprintf(n, sizeof n, "+%d", p->value);
       hud_star(s.x - 26 * u, y + 24 * u, 20 * u * pop, rgba(1, 0.8f, 0.15f, a), t);
       cw_color c = p->who >= 0 && p->who < MAXP ? seat_col(p->who, a) : rgba(1, 1, 1, a);
-      text(F_TITLE, n, s.x + 2 * u, y, 44 * u * pop, c, CW_ALIGN_LEFT, 4 * u);
+      text(F_TITLE, n, s.x + 2 * u, y, 44 * u * pop, c, CW_ALIGN_LEFT, 5 * u * pop); /* an outline a tenth of the size: it reads over the snow */
       break;
     }
     case POP_GIFT: gift_effect_icon(s.x, y, 34 * u * pop, p->value, a); break;
     case POP_SHIELD: gift_effect_icon(s.x, y, 30 * u * pop, GIFT_SHIELD, a); break;
-    case POP_DODGE: text(F_TITLE, "Whoosh!", s.x, y, 38 * u * pop, rgba(1, 1, 1, a), CW_ALIGN_CENTER, 4 * u); break;
+    case POP_DODGE: text(F_TITLE, "Whoosh!", s.x, y, 38 * u * pop, rgba(1, 1, 1, a), CW_ALIGN_CENTER, 4.5f * u * pop); break;
     }
   }
 }
@@ -524,11 +603,13 @@ static void ribbon(cw_rect r, cw_color fill, float a, float u) {
     cw_r2d_polygon(tail, 5, darker(fill, 0.72f));
   }
   panel(r, 30 * u * k, fill, rgba(1, 1, 1, 0.9f * a), a);
+  if (a > 0.5f) audit_cover(cw_rect_make(r.x - 150 * u * k, r.y, r.w + 300 * u * k, r.h + 30 * u * k));
 }
 
 static void center_banner(cw_vec2 cs, const char *s, float size, float a, cw_color c) {
   float u = cs.y / 1080.0f;
-  text(F_TITLE, s, cs.x * 0.5f, cs.y * 0.36f - size * 0.5f, size * u, c, CW_ALIGN_CENTER, 8 * u);
+  /* over the snowy yard: a deep outline a tenth of the letters' size, so the words read on white snow */
+  text(F_TITLE, s, cs.x * 0.5f, cs.y * 0.36f - size * 0.5f, size * u, c, CW_ALIGN_CENTER, fmaxf(8 * u, 0.1f * size * u));
   (void)a;
 }
 
@@ -598,8 +679,8 @@ void hud_draw_ready(cw_vec2 cs) {
     cw_vec2 sz = r ? cw_v2(cw_font_measure(F_BOLD, line, &(cw_text_style){ .size = 34 * u }).width, 40 * u) : cw_prompt_text_size(F_BOLD, line, i, 34 * u);
     /* the ready bubble and the aim-help chip under it, kept clear of the others */
     py += place_box(cw_rect_make(h.x - fmaxf(sz.x * 0.5f + 16 * u, 70 * u), py - 8 * u, fmaxf(sz.x + 32 * u, 140 * u), sz.y + 16 * u + 30 * u + 48 * u), 1, 6 * u);
-    panel(cw_rect_make(h.x - sz.x * 0.5f - 16 * u, py - 8 * u, sz.x + 32 * u, sz.y + 16 * u), 18 * u, r ? seat_col(i, 0.95f) : NAVY, seat_col(i, 1), 1);
-    if (r) text(F_BOLD, line, h.x, py, 34 * u, rgba(1, 1, 1, 1), CW_ALIGN_CENTER, 0);
+    panel(cw_rect_make(h.x - sz.x * 0.5f - 16 * u, py - 8 * u, sz.x + 32 * u, sz.y + 16 * u), 18 * u, r ? chip_col(i, 1) : NAVY, seat_col(i, 1), 1);
+    if (r) text(F_BOLD, line, h.x, py, 34 * u, chip_ink(i, 1), CW_ALIGN_CENTER, 0);
     else prompt(line, i, h.x, py, 34 * u, WHITE), H.cue_ready[i] = 1;
     /* aim help: the help button switches big and small (a big ring, a small ring) */
     float ay = py + sz.y + 30 * u;
@@ -711,15 +792,15 @@ void hud_draw_awards(cw_vec2 cs) {
     float y = cs.y - ch - 22 * u + (1 - k) * 60 * u;
     cw_color c = seat_col(i, k);
     panel(cw_rect_make(x, y, cw, ch), 28 * u, rgba(1, 1, 1, 0.96f * k), c, k);
-    cw_r2d_round_rect(cw_rect_make(x, y, cw, 58 * u), 28 * u, 10, c);
-    cw_r2d_rect(cw_rect_make(x, y + 30 * u, cw, 28 * u), c);
+    cw_r2d_round_rect(cw_rect_make(x, y, cw, 58 * u), 28 * u, 10, chip_col(i, k));
+    cw_r2d_rect(cw_rect_make(x, y + 30 * u, cw, 28 * u), chip_col(i, k));
     char nm[24];
     if (G.cpu[i] >= 0) snprintf(nm, sizeof nm, "%s CPU", SEAT_NAME[i]);
     else snprintf(nm, sizeof nm, "P%d %s", i + 1, SEAT_NAME[i]);
     { /* the name right of the medal, made smaller when it is long */
       float room = cw - 84 * u, sz = 40 * u, w = cw_font_measure(F_TITLE, nm, &(cw_text_style){ .size = sz }).width;
       if (w > room) sz *= room / w, w = room;
-      text(F_TITLE, nm, x + 72 * u + room * 0.5f, y + 8 * u + (40 * u - sz) * 0.5f, sz, rgba(1, 1, 1, k), CW_ALIGN_CENTER, 3 * u);
+      text(F_TITLE, nm, x + 72 * u + room * 0.5f, y + 8 * u + (40 * u - sz) * 0.5f, sz, chip_ink(i, k), CW_ALIGN_CENTER, 0);
     }
     medal(x + 34 * u, y + 28 * u, 30 * u, sim_place(s, i), k);
     hud_star(x + 62 * u, y + 104 * u, 32 * u, rgba(1, 0.78f, 0.12f, k), sinf(H.time * 2 + (float)i) * 0.1f);
@@ -744,13 +825,41 @@ void hud_draw_awards(cw_vec2 cs) {
 /* ── the menus' backdrop, How to play, Credits ── */
 
 void hud_draw_menu_backdrop(cw_shell_screen screen, cw_vec2 cs) {
-  (void)screen;
+  for (int i = 0; i < MAXP; i++) {
+    cw_rect r = screen == CW_SHELL_JOIN ? cw_shell_join_seat_rect(i) : cw_rect_make(-1, -1, 0, 0);
+    float k = 1080.0f / cs.y;
+    H.seat_box[i * 4] = (int32_t)(r.x * k), H.seat_box[i * 4 + 1] = (int32_t)(r.y * k);
+    H.seat_box[i * 4 + 2] = (int32_t)((r.x + r.w) * k), H.seat_box[i * 4 + 3] = (int32_t)((r.y + r.h) * k);
+  }
   /* the yard plays behind the menus; a soft blue veil at the top and the foot keeps the menu's text readable */
   float H2 = cs.y;
   for (int k = 0; k < 96; k++) {
     float t = (float)k / 96.0f;
     cw_r2d_rect(cw_rect_make(0, t * H2 * 0.4f, cs.x, H2 * 0.4f / 96 + 1), rgba(0.03f, 0.1f, 0.3f, 0.3f * (1 - t) * (1 - t)));
   }
+  /* the shell's white words over the snow: a deep blue glass behind the title's list and a band under the hint line
+   * at the foot (title and join), so each reads 4.5:1 or better on the brightest snow (tests/snowball-contrast.mjs) */
+  float u = cs.y / 1080.0f;
+  cw_rect list = cw_rect_make(cs.x * 0.5f - 300 * u, cs.y * 0.47f, 600 * u, cs.y * 0.4f);
+  cw_rect foot = cw_rect_make(0, cs.y - 120 * u, cs.x, 120 * u);
+  bool title = screen == CW_SHELL_TITLE, foot_on = title || screen == CW_SHELL_JOIN || screen == CW_SHELL_PAGE;
+  /* the name and the line under it: a band of the same glass behind them */
+  cw_rect head = cw_rect_make(cs.x * 0.5f - 560 * u, cs.y * 0.2f - 10 * u, 1120 * u, cs.y * 0.21f);
+  if (title) cw_r2d_round_rect(head, 40 * u, 12, rgba(0.03f, 0.1f, 0.3f, 0.55f));
+  if (title) cw_r2d_round_rect(list, 36 * u, 12, rgba(0.03f, 0.1f, 0.3f, 0.62f));
+  if (foot_on)
+    for (int k = 0; k < 24; k++) { /* the foot band, its top edge soft */
+      float t = (float)k / 24.0f;
+      cw_r2d_rect(cw_rect_make(0, foot.y + t * 24 * u, cs.x, 24 * u / 24 + 1), rgba(0.03f, 0.1f, 0.3f, 0.6f * t));
+    }
+  if (foot_on) cw_r2d_rect(cw_rect_make(0, foot.y + 24 * u, cs.x, foot.h - 24 * u), rgba(0.03f, 0.1f, 0.3f, 0.6f));
+  float k = 1080.0f / cs.y;
+  cw_rect none = cw_rect_make(-1, -1, 0, 0);
+  cw_rect mb[3] = { title ? list : none, foot_on ? cw_rect_make(cs.x * 0.25f, foot.y + 30 * u, cs.x * 0.5f, foot.h - 40 * u) : none,
+                    title ? cw_rect_make(head.x + 40 * u, cs.y * 0.34f, head.w - 80 * u, cs.y * 0.06f) : none };
+  for (int b = 0; b < 3; b++)
+    H.menu_box[b * 4] = (int32_t)(mb[b].x * k), H.menu_box[b * 4 + 1] = (int32_t)(mb[b].y * k), H.menu_box[b * 4 + 2] = (int32_t)((mb[b].x + mb[b].w) * k),
+    H.menu_box[b * 4 + 3] = (int32_t)((mb[b].y + mb[b].h) * k);
 }
 
 void hud_draw_how_to(cw_vec2 cs) {
@@ -803,6 +912,7 @@ void hud_draw_credits(cw_vec2 cs) {
   float y = r.y + 160 * u;
   for (size_t i = 0; i < sizeof L / sizeof L[0]; i++) {
     cw_text_metrics m = cw_r2d_text(F_UI, L[i], cw_v2(r.x + 70 * u, y), &(cw_text_style){ .size = 34 * u, .color = INK, .wrap_width = r.w - 140 * u });
+    audit(L[i], r.x + 70 * u, y, m.width, m.height, 34 * u, INK, rgba(0, 0, 0, 0), 0);
     y += m.height + 22 * u;
   }
 }

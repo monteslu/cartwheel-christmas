@@ -7,7 +7,10 @@
  *   snowball_auto plays itself: computer snowmen in every seat, round after round.
  * Test switches (cw_test_env): SNOWBALL_SEATS=p,c0,c0,c0 starts from the title with those seats (p a person on the
  * next pad, c0..c2 a computer snowman); SNOWBALL_NO_HUD=1 draws the yard alone (art); SNOWBALL_COVER=ex,ey,ez,tx,ty,tz[,fov]
- * puts the camera there (art); SNOWBALL_CAM_FAR=<m> the round camera's widest view and SNOWBALL_NO_LEASH=1 lets the snowmen walk apart freely (the framing check's control); SNOWBALL_ROUND=<seconds> sets the round's length; SNOWBALL_SEED=<n> the round's seed. */
+ * puts the camera there (art); SNOWBALL_CAM_FAR=<m> the round camera's widest view and SNOWBALL_NO_LEASH=1 lets the snowmen walk apart freely (the framing check's control); SNOWBALL_ROUND=<seconds> sets the round's length; SNOWBALL_SEED=<n> the round's seed;
+ * SNOWBALL_ALONE=1 leaves the join screen's seats empty on a first run and lets a round start with fewer than
+ * three snowmen (0.6.0's empty yard: the solo gate's control); SNOWBALL_OLD_THROW=1 the
+ * 0.6.0 throw and its look (the throw gate's control). */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,7 +37,9 @@
 
 enum { M_TITLE, M_READY, M_PLAY, M_AWARDS };
 
-typedef struct save_data { uint8_t aim_small[MAXP]; int32_t rounds, best_stars; } save_data;
+/* seats_set: the join screen's seats have had their first-run default (the computer snowmen below); a save from before
+ * it reads 0 here (the shell keeps the bytes a struct shares with a longer one and zeros the rest) */
+typedef struct save_data { uint8_t aim_small[MAXP]; int32_t rounds, best_stars; uint8_t seats_set, pad_[3]; } save_data;
 
 game_view G;
 static cw_action A_MOVE[4], A_AIM[4], A_THROW, A_SLIDE, A_HELP;
@@ -44,6 +49,7 @@ static const char *const ROUND_CHOICES[] = { "Short (1 min)", "Normal (1.5 min)"
 static const cw_shell_setting SETTINGS[] = { { .label = "Round", .key = "round", .value = &round_choice, .choices = ROUND_CHOICES, .count = 3 } };
 
 static save_data *save(void) { return (save_data *)cw_shell_game_save(); }
+static void default_seats(void);
 
 static uint32_t next_seed(void) {
   const char *v = cw_test_env("SNOWBALL_SEED");
@@ -71,6 +77,7 @@ static void new_round(bool ready_card) {
   }
   G.S.hold = ready_card;
   { const char *v = cw_test_env("SNOWBALL_NO_LEASH"); G.S.no_leash = v && *v && strcmp(v, "0") != 0; }
+  { const char *v = cw_test_env("SNOWBALL_OLD_THROW"); G.S.old_throw = v && *v && strcmp(v, "0") != 0; }
   G.P = G.S;
   G.mode = ready_card ? M_READY : M_PLAY;
   G.mode_ticks = 0;
@@ -79,6 +86,15 @@ static void new_round(bool ready_card) {
   hud_reset();
 }
 
+/* a snowball fight needs somebody to throw at: a round never starts with fewer than MIN_SNOWMEN snowmen. When the
+ * seats the join screen sent are fewer (a person alone who turned the computer seats off), Easy computer snowmen
+ * fill the next seats for the round. SNOWBALL_ALONE=1 (a test switch, the solo gate's control) lets a round start
+ * with the seats as they came. */
+#define MIN_SNOWMEN 3
+static bool alone_test(void) {
+  const char *v = cw_test_env("SNOWBALL_ALONE");
+  return v && *v && strcmp(v, "0") != 0;
+}
 static void start(int players, void *u) {
   (void)u;
   G.players = players > MAXP ? MAXP : players;
@@ -87,6 +103,9 @@ static void start(int players, void *u) {
     G.cpu[i] = cw_shell_seat_cpu(i, &lv) ? (int)lv : -1;
     G.human[i] = G.cpu[i] < 0;
   }
+  if (!alone_test())
+    while (G.players < MIN_SNOWMEN) G.cpu[G.players] = CW_SHELL_CPU_EASY, G.human[G.players] = false, G.players++;
+  for (int i = G.players; i < MAXP; i++) G.cpu[i] = -1, G.human[i] = false;
 #ifdef SNOWBALL_AUTOPILOT
   new_round(false);
 #else
@@ -157,6 +176,9 @@ static int parse_seats(const char *v, int seats[MAXP]) {
 static void menu_update(cw_shell_screen screen, void *u) {
   (void)u;
   hud_cover_hook();
+  /* the first-run seats, once a test's switches have had their chance to arrive (from frame 2) and before the join
+   * screen first opens (it opens from the title) */
+  if (screen == CW_SHELL_TITLE && cw_frame_index() >= 4) default_seats();
   if (screen == CW_SHELL_TITLE || screen == CW_SHELL_JOIN || screen == CW_SHELL_PAGE) {
     if (!G.started_by_test && screen == CW_SHELL_TITLE) {
       const char *v = cw_test_env("SNOWBALL_SEATS");
@@ -295,13 +317,15 @@ static void render(void *u, double alpha) {
   (void)u, (void)alpha;
   cw_r2d_begin(&(cw_r2d_pass_desc){ .clear = false });
   cw_vec2 cs = cw_r2d_canvas_size();
+  hud_audit_begin(cs);
   if (cw_shell_hud_shown() && !hud_hidden()) {
     if (G.mode == M_READY) hud_draw_ready(cs);
     else if (G.mode == M_PLAY) hud_draw_play(cs);
     else if (G.mode == M_AWARDS) hud_draw_awards(cs);
   }
   cw_r2d_end();
-  cw_shell_draw();
+  cw_shell_draw(); /* the menus' backdrop and the title's pages (hud.c) are noted too */
+  hud_audit_end();
 }
 
 static void draw_background(cw_shell_screen screen, cw_vec2 canvas, void *u) {
@@ -319,6 +343,35 @@ static bool warmup(void *u) {
   (void)u;
   hud_warmup();
   return true;
+}
+
+/* The first time the game runs, the join screen's other three seats hold Easy computer snowmen, so a child who joins
+ * alone and presses Start plays against three snowmen; a person who joins takes one over, and up / down on a seat
+ * turns it off or changes its level (the shell keeps the choice for next time). The shell has no call for a default
+ * seat setup, so this writes its saved join setup (shell_save.seats in the engine's src/shell/shell.c: three bits a
+ * seat, 0 empty, 1 a hot seat, 2 + the level a computer) once, after checking the block is the layout it expects
+ * (the magic "WSHL" and shell save version 1); any other layout stops the game here rather than guess. */
+#define SHELL_SAVE_MAGIC 0x4c485357u
+#define SHELL_SAVE_SEATS 26 /* offsetof(shell_save, seats) */
+static void default_seats(void) {
+  static bool done;
+  if (done) return;
+  done = true;
+  bool alone = alone_test();
+  if (save()->seats_set && !alone) return;
+  uint8_t *b = (uint8_t *)cw_shell_save_region();
+  uint32_t magic;
+  uint16_t version;
+  memcpy(&magic, b, 4), memcpy(&version, b + 4, 2);
+  if (magic != SHELL_SAVE_MAGIC || version != 1 || (uint8_t *)cw_shell_game_save() != b + SHELL_SAVE_SEATS + 6)
+    CW_FATAL("snowball: the shell's save block is not the layout default_seats knows (magic %08x, version %u)", magic, version);
+  uint32_t w = (uint32_t)b[SHELL_SAVE_SEATS] | (uint32_t)b[SHELL_SAVE_SEATS + 1] << 8 | (uint32_t)b[SHELL_SAVE_SEATS + 2] << 16;
+  for (int s = 1; s < MAXP; s++)
+    if (alone) w &= ~(7u << (3 * s)); /* the control: 0.6.0's first run, every seat empty (a host may keep the save) */
+    else if (((w >> (3 * s)) & 7u) == 0) w |= (2u + CW_SHELL_CPU_EASY) << (3 * s);
+  for (int i = 0; i < 3; i++) b[SHELL_SAVE_SEATS + i] = (uint8_t)(w >> (8 * i));
+  save()->seats_set = !alone;
+  cw_shell_save_commit();
 }
 
 static void init(void *u) {
@@ -366,6 +419,7 @@ static void init(void *u) {
   cw_debug_i32("fx.rumbles", &g_fx_rumbles);
   cw_debug_i32("fx.flash_max", &g_fx_flash_max);
   hud_debug_fields();
+  world_debug_fields();
 }
 
 cw_app_desc cw_main(int argc, char **argv) {

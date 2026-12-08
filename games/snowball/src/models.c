@@ -1056,3 +1056,41 @@ t3_object *model_yard_fir_skirt(float radius, int seed) {
   add_mesh(g, &b, M.brick_snow, false);
   return g;
 }
+
+/* the snowball's soft shadow on the snow straight under it (it says how high the ball is), and the puffs of powder it
+ * trails: unit size, scaled per instance (world.c draws them instanced) */
+static t3_object *soft_mesh(mb *b, t3_material *m) {
+  t3_object *g = group(NULL, 0, 0, 0);
+  t3_geometry *geo = mb_geometry(b, false);
+  mb_free(b);
+  t3_mesh *me = t3_mesh_new(geo, m);
+  t3_object_add(g, &me->base);
+  t3_release(me), t3_release(geo), t3_release(m);
+  return g;
+}
+t3_object *model_ball_shadow(void) {
+  mb b;
+  mb_init(&b);
+  b.r = b.g = b.b = 1;
+  int c = mb_vertex(&b, 0, 0, 0, 0, 1, 0, 0.5f, 0.5f);
+  for (int i = 0; i <= 20; i++) {
+    float a = (float)i / 20 * 2 * PI_F;
+    mb_vertex(&b, cosf(a) * 0.5f, 0, sinf(a) * 0.5f, 0, 1, 0, 0, 0);
+  }
+  for (int i = 0; i < 20; i++) mb_tri(&b, c, c + 2 + i, c + 1 + i);
+  t3_material *m = t3_mesh_basic_material_new(0xffffff);
+  m->color = (t3_color){ 0.12f, 0.16f, 0.3f };
+  m->transparent = true;
+  m->opacity = 0.42f;
+  m->depth_write = false;
+  return soft_mesh(&b, m);
+}
+t3_object *model_trail_puff(void) {
+  mb b;
+  mb_init(&b);
+  b.r = b.g = b.b = 1;
+  mb_lumpy(&b, 0.5f, 0.1f, 2, 811, 12, 0, SNOW_SHADE);
+  t3_material *m = clear_mat(0.93f, 0.96f, 1.0f, 1);
+  m->opacity = 0.55f;
+  return soft_mesh(&b, m);
+}
