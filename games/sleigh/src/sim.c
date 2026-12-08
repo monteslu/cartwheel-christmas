@@ -61,9 +61,9 @@ static void add_tree(sl_world *w, float x, float z, float scale, int kind) {
   if (w->ntrees >= SL_MAX_TREES) return;
   sl_tree *t = &w->trees[w->ntrees++];
   t->x = x, t->z = z, t->scale = scale, t->kind = kind, t->lit = 0;
-  /* the top of the green, as the models are built (pine_tiers in models.py): base + h * 0.88 + h * 0.36 * 0.65 */
-  float h = kind == TREE_BIG ? 11.0f : kind == TREE_TALL ? 9.0f : 4.5f;
-  t->top_y = (0.6f + h * 0.88f + h * 0.36f * 0.65f) * scale;
+  /* the apex of the top tier, as the models are built (pine_tiers in models.py) */
+  float h = kind == TREE_BIG ? 11.0f : kind == TREE_TALL ? 9.0f : 4.5f, tiers = kind == TREE_PINE ? 5.0f : 7.0f, f = (tiers - 1) / tiers;
+  t->top_y = (0.6f + h * f * 0.88f + h * 0.36f * (1 - f * 0.35f)) * scale;
 }
 
 void sl_start(sl_world *w, int street, int players, uint32_t seed, int friendly, int help) {
@@ -73,7 +73,7 @@ void sl_start(sl_world *w, int street, int players, uint32_t seed, int friendly,
   w->street = street, w->seed = (int)seed, w->players = players, w->friendly = friendly, w->help = help;
   w->rng = seed * 2654435761u + (uint32_t)street * 97u + 1u;
   w->speed = d->speed;
-  float x = 30.0f; /* the first house enters from the right after a moment of flying */
+  float x = 20.0f; /* the first house enters from the right after a moment of flying */
   int big_at = d->big_tree ? d->houses / 2 : -1, prev = -1, tall_left = d->tall, stock_left = d->stockings;
   for (int i = 0; i < d->houses && i < SL_MAX_HOUSES; i++) {
     int kind;
@@ -396,7 +396,7 @@ static void move_sleigh(sl_world *w, int p, const sl_input *in) {
   for (int i = 0; i < w->ntrees; i++) {
     sl_tree *t = &w->trees[i];
     if (t->kind == TREE_BIG && !t->lit) {
-      float sx = t->x, sy = t->top_y + 0.9f;
+      float sx = t->x, sy = t->top_y + 0.7f;
       if (overlap(x0, x1, y0, y1, sx - 1.3f, sx + 1.3f, sy - 1.2f, sy + 1.2f)) {
         t->lit = 1;
         s->score += 5, w->team_score += 5;
@@ -530,7 +530,8 @@ sl_input sl_cpu(sl_world *w, int p) {
       s->react = lv == 0 ? 22 : lv == 1 ? 11 : 4;
     }
   }
-  float want_y = lv == 0 ? 16.0f : lv == 1 ? 13.5f : 12.0f;
+  /* each helper keeps its own height, so a team of them spreads over the sky instead of piling up */
+  float want_y = (lv == 0 ? 15.0f : lv == 1 ? 13.5f : 12.5f) + 1.6f * (float)(p % 4) - 2.0f;
   /* keep away from geese, clouds and the tall trees ahead */
   for (int i = 0; i < w->ngeese; i++) {
     const sl_goose *g = &w->geese[i];
@@ -542,7 +543,7 @@ sl_input sl_cpu(sl_world *w, int p) {
   }
   for (int i = 0; i < w->ntrees; i++) {
     const sl_tree *t = &w->trees[i];
-    if (t->kind != TREE_PINE && t->x > wx - 3 && t->x < wx + 12) want_y = fmaxf(want_y, t->top_y + (t->kind == TREE_BIG && !t->lit ? 0.0f : 0.6f));
+    if (t->kind != TREE_PINE && t->x > wx - 3 && t->x < wx + 12) want_y = fmaxf(want_y, t->top_y + (t->kind == TREE_BIG && !t->lit && p == 0 ? 0.0f : 0.9f + 1.5f * (float)(p % 4)));
   }
   want_y = clampf(want_y, SL_Y_MIN + 0.3f, SL_Y_MAX - 0.3f);
   in.my = clampf((want_y - s->sy) * 0.6f, -1, 1);

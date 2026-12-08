@@ -699,7 +699,9 @@ def pine_tiers(r0, h, tiers, cx=0, cy=0, base=0.6, bulbs=False, name="pine"):
             bm.faces.new((inner, rim[(i + 1) % seg], rim[i]))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         objs.append(obj_from_bm(name + "tier", bm, green, True))
-        # snow resting on the upper part of the tier
+        # snow resting on the upper part of the tier (none on the top tier of a decorated tree: its star sits there)
+        if bulbs and t == tiers - 1:
+            continue
         bm = bmesh.new()
         sa = bm.verts.new((cx, cy, z + th + 0.04))
         srim = []
@@ -723,7 +725,8 @@ def pine_tiers(r0, h, tiers, cx=0, cy=0, base=0.6, bulbs=False, name="pine"):
                 rr = r * 0.8
                 orn = mat("Orn%d" % (i % 3), srgb([0xD32F3A, 0xE8B64A, 0x3F6FD8][i % 3]), 0.25, 0.6)
                 objs.append(sphere("orn", (cx + rr * math.cos(a), cy + rr * math.sin(a), z + th * 0.18), 0.12 * max(1, r0 / 2.5), orn, seg=10, rings=8))
-    return objs, base + h * 0.88 + h * 0.36 * 0.65
+    f = (tiers - 1) / tiers  # the top tier's apex
+    return objs, base + h * f * 0.88 + h * 0.36 * (1 - f * 0.35)
 
 
 def star_mesh(name, c, r, m, depth=0.12, rot=(0, 0, 0)):
@@ -747,8 +750,8 @@ def pine(name, r0=1.4, h=4.5, tiers=5):
 def big_tree(name):
     reset()
     objs, top = pine_tiers(3.4, 11.0, 7, bulbs=True)
-    star = star_mesh("star", (0, 0, top + 0.6), 0.8, mat("StarGold", srgb(0xFFD86B), 0.3, 0.5, srgb(0xFFC94A), 3.0), 0.25)
-    empty("TreeStar", (0, 0, top + 0.6))
+    star = star_mesh("star", (0, 0, top + 0.7), 0.8, mat("StarGold", srgb(0xFFD86B), 0.3, 0.5, srgb(0xFFC94A), 3.0), 0.25)
+    empty("TreeStar", (0, 0, top + 0.7))
     # a ring of presents around the foot and a low fence
     for i in range(6):
         a = 2 * math.pi * i / 6 + 0.3

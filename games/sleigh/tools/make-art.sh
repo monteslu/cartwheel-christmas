@@ -3,7 +3,7 @@
 # (scripts/romdev-shot.mjs; no native game runs for the art), inside the GPU suite lock.
 #   - the key frame: four sleighs over a lit Town Square, the HUD and the markers hidden (`art 2`), a camera brought in
 #     close on the sleighs (`artcam`), 3840x2160: the cover (its middle cropped to 2:3), the background and the title
-#   - the icon: a close frame of one sleigh and its reindeer, cropped square
+#   - the icon: the red sleigh and its reindeer, cropped square from the key frame
 #   - the screenshots: whole frames as a player sees them, HUD and all, on four streets
 #   - the logo: the game's name set in its own font (Fredoka, assets/fonts) with a star
 #   - docs/screenshots/sleigh.jpg (1600x900) for the README
@@ -25,9 +25,6 @@ if [ "${1:-}" != --compose-only ]; then
   # the key frame (cover, background, title)
   shot "${SLEIGH_ART_KEY:-1640}" "$OUT/key.png" --size 3840x2160 --cmd "art 2" --cmd "artcam ${SLEIGH_ART_CAM:--2 15 20 -1.5 11.5 0}" \
     $SEATS SLEIGH_SEED=5 SLEIGH_STREET=3
-  # the icon: one sleigh close up
-  shot "${SLEIGH_ART_ICON:-700}" "$OUT/icon.png" --size 2880x1620 --cmd "art 2" --cmd "artcam ${SLEIGH_ART_ICON_CAM:--4 15 9 -4 13.5 0}" \
-    SLEIGH_SEATS=c1 SLEIGH_SEED=3 SLEIGH_STREET=0
   # screenshots as a player sees them
   shot 1500 "$OUT/shot-1.png" $SEATS SLEIGH_SEED=3 SLEIGH_STREET=0
   shot 1900 "$OUT/shot-2.png" $SEATS SLEIGH_SEED=5 SLEIGH_STREET=3
@@ -41,9 +38,9 @@ convert -size 2400x600 xc:none -font "$FONT" -pointsize 300 -gravity center \
   \( +clone -background '#FFC94A' -shadow 70x14+0+0 \) +swap -background none -layers merge +repage "$ART/logo.png"
 convert "$OUT/key.png" -resize 1920x1080! -quality 90 "$ART/background.jpg"
 convert "$OUT/key.png" -resize 1920x1080! \( "$ART/logo.png" -resize 1300x \) -gravity north -geometry +0+70 -composite -quality 90 "$ART/title.jpg"
-convert "$OUT/key.png" -gravity center -crop 1440x2160+0+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
+convert "$OUT/key.png" -crop 1440x2160+${SLEIGH_ART_COVER_X:-1470}+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
-convert "$OUT/icon.png" -gravity center -crop 1300x1300+0+0 +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/key.png" -crop ${SLEIGH_ART_ICON_CROP:-960x960+1770+450} +repage -resize 512x512! "$ART/icon.png"
 for i in 1 2 3 4; do convert "$OUT/shot-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$i.jpg"; done
 convert "$OUT/shot-2.png" -resize 1600x900! -quality 85 "$ROOT/docs/screenshots/sleigh.jpg"
 cat > "$ART/art.json" <<'EOF'

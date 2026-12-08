@@ -33,7 +33,7 @@ for (const gpu of gpusArg(process.argv)) {
       await call('loadMedia', { platform: 'wasmcart', path: cartPath('sleigh_auto'), wgpu: gpu === 'webgpu', gpuPower: 'low-power', deterministicSeed: 3,
         firstCommand: `env ${Object.entries(ENV).map(([k, v]) => `${k}=${v}`).join(' ')}` }, session);
       const looks = control ? [{ frame: 1300, commands: ['flash_strobe glow'] }] : [];
-      const s = await call('input', { op: 'sequence', steps: [{ input: { ports: [{}] }, frames: 1600 }], looks,
+      const s = await call('input', { op: 'sequence', steps: [{ input: { ports: [{}] }, frames: 1600 }], ...(looks.length ? { looks } : {}),
         fields: ['fl.glow_flashes', 'fl.glow_peak', 'fl.tree_flashes', 'fl.pop_flashes', 'fl.pop_peak', 'sl.lit'] }, session);
       const f = s.fields;
       const worst = Math.max(f['fl.glow_flashes'], f['fl.tree_flashes'], f['fl.pop_flashes']);

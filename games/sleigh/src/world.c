@@ -649,7 +649,7 @@ void world_build(const sl_world *w) {
     const sl_tree *t = &w->trees[i];
     int model = t->kind == TREE_BIG ? M_BIG_TREE : t->kind == TREE_TALL ? M_PINE_TALL : M_PINE;
     swap_ctx own = { 0 };
-    t3_object *o = place(S, model, t->x, 0, t->z, t->x * 0.37f, t->scale, NULL, 0, t->kind == TREE_BIG ? &own : NULL);
+    t3_object *o = place(S, model, t->x, 0, t->z, t->kind == TREE_BIG ? 0.0f : t->x * 0.37f, t->scale, NULL, 0, t->kind == TREE_BIG ? &own : NULL);
     V.trees[i] = o;
     ground_note(o);
     for (int j = 0; j < own.nown && j < 5; j++) V.tree_bulbs[i][j] = own.own[j], t3_release(own.own[j]);
@@ -898,7 +898,7 @@ void world_view(const sl_world *w, float scroll) {
     t3_object_set_position(V.sky, cx, 0, 34);
     /* the moon crosses the sky over the night: one street a fifth of the way */
     float night = (w->street + (w->end_x > 0 ? fminf(1, scroll / w->end_x) : 0)) / (float)SL_STREETS;
-    if (V.moon) t3_object_set_position(V.moon, -260 + 520 * night, 250 - 60 * fabsf(night - 0.5f) * 2, -700);
+    if (V.moon) t3_object_set_position(V.moon, -260 + 520 * night, 175 - 45 * fabsf(night - 0.5f) * 2, -700);
   }
   cw_node3d_set_position(node("Snow"), (t3_vec3){ cx, 24, 4 });
 }
