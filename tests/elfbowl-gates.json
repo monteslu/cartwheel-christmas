@@ -1,11 +1,10 @@
-{
-  "gates": [
-    { "name": "elfbowl-play", "script": "tests/elfbowl-play.mjs", "note": "A newcomer's first game from the title to the results through romdev, pressing only what the screen's prompts show; control: no prompts drawn leaves the bot stuck." },
-    { "name": "elfbowl-throws", "script": "tests/elfbowl-throws.mjs", "note": "The helper's bumpers keep hard-left balls out of the gutters (control: no bumpers, gutters); a full throw steps, draws back and curves (control: the helper's straight roll)." },
-    { "name": "elfbowl-ground", "script": "tests/elfbowl-ground.mjs", "note": "Every placed prop stands on what is under it; control: props raised 5 cm." },
-    { "name": "elfbowl-flash", "script": "tests/elfbowl-flash.mjs", "note": "A strike's celebration filmed and measured against WCAG 2.3.1's general flash threshold; control: a 5 Hz strobing glow." },
-    { "name": "elfbowl-soak", "script": "tests/elfbowl-soak.mjs", "note": "Four computer bowlers play games back to back; control: bowlers who never throw." },
-    { "name": "elfbowl-sim", "script": "tests/elfbowl-sim.mjs", "webgpu": false, "note": "Pin action, the pinsetter and determinism without a window; control: elves that pass through each other." },
-    { "name": "elfbowl-rules", "script": "tests/elfbowl-rules.mjs", "webgpu": false, "note": "Scoring (strikes, spares, the last frame) and the order of bowlers against an oracle, 5 and 10 frames; control: a broken strike bonus." }
-  ]
-}
+[
+  { "name": "elfbowl-play", "script": "tests/elfbowl-play.mjs", "note": "A newcomer's first game from the title to the results through romdev, pressing only what the screen's prompts show; control: no prompts drawn leaves the bot stuck." },
+  { "name": "elfbowl-throws", "script": "tests/elfbowl-throws.mjs", "note": "The helper's bumpers keep hard-left balls out of the gutters (control: no bumpers, gutters); a full throw steps, draws back and curves (control: the helper's straight roll)." },
+  { "name": "elfbowl-ground", "script": "tests/elfbowl-ground.mjs", "note": "Every placed prop stands on what is under it; control: props raised 5 cm." },
+  { "name": "elfbowl-flash", "script": "tests/elfbowl-flash.mjs", "note": "A strike's celebration filmed and measured against WCAG 2.3.1's general flash threshold; control: a 5 Hz strobing glow." },
+  { "name": "elfbowl-strike", "script": "tests/elfbowl-strike.mjs", "note": "The strike at the top of its glow keeps the elves and the deck rich, measured against the same strike without the glow; control: the old orange swell washes it out." },
+  { "name": "elfbowl-soak", "script": "tests/elfbowl-soak.mjs", "note": "Four computer bowlers play games back to back; control: bowlers who never throw." },
+  { "name": "elfbowl-sim", "script": "tests/elfbowl-sim.mjs", "webgpu": false, "note": "Pin action, the pinsetter and determinism without a window; control: elves that pass through each other." },
+  { "name": "elfbowl-rules", "script": "tests/elfbowl-rules.mjs", "webgpu": false, "note": "Scoring (strikes, spares, the last frame) and the order of bowlers against an oracle, 5 and 10 frames; control: a broken strike bonus." }
+]

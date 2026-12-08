@@ -48,6 +48,8 @@ t3_object *model_tree_decor(float height, int seed); /* ornaments and a star for
 t3_object *model_present_pile(int seed);
 t3_object *model_snow_drift(float len, float height, float depth, int seed);
 t3_object *model_footprint_disc(void);
+t3_object *model_ball_shadow(void); /* a unit disc (radius 0.5) */
+t3_object *model_trail_puff(void);  /* a unit puff (radius 0.5) */
 t3_object *model_candy_cane(float height, int seed);
 t3_object *model_fort_decor(int kind, float len, int seed);
 t3_object *model_yard_fir_skirt(float radius, int seed);
@@ -60,9 +62,12 @@ void world_init(cw_node root);
 void world_reset(const sim *s);
 void world_update(const sim *s, const sim *prev, float alpha, float dt);
 void world_events(const sim *s);
+void world_debug_fields(void); /* the throw check's fields: throw.track, throw.path, hit.react */
 /* where a snowman's head is on the screen (canvas units), for the HUD; false when off screen */
 bool world_head_on_screen(int who, cw_vec2 canvas, cw_vec2 *out);
 bool world_feet_on_screen(int who, cw_vec2 canvas, cw_vec2 *out);
+/* a snowman's feet and the top of its hat on the screen (canvas units, unclamped); false when behind the camera */
+bool world_snowman_screen(int who, cw_vec2 canvas, cw_vec2 *feet, cw_vec2 *top);
 bool world_point_on_screen(t3_vec3 p, cw_vec2 canvas, cw_vec2 *out);
 void world_cover_pose(int pose);
 void world_set_awards(const sim *s, bool on); /* the snowmen hop onto the podium (on), or back to the round */

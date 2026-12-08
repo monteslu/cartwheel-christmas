@@ -28,12 +28,19 @@ behind the snow walls and the little firs, and walk into a broken wall to pack i
 flops into a pile of snow and builds itself back up two seconds later: nobody is ever out. Whoever has the most
 stars when the time is up wins, and everyone climbs onto the podium for an award.
 
-- One to four people on pads; computer snowmen (Easy, Normal or Hard) fill the other seats.
+- One to four people on pads; computer snowmen (Easy, Normal or Hard) fill the other seats. On the join screen the
+  seats a person does not take already hold Easy computer snowmen, so a child playing alone has three snowmen to throw
+  at; a person who joins takes one over, and up or down on a seat changes its level or empties it. A round never
+  starts with fewer than three snowmen.
+- A throw winds up, lobs a big snowball high over the yard with its shadow on the snow under it and a puff of powder
+  behind, and comes down on the snowman the ring marks (with nobody ahead, it turns to the nearest snowman). A hit
+  rocks the snowman back and knocks a chunk of snow off it; a big snowball knocks it sliding.
 - Each person picks big or small aim help on the ready card, so a young child and a grown-up can play together.
 - The player in the lead wears a crown, and a hit on the crown is worth more. Gifts come up near whoever is behind.
 - Rounds are 1, 1.5 or 2 minutes (Settings). The last 20 seconds are a snow storm with stars worth double.
-- The camera stays close on the snowmen and widens as they spread out, so everyone can see their own snowman from
-  across the room; an arrow at the edge of the screen points to a star or gift out of view.
+- The camera stays close on the snowmen and widens as they spread out, and the snowmen keep near each other, so
+  everyone can see their own snowman from across the room; an arrow at the edge of the screen points to a star or
+  gift out of view.
 
 Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](games/snowball/CREDITS).
 
@@ -110,12 +117,21 @@ lights it up when you fly through it, snow clouds over the farm.
 - Nothing fails: a present on a roof slides down to the doorstep, a bump only spins the sleigh, and every street ends
   in a celebration with one to three stars. Aim help (Big, Small, Off) curves a near miss into the chimney.
 - Each sleigh shows where its present will land, a star, heart, tree or bell in its colour, turning gold over a
-  chimney or a stocking.
-- Sleighs never crash into each other; two that meet ease apart. A snow cloud frosts a sleigh white for a moment.
+  chimney or a stocking. With Big aim help a present dropped over the gold marker, or a moment after it moves on,
+  goes where it showed.
+- Presents are big wrapped boxes with a ribbon, in the sleigh's colour, turning as they fall with a trail of
+  sparkles. Every delivery celebrates where it lands: the house swells warm and lights up, stars pop up and fly to the
+  score, which counts it at once, with a chime and a puff of snow. A chimney is the biggest, sparkles pouring out of
+  it; a present on a roof counts as it lands and slides down and hops onto the doorstep.
+- Sleighs never crash into each other or cover one another on screen: two that meet ease apart, one over the other
+  or side by side. A snow cloud frosts a sleigh white for a moment.
 - Controls: stick or d-pad to fly, any face button to drop a present.
 
 Tests: `node tests/sleigh-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file sleigh-gates.json`
-(CPU streets on GL and WebGPU, an idle seat, grounding, a newcomer from cues alone, flashes, a five-street soak).
+(CPU streets on GL and WebGPU, an idle seat, grounding, a newcomer from cues alone, flashes, a five-street soak, the
+frame time of four sleighs over Town Square on High and Very Low, a present's size and a delivery's feedback against
+the v0.6.0 cart, every text at 4.5:1 against what it sits on, and no "no program" banner on any preset through a
+player's whole path).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
 ## License

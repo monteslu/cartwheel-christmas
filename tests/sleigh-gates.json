@@ -198,5 +198,25 @@
     "name": "sleigh-soak",
     "script": "tests/sleigh-soak.mjs",
     "note": "Four helpers fly all five streets one after another on one cart: every street ends and is counted, nothing is skipped or trapped, memory stays flat. The control stalls the town (SLEIGH_STALL=1): its first street must go uncounted."
+  },
+  {
+    "name": "sleigh-frametime",
+    "script": "tests/sleigh-frametime.mjs",
+    "note": "romdev, GL and WebGPU: the GPU frame time of four sleighs over Town Square (the most houses, lamps, porch and window lights) mid-street, on High and on Very Low at 1920x1080, judged in the reference GPU's ms through the lane's timing scale against 12 ms (a margin under the 16.7 ms frame), raw ms beside it; the control is the same numbers against a tenth of the budget, which must fail."
+  },
+  {
+    "name": "sleigh-delivery",
+    "script": "tests/sleigh-delivery.mjs",
+    "note": "Dropping a present, measured on this build and on the v0.6.0 release cart (the control): the present drawn at least 48 px across while it falls (from the picture, a drop against no drop, with a no-drop twin as the measurement control), a roof landing that counts and lights its house within 60 ticks of the drop (the control took longer), the score 0 ticks and the full glow at most 15 ticks after the landing, and a first-time child alone on Maple Lane landing at least 85% of its presents and four of its first five."
+  },
+  {
+    "name": "sleigh-banner",
+    "script": "tests/sleigh-banner.mjs",
+    "note": "No red no-program banner: the cart loaded unseeded as a player host loads it and played from the pad through the title, joining, the map, a whole street with deliveries, the results and a while on every other street, on every preset (switched to High and back mid-street), GL and WebGPU; cw.three.undrawn stays 0, no frame shows the red band and the log reports no missing program. The control is the cart built with one program-table line taken out (games/sleigh/tools/banner-control.sh), which every check must catch."
+  },
+  {
+    "name": "sleigh-contrast",
+    "script": "tests/sleigh-contrast.mjs",
+    "note": "Every text the game draws (title, how to play, credits, the map, the play HUD, the street lit, the results with each medal) holds 4.5:1 against what it sits on, 3:1 from 42 px at 1080 lines, measured on real frames from the cart own audit of each text (SLEIGH_CONTRAST_AUDIT); controls: a drawn self-test and the cart with SLEIGH_CONTRAST_CONTROL=1 (dark words on a yellow pill), which must fail."
   }
 ]

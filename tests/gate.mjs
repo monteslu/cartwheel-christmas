@@ -23,6 +23,32 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runner = join(ROOT, 'deps/cartwheel-engine/tests/gate.mjs');
 const args = process.argv.slice(2);
 
+// A gates file the engine runner cannot read as a list ran no gate and still exited 0 (elfbowl-gates.json was once
+// {"gates": [...]}). Fail first: every file must be a list of gates, each with a name and a script or an app, and every
+// gate named on the command line must be in them. BG_GATE_SHAPE_CONTROL=<file> checks that file instead (its control).
+{
+  const valued = new Set(['--hosts', '--gpu', '--gates-file']);
+  const i = args.indexOf('--gates-file');
+  const files = (process.env.BG_GATE_SHAPE_CONTROL || (i >= 0 ? args[i + 1] : process.env.CW_GATES_FILE || 'gates.json')).split(',');
+  const only = args.filter((a, k) => !a.startsWith('--') && !valued.has(args[k - 1]));
+  const names = [];
+  const bad = [];
+  for (const f of files) {
+    const p = process.env.BG_GATE_SHAPE_CONTROL ? resolve(f) : join(ROOT, 'tests', f.trim());
+    if (!existsSync(p)) { bad.push(`${f}: no such file`); continue; }
+    const list = JSON.parse(readFileSync(p, 'utf8'));
+    if (!Array.isArray(list)) { bad.push(`${f}: not a list of gates (the engine runner would run none and pass)`); continue; }
+    if (!list.length) bad.push(`${f}: no gates`);
+    list.forEach((g, k) => {
+      if (!g || typeof g.name !== 'string' || !(g.script || g.app)) bad.push(`${f}[${k}]: a gate needs a name and a script or an app`);
+      else names.push(g.name);
+    });
+  }
+  for (const n of only) if (!names.includes(n)) bad.push(`no gate named ${n} in ${files.join(',')}`);
+  if (bad.length) { for (const b of bad) console.log(`FAIL ${b}`); process.exit(1); }
+  if (process.env.BG_GATE_SHAPE_CONTROL) { console.log('ok shape'); process.exit(0); }
+}
+
 if (process.env.BG_GATE_NO_CART_CHECK !== '1') {
   const valued = new Set(['--hosts', '--gpu', '--gates-file']);
   const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };

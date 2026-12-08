@@ -93,10 +93,13 @@ static round_stats play_round(uint32_t seed, int players, const int level[MAXP])
   return r;
 }
 
-/* scripted: player 0 throws at player 1 standing `d` metres away; returns player 0's stars after the ball lands */
-static int scripted_throw(float d, bool face_away, bool big, bool leader, int *hits_taken) {
+/* scripted: player 0 throws at player 1 standing `d` metres away; returns player 0's stars after the ball lands.
+ * face_away: player 0 faces the other way (no stick: the throw turns to the nearest snowman); stick_away: the aim
+ * stick held the other way (a throw aimed away on purpose); old: the 0.6.0 throw */
+static int scripted_throw_ex(float d, bool face_away, bool stick_away, bool big, bool leader, bool old, int *hits_taken) {
   static sim S;
   sim_init(&S, 2, 7);
+  S.old_throw = old;
   S.state = ST_PLAY;
   S.nforts = S.ntrees = 0; /* an open yard: the throw alone */
   S.p[0].shield = S.p[1].shield = 0;
@@ -108,11 +111,15 @@ static int scripted_throw(float d, bool face_away, bool big, bool leader, int *h
   int hold = big ? sim_charge_ticks_big() + 2 : 2;
   for (int t = 0; t < 120; t++) {
     in[0].throw_held = t < hold;
+    if (stick_away) in[0].ax = -1;
     sim_step(&S, in);
     S.p[1].x = d / 2, S.p[1].z = 0, S.p[1].vx = S.p[1].vz = 0; /* stands still */
   }
   if (hits_taken) *hits_taken = S.p[1].hits_taken;
   return S.p[0].stars;
+}
+static int scripted_throw(float d, bool face_away, bool big, bool leader, int *hits_taken) {
+  return scripted_throw_ex(d, face_away, false, big, leader, false, hits_taken);
 }
 
 /* aim help: player 0 throws at player 1 walking across, `trials` times; returns hits */
@@ -179,7 +186,15 @@ int main(int argc, char **argv) {
     int s3 = scripted_throw(5, false, false, true, NULL);
     CHECK(s3 == 2, "a hit on the crown: %d stars (want 2)", s3);
     printf("ok   scoring (hit 1, big 2, crown +1)\n");
-    CONTROL("scoring-throw-away", scripted_throw(5, true, false, false, NULL) == 0);
+    CONTROL("scoring-throw-away", scripted_throw_ex(5, true, true, false, false, false, NULL) == 0);
+  }
+
+  /* 2b. a throw with nobody ahead turns to the nearest snowman (never into the prop in front) */
+  {
+    int s = scripted_throw(5, true, false, false, NULL);
+    CHECK(s == 1, "a throw facing away from the only other snowman: %d stars (want 1: it turns to it)", s);
+    printf("ok   a throw with nobody ahead goes to the nearest snowman\n");
+    CONTROL("nearest-old-throw", scripted_throw_ex(5, true, false, false, false, true, NULL) == 0);
   }
 
   /* 3. rounds at each level end, nobody is out for more than the 2 s rebuild, nobody leaves the yard or stands in a

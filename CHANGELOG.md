@@ -2,6 +2,41 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.8.0
+
+- **Snowpal Scramble**: a child playing alone gets three computer snowmen (CPU Easy seats on the join screen, which
+  a person takes over or changes); a round never starts with fewer than three snowmen. The throw winds up and follows
+  through, lobs a bigger ball with a shadow and a powder trail onto the snowman it was thrown at, and splats with
+  lumps; with nobody ahead it turns to the nearest snowman; a lob clears your own wall. A hit rocks the snowman away
+  and knocks snow off; a big ball sends it sliding. Every HUD word reads on snow. New gates for solo play, the throw,
+  missing programs on every preset and text contrast.
+
+## 0.7.0
+
+- **Starlight Sleigh**: dropping a present feels like delivering one: presents twice the size, wrapped in the sleigh's
+  colour, turning with a sparkle trail and a squash on landing; every landing lights the house at once, pops stars that
+  fly to the score and chimes; a chimney landing pours gold sparkles out of the chimney; a roof landing counts at once
+  and slides visibly to the doorstep; a press over the gold marker always lands; prompts on dark pills that read on
+  snow. New gates for the delivery, for a missing-program banner on every preset, and for text contrast.
+- Every game's gates file is checked as a list the engine runner can read.
+
+## 0.6.0
+
+- **Starlight Sleigh**: sleighs keep a whole sleigh apart and four fly as two neat rows under the house bar; every
+  street opens and closes on a dressed park (lit bushes, lamps, snowmen, children, carollers, a bench and a sled);
+  children stand whole in their yards and wave with a smooth arm; the title logo glows warm gold; a frame-time gate
+  for four sleighs over the busiest street.
+- **Snowpal Scramble**: snowmen stay large on screen even when spread out (a closer widest view, a gentle hold that
+  keeps them near each other, edge markers for anyone out of frame); "Time!" and "Snow storm!" on solid ribbons; a
+  lighter storm fog with glowing rings; warm cottage windows; a compact how-to card that leaves the yard clear; packed
+  snow blocks for the forts and the podium.
+
+## 0.5.0
+
+- **Jingle Pins**: a strike stays rich and colourful (the warm swell that washed the lane out is now a faint gold, with
+  a gate that measures it), cream setup and turn cards that match the scoreboard, a turn card that waits for the
+  STRIKE! banner, a gold-to-red power arrow that starts past the ball, and an aim view that shows all ten elves.
+
 ## 0.4.0
 
 - **Sled Dash**: cartoon kids with big eyes, rosy cheeks, knit hats, scarves and puffy coats; a closer chase camera that

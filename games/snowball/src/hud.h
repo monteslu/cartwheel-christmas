@@ -34,6 +34,8 @@ void hud_events(const sim *s);
 void hud_prompt_pad(void);
 bool hud_hidden(void);
 void hud_cover_hook(void);
+void hud_audit_begin(cw_vec2 cs); /* the contrast audit (hud.contrast): around each 2D pass that draws HUD text */
+void hud_audit_end(void);
 void hud_draw_ready(cw_vec2 cs);
 void hud_draw_play(cw_vec2 cs);
 void hud_draw_awards(cw_vec2 cs);

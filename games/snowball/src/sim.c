@@ -24,6 +24,15 @@
 #define FORT_STEP 60
 #define AIM_RANGE 12.5f
 #define BUILD_TICKS 22 /* walking into a broken wall packs a layer back on this often */
+/* the throw: a short wind-up (the arm goes back, then the ball leaves the mitten), a lob that peaks well over the
+ * snowmen's hats and comes down on the snowman it was thrown at, chest high, or on the snow past it */
+#define BALL_G 18.0f
+#define HAND_Y 1.55f
+#define CHEST_Y 0.95f
+#define OVER_Y 2.15f   /* a ball higher than this flies over a snowman's hat */
+#define WALL_Y 1.35f   /* and this over a snow wall: a lob clears the thrower's own wall; a snowman close behind a wall is
+                        * covered, as the ball comes down to it */
+
 
 static const float SPAWN[MAXP][2] = { { -5.6f, -2.8f }, { 5.6f, -2.8f }, { -5.6f, 2.8f }, { 5.6f, 2.8f } };
 /* the walls: four round the quadrants, one each at the top and foot of the middle, one each side */
@@ -149,6 +158,17 @@ static float aim_dir(const sim *s, int me, const sb_input *in, int *target) {
   if (stick > 0.5f && p->exact_aim) { *target = -1; return dir; }
   float cone = stick > 0.5f ? 0.22f : p->aim_help ? 0.96f : 0.38f; /* 12, 55, 22 degrees */
   int t = pick_target(s, me, dir, cone);
+  /* nobody ahead and no stick: turn to the nearest snowman standing, wherever it is (a throw is for a snowman, never
+   * for the fir or the wall that happens to be in front) */
+  if (t < 0 && stick <= 0.5f && !s->old_throw) {
+    float best = 1e9f;
+    for (int i = 0; i < s->players; i++) {
+      const snowman *q = &s->p[i];
+      if (i == me || !q->on || q->flop) continue;
+      float d2 = (q->x - p->x) * (q->x - p->x) + (q->z - p->z) * (q->z - p->z);
+      if (d2 < best) best = d2, t = i;
+    }
+  }
   *target = t;
   if (t < 0) return dir;
   const snowman *q = &s->p[t];
@@ -167,15 +187,42 @@ static void launch(sim *s, int me, float dir, int target, int kind) {
     float speed = kind == 2 ? 7.0f : kind == 1 ? 12.5f : 15.0f;
     *b = (ball){ .live = true, .owner = me, .target = target, .big = kind == 1, .giant = kind == 2,
                  .homing = p->aim_help && kind != 2, .x = p->x + c * 0.6f, .z = p->z + sn * 0.6f,
-                 .vx = c * speed, .vz = sn * speed, .y = kind == 2 ? 0.8f : 1.25f };
+                 .vx = c * speed, .vz = sn * speed, .y = kind == 2 ? 0.8f : s->old_throw ? 1.25f : HAND_Y };
     b->r = kind == 2 ? 0.8f : kind == 1 ? 0.34f : 0.2f;
     if (p->aim_help) b->r += 0.12f;
     b->life = kind == 2 ? 210 : kind == 1 ? 56 : 48;
-    /* an arc that comes down to the snow at the end of its flight */
-    float t = (float)b->life * DT;
-    b->vy = kind == 2 ? 0 : (0.15f - b->y + 0.5f * 9.0f * t * t) / t;
+    if (kind == 2) { b->vy = 0; return; }
+    if (s->old_throw) { /* 0.6.0: an arc that comes down to the snow at the end of a fixed flight */
+      float t = (float)b->life * DT;
+      b->vy = (0.15f - b->y + 0.5f * 9.0f * t * t) / t;
+      return;
+    }
+    /* a lob: chest high at the snowman it was thrown at (where it will be), else down on the snow at full reach; then
+     * on down to the snow if it missed */
+    float t = (float)b->life * DT, want = 0.12f;
+    if (target >= 0) {
+      const snowman *q = &s->p[target];
+      float dx = q->x - b->x, dz = q->z - b->z, d = sqrtf(dx * dx + dz * dz);
+      float tt = d / speed;
+      if (tt < t) t = cw_clampf(tt, 0.16f, t), want = CHEST_Y;
+    }
+    b->vy = (want - b->y + 0.5f * BALL_G * t * t) / t;
+    float down = (b->vy + sqrtf(b->vy * b->vy + 2 * BALL_G * (b->y - 0.1f))) / BALL_G; /* seconds to the snow */
+    b->life = (int)(down * TICK_HZ) + 2;
     return;
   }
+}
+
+static void do_throw(sim *s, int me, const sb_input *in, bool big);
+/* a throw begins: the snowman turns to its aim and winds up; the ball goes WINDUP ticks later (do_throw) */
+static void begin_throw(sim *s, int me, const sb_input *in, bool big) {
+  snowman *p = &s->p[me];
+  if (s->old_throw || p->gift == GIFT_CANNON || p->gift == GIFT_GIANT) { do_throw(s, me, in, big); return; }
+  if (p->ammo <= 0 || p->windup) return;
+  int target;
+  p->face = aim_dir(s, me, in, &target);
+  p->windup = big ? WINDUP_BIG : WINDUP_TAP;
+  p->wind_big = big, p->wind_ax = in->ax, p->wind_az = in->az;
 }
 
 static void do_throw(sim *s, int me, const sb_input *in, bool big) {
@@ -221,8 +268,11 @@ static void hit(sim *s, ball *b, int victim) {
   q->wobble = 0;
   float l = sqrtf(b->vx * b->vx + b->vz * b->vz);
   if (l > 0.01f) {
-    float push = b->big || b->giant ? 5.0f : 1.6f;
+    bool heavy = b->big || b->giant;
+    float push = s->old_throw ? (heavy ? 5.0f : 1.6f) : heavy ? 7.0f : 1.6f;
     q->vx += b->vx / l * push, q->vz += b->vz / l * push;
+    q->hdx = b->vx / l, q->hdz = b->vz / l;
+    if (heavy && !s->old_throw) q->knock = KNOCK_TICKS, q->windup = 0, q->charge = 0;
   }
   ev(s, EV_HIT, victim, b->owner, q->x, q->z);
   if (s->ev_n) s->ev[s->ev_n - 1].c = pts;
@@ -231,6 +281,7 @@ static void hit(sim *s, ball *b, int victim) {
     q->hits_taken = FLOP_HITS;
     q->flop = FLOP_TICKS;
     q->charge = 0;
+    q->windup = 0, q->knock = 0;
     q->slide = 0;
     q->flopped++;
     s->p[b->owner].flops_given++;
@@ -238,6 +289,11 @@ static void hit(sim *s, ball *b, int victim) {
     ev(s, EV_FLOP, victim, b->owner, q->x, q->z);
     if (s->ev_n) s->ev[s->ev_n - 1].c = 1;
   } else q->slow = SLOW_TICKS;
+}
+
+static void splat(sim *s, const ball *b, int on_wall) {
+  ev(s, EV_SPLAT, on_wall, b->owner, b->x, b->z);
+  if (s->ev_n) s->ev[s->ev_n - 1].c = (int)(cw_clampf(b->y, 0, 4) * 100);
 }
 
 static void step_balls(sim *s) {
@@ -257,7 +313,7 @@ static void step_balls(sim *s) {
       }
     }
     b->x += b->vx * DT, b->z += b->vz * DT;
-    if (!b->giant) b->vy -= 9.0f * DT, b->y += b->vy * DT;
+    if (!b->giant) b->vy -= (s->old_throw ? 9.0f : BALL_G) * DT, b->y += b->vy * DT;
     /* dodges: a ball passing close by a sliding snowman */
     for (int k = 0; k < s->players; k++) {
       snowman *q = &s->p[k];
@@ -275,6 +331,7 @@ static void step_balls(sim *s) {
     for (int k = 0; k < s->players && !gone; k++) {
       snowman *q = &s->p[k];
       if (k == b->owner || !q->on || q->flop || q->slide || q->shield || (b->hitmask >> k & 1)) continue;
+      if (!b->giant && !s->old_throw && b->y > OVER_Y) continue; /* over its hat */
       float dx = q->x - b->x, dz = q->z - b->z, rr = BODY_R * 0.9f + b->r;
       if (dx * dx + dz * dz < rr * rr) {
         hit(s, b, k);
@@ -286,23 +343,24 @@ static void step_balls(sim *s) {
     for (int k = 0; k < s->nforts && !gone; k++) {
       fort *f = &s->f[k];
       if (!sim_fort_solid(f)) continue;
+      if (!b->giant && !s->old_throw && b->y > WALL_Y) continue;
       if (sim_fort_dist(f, b->x, b->z) < f->r + (b->giant ? b->r : b->r * 0.6f)) {
         if (b->giant) f->hp = 0;
         else f->hp--, gone = true;
         f->regrow = FORT_REGROW;
         s->p[b->owner].fort_hits++;
         ev(s, EV_FORT, k, f->hp, b->x, b->z);
-        if (gone) ev(s, EV_SPLAT, 1, b->owner, b->x, b->z);
+        if (gone) splat(s, b, 1);
       }
     }
     /* the firs: a ball splats on the boughs (a giant one too) */
     if (!gone && b->y < 2.4f && sim_tree_near(s, b->x, b->z, b->r * 0.6f)) {
       gone = true;
-      ev(s, EV_SPLAT, 1, b->owner, b->x, b->z);
+      splat(s, b, 1);
     }
-    if (!gone && (age >= b->life || fabsf(b->x) > HX + 1.5f || fabsf(b->z) > HZ + 1.5f)) {
+    if (!gone && (age >= b->life || (!b->giant && !s->old_throw && b->y <= 0.1f && b->vy < 0) || fabsf(b->x) > HX + 1.5f || fabsf(b->z) > HZ + 1.5f)) {
       gone = true;
-      ev(s, EV_SPLAT, 0, b->owner, b->x, b->z);
+      splat(s, b, 0);
     }
     if (gone) b->live = false;
   }
@@ -339,6 +397,30 @@ static void push_out_of_trees(sim *s, snowman *p) {
   }
 }
 
+/* the snowmen stay near each other, so the camera can keep them all big on the screen: a step that takes a snowman
+ * farther than SPAN_X / SPAN_Z from the farthest other snowman is eased, its outward part fading to a stop over
+ * SPAN_SOFT metres (walking back in, or along, is never held) */
+#define SPAN_X 10.5f
+#define SPAN_Z 5.6f
+#define SPAN_SOFT 0.6f
+static float leash_axis(float was, float now, float lo, float hi, float span) {
+  float sn = fmaxf(now - lo, hi - now), so = fmaxf(was - lo, hi - was);
+  if (sn <= span || sn <= so) return now;
+  return was + (now - was) * cw_clampf(1 - (sn - span) / SPAN_SOFT, 0, 1);
+}
+static void leash(const sim *s, int i, float ox, float oz, snowman *p) {
+  if (s->no_leash) return;
+  float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+  for (int k = 0; k < s->players; k++) {
+    if (k == i || !s->p[k].on) continue;
+    x0 = fminf(x0, s->p[k].x), x1 = fmaxf(x1, s->p[k].x), z0 = fminf(z0, s->p[k].z), z1 = fmaxf(z1, s->p[k].z);
+  }
+  if (x0 > x1) return;
+  float nx = leash_axis(ox, p->x, x0, x1, SPAN_X), nz = leash_axis(oz, p->z, z0, z1, SPAN_Z);
+  if (nx != p->x) p->vx = (nx - ox) / DT, p->x = nx; /* held back: it slows (the walk eases too) */
+  if (nz != p->z) p->vz = (nz - oz) / DT, p->z = nz;
+}
+
 static void step_player(sim *s, int i, const sb_input *in) {
   snowman *p = &s->p[i];
   if (!p->on) return;
@@ -347,6 +429,7 @@ static void step_player(sim *s, int i, const sb_input *in) {
   if (p->build_anim < 999) p->build_anim++;
   if (p->shield > 0) p->shield--;
   if (p->slow > 0) p->slow--;
+  if (p->knock > 0) p->knock--;
   if (p->slide_cd > 0) p->slide_cd--;
   if (p->gift >= 0 && p->gift_ticks > 0 && --p->gift_ticks == 0) p->gift = -1, p->ice_shield = false;
   if (p->flop > 0) {
@@ -383,7 +466,7 @@ static void step_player(sim *s, int i, const sb_input *in) {
       ev(s, EV_SLIDE, i, 0, p->x, p->z);
     }
     float speed = (p->gift == GIFT_BOOTS ? WALK_BOOTS : WALK) * (p->slow ? 0.45f : 1.0f) * (p->charge > 0 ? 0.7f : 1.0f);
-    float k = ice ? 0.035f : 0.28f;
+    float k = ice ? 0.035f : p->knock ? 0.05f : 0.28f;
     p->vx += (mx * speed - p->vx) * k, p->vz += (mz * speed - p->vz) * k;
     if (ml > 0.2f) p->face = cw_atan2(mz, mx);
   }
@@ -391,6 +474,7 @@ static void step_player(sim *s, int i, const sb_input *in) {
   p->x += p->vx * DT, p->z += p->vz * DT;
   p->x = cw_clampf(p->x, -HX + BODY_R, HX - BODY_R);
   p->z = cw_clampf(p->z, -HZ + BODY_R, HZ - BODY_R);
+  if (!p->knock) leash(s, i, ox, oz, p); /* a knock-back slides the snowman on even past the others' reach */
   push_out_of_forts(s, p);
   push_out_of_trees(s, p);
   /* building: walking into a broken wall packs it back up, a layer at a time */
@@ -423,7 +507,7 @@ static void step_player(sim *s, int i, const sb_input *in) {
   if (p->stride >= 55) p->stride -= 55;
 
   /* throwing: tap for a snowball, hold for a big one (let go to throw; it goes by itself at the top) */
-  if (s->state != ST_PLAY) { p->charge = 0, p->was_held = in->throw_held; }
+  if (s->state != ST_PLAY) { p->charge = 0, p->windup = 0, p->was_held = in->throw_held; }
   else {
     int t;
     float dir = aim_dir(s, i, in, &t);
@@ -433,11 +517,18 @@ static void step_player(sim *s, int i, const sb_input *in) {
     if (p->gift == GIFT_CANNON) { /* rapid fire while held */
       if (in->throw_held && p->throw_anim >= 8) do_throw(s, i, in, false);
       p->charge = 0;
-    } else if (in->throw_held && can && p->slide == 0) {
+    } else if (p->windup > 0) { /* winding up: the ball goes at the end */
+      if (--p->windup == 0) {
+        sb_input w = *in;
+        w.ax = p->wind_ax, w.az = p->wind_az;
+        do_throw(s, i, &w, p->wind_big);
+      }
+      p->charge = 0;
+    } else if (in->throw_held && can && p->slide == 0 && !p->knock) {
       if (!p->was_held || p->charge > 0) p->charge++;
-      if (p->charge >= CHARGE_AUTO) do_throw(s, i, in, true), p->charge = 0;
+      if (p->charge >= CHARGE_AUTO) begin_throw(s, i, in, true), p->charge = 0;
     } else if (!in->throw_held && p->charge > 0) {
-      do_throw(s, i, in, p->charge >= CHARGE_BIG);
+      begin_throw(s, i, in, p->charge >= CHARGE_BIG);
       p->charge = 0;
     } else p->charge = 0;
     p->was_held = in->throw_held;

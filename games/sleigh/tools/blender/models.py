@@ -219,6 +219,34 @@ def tube(name, pts, r, m, seg=8, r_end=None):
     return obj_from_bm(name, bm, m, True)
 
 
+def bent_tube(name, p0, p1, p2, r, m, seg=12, steps=14, r_end=None):
+    """A tube along a smooth bend (a quadratic curve from p0 toward p1 to p2: an arm at the elbow), its rings carried
+    along the curve without twisting (parallel transport), so the bend is round with no kink."""
+    p0, p1, p2 = Vector(p0), Vector(p1), Vector(p2)
+    pts, tans = [], []
+    for i in range(steps + 1):
+        u = i / steps
+        pts.append(p0 * (1 - u) ** 2 + p1 * 2 * u * (1 - u) + p2 * u * u)
+        tans.append(((p1 - p0) * 2 * (1 - u) + (p2 - p1) * 2 * u).normalized())
+    up = Vector((0, 0, 1)) if abs(tans[0].z) < 0.9 else Vector((1, 0, 0))
+    a = tans[0].cross(up).normalized()
+    bm = bmesh.new()
+    rings = []
+    for i, p in enumerate(pts):
+        t = tans[i]
+        if i:
+            a = (a - t * a.dot(t)).normalized()  # carry the frame on: no twist from ring to ring
+        b = t.cross(a).normalized()
+        rr = r if r_end is None else r + (r_end - r) * i / steps
+        rings.append([bm.verts.new(p + (a * math.cos(2 * math.pi * j / seg) + b * math.sin(2 * math.pi * j / seg)) * rr) for j in range(seg)])
+    for i in range(steps):
+        for j in range(seg):
+            bm.faces.new((rings[i][j], rings[i + 1][j], rings[i + 1][(j + 1) % seg], rings[i][(j + 1) % seg]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    return obj_from_bm(name, bm, m, True)
+
+
 def prism(name, profile, depth, m, y0=None, bevel=0.0):
     """A shape in the XZ plane (list of (x, z)) extruded along Y, centred on y = 0 (or from y0)."""
     bm = bmesh.new()
@@ -1182,7 +1210,8 @@ def figure(px, py, h=1.0, coat=0x2E4F8A, hat=0xC8202C, scarf=0xF2C14E, skin=0xE6
         objs.append(tube(prefix + "arm", [(px - 0.28 * s, py, 1.05 * s), (px - 0.36 * s, py, 0.82 * s), (px - 0.38 * s, py - 0.05 * s, 0.62 * s)], 0.085 * s, cm, seg=8))
         objs.append(sphere(prefix + "mitt", (px - 0.38 * s, py - 0.05 * s, 0.58 * s), 0.07 * s, hm, seg=8, rings=6))
         if wave:
-            a = tube("ArmWave", [(px + 0.27 * s, py, 1.05 * s), (px + 0.45 * s, py - 0.05 * s, 1.3 * s), (px + 0.5 * s, py - 0.08 * s, 1.58 * s)], 0.085 * s, cm, seg=8)
+            # the arm raised in one smooth bend from the shoulder out and up to the mitt (no elbow kink)
+            a = bent_tube("ArmWave", (px + 0.27 * s, py, 1.05 * s), (px + 0.52 * s, py - 0.06 * s, 1.18 * s), (px + 0.5 * s, py - 0.08 * s, 1.58 * s), 0.085 * s, cm, r_end=0.078 * s)
             m2 = sphere("ArmWaveMitt", (px + 0.5 * s, py - 0.08 * s, 1.66 * s), 0.08 * s, hm, seg=8, rings=6)
             sh = sphere("ArmWaveShoulder", (px + 0.27 * s, py, 1.05 * s), 0.11 * s, cm, seg=10, rings=8)
             bpy.ops.object.select_all(action="DESELECT")

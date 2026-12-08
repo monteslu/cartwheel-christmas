@@ -28,6 +28,9 @@
 #define BODY_R 0.5f    /* a snowman's footprint */
 #define MAX_AMMO 3
 #define FLOP_HITS 3
+#define WINDUP_TAP 7   /* a throw's wind-up, ticks before the ball leaves the mitten (a tap; a big ball, already wound up) */
+#define WINDUP_BIG 4
+#define KNOCK_TICKS 20 /* knocked back by a big ball */
 
 #define ROUND_TICKS (90 * TICK_HZ)
 #define STORM_TICKS (20 * TICK_HZ)   /* the last 20 s */
@@ -59,7 +62,12 @@ typedef struct snowman {
   int slide, slide_cd; /* ticks of slide left; ticks until the next */
   float sdx, sdz;    /* the slide's direction */
   int wobble;        /* ticks since the last hit (for the view; large = calm) */
-  int throw_anim;    /* ticks since the last throw */
+  int throw_anim;    /* ticks since the last throw (the ball left the mitten) */
+  int windup;        /* ticks left of the wind-up before the ball leaves the mitten (0: none) */
+  bool wind_big;     /* the wound-up throw is a big ball */
+  float wind_ax, wind_az; /* the aim stick when the wind-up began */
+  float hdx, hdz;    /* the way the last snowball that hit was flying (unit) */
+  int knock;         /* ticks left knocked back by a big ball (it slides, its feet barely grip) */
   int target;        /* the snowman auto-aim marks now (-1 none) */
   bool aim_help;     /* big aim help (else small) */
   bool exact_aim;    /* a computer snowman: the aim stick throws exactly where it points (no snap to a target) */
@@ -145,6 +153,9 @@ typedef struct sim {
   int leader;       /* the crown (-1 none) */
   bool storm;
   bool hold;        /* ST_COUNT waits (the ready card is up): snowmen walk, nobody throws, the count does not start */
+  bool no_leash;    /* test switch (the framing check's control): the snowmen may walk as far apart as they like */
+  bool old_throw;   /* test switch (the throw check's control): the 0.6.0 throw: no wind-up, a flat flight of fixed length
+                     * aimed along the facing, no turn to the nearest snowman, no knock-back */
   int award[MAXP];  /* ST_END: each player's award (AWARD_*) */
   int winner;       /* -1 a tie */
   int ev_n;

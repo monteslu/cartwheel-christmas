@@ -15,6 +15,7 @@
 #include "elves.h"
 #include "geo.h"
 #include "tex.h"
+bool fx_off(const char *part); /* main.c */
 
 /* the gutters, capping and kickbacks, as sim.c builds them */
 #define GW BW_GUT_W
@@ -458,8 +459,13 @@ void view_sync(const bw_sim *s, float dt) {
   float k = V.glow * V.glow * (3 - 2 * V.glow);
   /* the flash check's control (ELFBOWL_FLASH_CONTROL): the glow strobes at 5 Hz, which the check must catch */
   const char *fc = cw_test_env("ELFBOWL_FLASH_CONTROL");
-  /* the room is lit bright and warm, so the swell is gentle: enough to glow, not to wash the deck out */
-  float peak = V.glow_kind > 1.5f ? 300.0f : 210.0f;
+  /* the room is lit bright and warm, so the swell is a touch of gold: a strong warm light here washed the elves and
+   * the deck out to pale orange (tests/elfbowl-strike.mjs measures it). ELFBOWL_STRIKE_OLD_GLOW (that check's
+   * control) brings the old orange swell back */
+  bool old_glow = cw_test_env("ELFBOWL_STRIKE_OLD_GLOW") && atoi(cw_test_env("ELFBOWL_STRIKE_OLD_GLOW"));
+  float peak = old_glow ? (V.glow_kind > 1.5f ? 300.0f : 210.0f) : (V.glow_kind > 1.5f ? 30.0f : 22.0f);
+  if (fx_off("glow")) peak = 0;
+  if (V.glow > 0) cw_node_set(V.glow_light, "color", old_glow ? cw_val_color(1, 0.7f, 0.35f, 1) : cw_val_color(1, 0.88f, 0.62f, 1));
   if (fc && atoi(fc) && V.glow > 0) k = fmodf(V.t * 5, 1) < 0.5f ? 1 : 0, peak = 600.0f;
   cw_node_set(V.glow_light, "energy", cw_val_float(k * peak));
 }
@@ -479,15 +485,17 @@ void view_celebrate(int kind) {
 /* The cameras, each a shot: where the eye is, what it looks at (px) and its vertical field of view. The camera eases
  * from one shot to the next.
  *
- *   aim     behind and above the bowler, looking down the lane: the ornament big at the bottom of the frame, the rack
- *           at the far end under the score cards, long enough a lens that the elves read (about 120 px tall)
+ *   aim     far behind and above the bowler, looking down the lane on a long lens: the ornament whole at the bottom of
+ *           the frame, the rack at the far end under the score cards with the elves about 120 px tall. High enough
+ *           (6.5 degrees down at the rack) that the hats and faces of the three elves standing two rows behind others
+ *           show over their heads, so all ten read; the room runs back far enough (dress.c RZ0) to hold the eye
  *   chase   the ball's run: the camera rides behind it, and from half way down closes in on the rack
  *   rack    the rack close up from in front and to the bowler's left, low enough that a standing elf reads as standing
  *           and a falling one as falling: the turn's hello, the crash and the count
  *   party   the results: the rack from in front, the elves cheering under the winner's ornament */
 typedef struct { float ex, ey, ez, tx, ty, tz, fov; } shot;
 
-static shot aim_shot(float stance) { return (shot){ stance * 0.35f, 455, -1180, stance * 0.18f, -182, 3000, 13.5f }; }
+static shot aim_shot(float stance) { return (shot){ stance * 0.35f, 972, -3400, stance * 0.18f, -129, 3000, 8.9f }; }
 static const shot RACK_SHOT = { -235, 285, 2990, -10, 62, 3900, 30 };
 static const shot PARTY_SHOT = { 60, 260, 2700, 180, 230, 3800, 30 };
 

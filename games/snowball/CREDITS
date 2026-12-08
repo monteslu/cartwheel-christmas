@@ -1,8 +1,9 @@
 Snowpal Scramble (codename snowball): credits
 
 Made for this game, in code committed beside it: the rules, the computer snowmen, every snowman, hat, scarf, mitten,
-carrot, brick, gift, star, fence, lamp, sled, candy cane and fort decoration (src/models.c, built with src/mesh.c), the
-knit texture (src/models.c), the cottage (assets/models/cottage.glb, built in Blender by tools/build-cottage.py), the yard (src/world.c), the sounds and the music (tools/make-audio.mjs: synthesized; the two tunes are
+carrot, gift, star, fence, lamp, sled, candy cane and fort decoration (src/models.c, built with src/mesh.c), the
+knit texture (src/models.c), the cottage (assets/models/cottage.glb, built in Blender by tools/build-cottage.py), the packed-snow
+bricks and podium blocks (assets/models/blocks.glb, built in Blender by tools/build-blocks.py), the yard (src/world.c), the sounds and the music (tools/make-audio.mjs: synthesized; the two tunes are
 original).
 
 From cartwheel-examples (the racer game), each with its licence:

@@ -185,7 +185,7 @@ static cw_node rail(cw_node parent, float side, t3_material *m) {
 
 /* the workshop round the lane: its walls, the ceiling and everything hanging from it, the toy shelf (px) */
 #define RX 860.0f   /* the side walls */
-#define RZ0 -1700.0f
+#define RZ0 -3700.0f /* deep enough for the aim camera, high behind the bowler, to stand inside */
 #define RZ1 4900.0f /* the end wall behind the curtain */
 #define CEIL 1500.0f
 #define BAY 900.0f

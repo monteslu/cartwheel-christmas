@@ -26,4 +26,11 @@ int world_grounding(float *worst);
 /* the measures of each house model read from its empties, against the table the rules use; returns how many differ */
 int world_dims_check(char *report, int cap);
 void world_set_lift(float lift); /* a test switch: lifts one house (the grounding control) */
+/* a present as drawn while it falls: the model (a 0.7 m box) scaled up so it reads across a room */
+#define WORLD_PRESENT_K 1.85f
+#define WORLD_PRESENT_SIZE (0.7f * WORLD_PRESENT_K)
+/* the delivery gate: ticks from the latest present landing on a house to the house glowing full (lit and its swell at
+ * the top), and how many landings have been seen through */
+int world_celebrate_delay(void);
+int world_celebrate_count(void);
 #endif

@@ -51,6 +51,13 @@ jobs:
       - name: No game keys
         run: node tests/no-game-keys.mjs
       # each game's own headless rules tests where it has them (tests/<game>-rules.mjs), each with its controls
+      # every game's gates file is a list the engine runner can read (an unreadable one once ran no gate and passed); control first
+      - name: Gates files
+        run: |
+          echo '{"gates":[{"name":"x","script":"y"}]}' > /tmp/bad-gates.json
+          if BG_GATE_SHAPE_CONTROL=/tmp/bad-gates.json node tests/gate.mjs; then echo "control passed: the shape check is broken" >&2; exit 1; fi
+          # shellcheck disable=SC2086,SC2046 # the game list splits into words on purpose
+          for g in $GAMES; do BG_GATE_SHAPE_CONTROL=tests/$g-gates.json node tests/gate.mjs || exit 1; done
       - name: Game rules tests
         run: |
           # shellcheck disable=SC2086,SC2046 # the game list splits into words on purpose

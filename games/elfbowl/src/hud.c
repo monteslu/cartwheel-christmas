@@ -231,6 +231,12 @@ static void aim_arrow(void) {
   float bx, by, bz;
   bw_sim_ball_pos(&G.sim, &bx, &by, &bz);
   bz = BW_FOUL_Z + BW_BALL_R;
+  /* the ball's outline on screen: from the camera high behind, the ball covers the boards for a way in front of it, and
+   * the line and the arrow start past it */
+  float rx, ry, rz;
+  bw_sim_ball_pos(&G.sim, &rx, &ry, &rz);
+  cw_vec2 bc = to_screen(rx, ry, rz), btop = to_screen(rx, ry + BW_BALL_R, rz), bside = to_screen(rx + BW_BALL_R, ry, rz);
+  float rad = fmaxf(fabsf(btop.y - bc.y), fabsf(bside.x - bc.x));
   /* where the ball will go: a dotted line of little lights down the lane to the rack, straight along the line, and once
    * the curve meter runs bending the way (and as far) the meter would curve it now */
   {
@@ -242,22 +248,27 @@ static void aim_arrow(void) {
       float x = bx + tanf(s->aim) * dz + curve * hook_dx(frac, bz + dz);
       if (st->helper) x = CW_CLAMP(x, -BW_LANE_W * 0.5f + BW_BALL_R, BW_LANE_W * 0.5f - BW_BALL_R);
       cw_vec2 q = to_screen(x, 4, bz + dz);
+      if (hypotf(q.x - bc.x, q.y - bc.y) < rad + 8) continue;
       float a = (0.9f - 0.35f * f) * (0.75f + 0.25f * sinf(T * 6 - (float)i * 0.5f));
       cw_r2d_circle(q, 7.5f - 3.5f * f, 12, rgba(1, 0.92f, 0.55f, a));
     }
   }
   if (frac < 0.001f) return;
   /* the power: an arrow from the front of the ball up the line, longer and redder the harder the throw (seen from
-   * behind the bowler, a pull drawn back toward the camera would leave the picture) */
-  float r0 = BW_BALL_R + 300, r1 = r0 + 120 + frac * 800;
-  cw_vec2 pp = to_screen(bx + sinf(s->aim) * r0, 6, bz + cosf(s->aim) * r0);
+   * behind the bowler, a pull drawn back toward the camera would leave the picture), from just past the ball's outline */
+  float r1 = BW_BALL_R + 420 + frac * 800;
   cw_vec2 bp = to_screen(bx + sinf(s->aim) * r1, 6, bz + cosf(s->aim) * r1);
-  float ux = bp.x - pp.x, uy = bp.y - pp.y, ul = sqrtf(ux * ux + uy * uy);
+  float ux = bp.x - bc.x, uy = bp.y - bc.y, ul = sqrtf(ux * ux + uy * uy);
   if (ul < 1) return;
   ux /= ul, uy /= ul;
+  float lead = rad + 14;
+  /* never shorter than its head and a stub of shaft: a gentle pull still reads as an arrow */
+  if (ul < lead + 70) bp = cw_v2(bc.x + ux * (lead + 70), bc.y + uy * (lead + 70)), ul = lead + 70;
+  cw_vec2 pp = cw_v2(bc.x + ux * lead, bc.y + uy * lead);
+  ul -= lead;
   float nx = -uy, ny = ux, head = fminf(ul * 0.4f, 60), hw = 24, sw = 9;
   cw_vec2 j = cw_v2(bp.x - ux * head, bp.y - uy * head);
-  cw_color c = rgba(1, 0.95f - 0.65f * frac, 0.75f - 0.7f * frac, s->power_set ? 0.95f : 0.88f);
+  cw_color c = rgba(1, 0.84f - 0.6f * frac, 0.22f - 0.16f * frac, s->power_set ? 0.97f : 0.92f);
   cw_vec2 shaft[4] = { cw_v2(pp.x + nx * sw, pp.y + ny * sw), cw_v2(j.x + nx * sw, j.y + ny * sw), cw_v2(j.x - nx * sw, j.y - ny * sw), cw_v2(pp.x - nx * sw, pp.y - ny * sw) };
   cw_vec2 tip[3] = { bp, cw_v2(j.x + nx * hw, j.y + ny * hw), cw_v2(j.x - nx * hw, j.y - ny * hw) };
   cw_r2d_polygon_lines(shaft, 4, 3, rgba(0, 0, 0, 0.5f));
@@ -356,24 +367,34 @@ static void help_line(void) {
   else prompt(line, up, cw_v2(960, y), 40, QUIET, CW_ALIGN_CENTER);
 }
 
-/* the turn card: whose ball it is, in their colour, over the lane's near end (the elves stay in view, waving) */
+/* the turn card: whose ball it is, in their colour, over the lane's near end (the elves stay in view, waving): a cream
+ * card with dark ink like the score cards, the seat's colour along its foot */
 static void turn_card(void) {
   float t = G.state == ST_TURN ? G.card_t : G.state_t, in = G.state == ST_TURN ? fminf(1, t / 0.25f) : 1, out = G.state == ST_TURN ? 1 : fmaxf(0, 1 - t / 0.3f);
   float a = in * out;
   if (a <= 0.01f) return;
   int up = G.match.up;
   float s = 0.85f + 0.15f * in * in * (3 - 2 * in), cx = 560, cy = 560;
-  cw_r2d_round_rect(cw_rect_make(cx - 300 * s, cy - 100 * s, 600 * s, 220 * s), 30, 8, rgba(0.03f, 0.05f, 0.09f, 0.82f * a));
+  cw_rect r = cw_rect_make(cx - 300 * s, cy - 100 * s, 600 * s, 240 * s);
+  card(r, 30 * s, a);
+  cw_color sc = seat_color(up);
+  cw_r2d_round_rect(cw_rect_make(r.x + 26 * s, r.y + r.h - 16 * s, r.w - 52 * s, 7 * s), 3.5f * s, 4, rgba(sc.r, sc.g, sc.b, a));
   ornament(cx - 190 * s, cy + 6 * s, 52 * s, up);
   char b[48];
   snprintf(b, sizeof b, "%s!", seat_name(up));
-  cw_color c = ink(up);
+  cw_color c = deep(up);
   c.a = a;
-  text_over(b, cx + 70 * s, cy - 92 * s, 100 * s, c);
+  ink_text(b, cx + 70 * s, cy - 88 * s, 96 * s, c, CW_ALIGN_CENTER);
   const bw_game *g = &G.match.games[up];
   snprintf(b, sizeof b, "Frame %d of %d", g->frame, G.nframes);
-  text(b, cx + 70 * s, cy + 18 * s, 34 * s, rgba(1, 1, 1, 0.85f * a), CW_ALIGN_CENTER);
-  if (G.seat[up].kind != SEAT_CPU && G.state == ST_TURN && G.card_t > 0.35f) prompt("{throw}: go!", up, cw_v2(cx + 70 * s, cy + 62 * s), 32 * s, rgba(1, 1, 1, 0.9f * a), CW_ALIGN_CENTER);
+  ink_text(b, cx + 70 * s, cy + 16 * s, 34 * s, rgba(CARD_SOFT.r, CARD_SOFT.g, CARD_SOFT.b, a), CW_ALIGN_CENTER);
+  if (G.seat[up].kind != SEAT_CPU && G.state == ST_TURN && G.card_t > 0.35f) {
+    /* the prompt on a dark strip, as the setup and results cards have theirs */
+    const char *line = "{throw}: go!";
+    cw_vec2 sz = cw_prompt_text_size(font, line, up, 32 * s);
+    cw_r2d_round_rect(cw_rect_make(cx + 70 * s - sz.x * 0.5f - 22 * s, cy + 58 * s, sz.x + 44 * s, 48 * s), 16 * s, 6, rgba(0.03f, 0.05f, 0.09f, 0.88f * a));
+    prompt(line, up, cw_v2(cx + 70 * s, cy + 62 * s), 32 * s, rgba(QUIET.r, QUIET.g, QUIET.b, a), CW_ALIGN_CENTER);
+  }
 }
 
 /* ── the setup card ────────────────────────────────────────────────── */
@@ -405,39 +426,54 @@ static void bumper_icon(float cx, float cy, bool on) {
   }
   cw_r2d_circle(cw_v2(cx, cy + 12), 13, 20, rgba(0.89f, 0.16f, 0.18f, 1));
 }
+/* the setup card: a cream card with dark ink like the score cards and the results, a red band with the title */
 static void setup_card(void) {
-  cw_r2d_rect(cw_rect_make(0, 0, 1920, 1080), rgba(0.01f, 0.02f, 0.04f, 0.45f));
+  cw_r2d_rect(cw_rect_make(0, 0, 1920, 1080), rgba(0.01f, 0.02f, 0.04f, 0.30f));
   int rows = SETUP_ROWS(G.players);
   cw_rect first = setup_row_rect(0), last = setup_row_rect(rows - 1);
-  cw_r2d_round_rect(cw_rect_make(520, first.y - 130, 880, last.y + last.h - first.y + 170), 34, 8, rgba(0.04f, 0.07f, 0.12f, 0.94f));
-  for (int k = 0; k < 7; k++) snowflake(560 + (float)k * 133, first.y - 100 + 8 * sinf(T * 1.5f + (float)k), 14, T * 0.3f + (float)k, rgba(1, 1, 1, 0.35f));
-  text("Get ready!", 960, first.y - 96, 68, GOLD, CW_ALIGN_CENTER);
+  card(cw_rect_make(520, first.y - 130, 880, last.y + last.h - first.y + 196), 34, 1);
+  cw_r2d_round_rect(cw_rect_make(538, first.y - 112, 844, 94), 22, 8, rgba(0.80f, 0.10f, 0.12f, 1));
+  for (int k = 0; k < 9; k++)
+    if (k != 3 && k != 4 && k != 5) snowflake(580 + (float)k * 95, first.y - 65 + 6 * sinf(T * 1.4f + (float)k), 12, T * 0.3f + (float)k, rgba(1, 1, 1, 0.45f));
+  text_over("Get ready!", 960, first.y - 104, 64, GOLD);
   for (int r = 0; r < rows; r++) {
     cw_rect q = setup_row_rect(r);
     bool cur = r == G.setup_cursor;
-    cw_r2d_round_rect(q, 18, 6, cur ? rgba(0.16f, 0.30f, 0.22f, 0.98f) : rgba(0.09f, 0.12f, 0.18f, 0.95f));
-    if (cur) cw_r2d_round_rect_lines(q, 18, 4, 6, rgba(GOLD.r, GOLD.g, GOLD.b, 0.75f + 0.25f * sinf(T * 5)));
     float cy = q.y + q.h * 0.5f;
+    if (r < G.players + 1) {
+      cw_r2d_round_rect(q, 18, 6, cur ? CARD_LIVE : CARD_BOX);
+      if (cur) cw_r2d_round_rect_lines(q, 18, 4, 6, rgba(0.85f, 0.55f, 0.0f, 0.75f + 0.25f * sinf(T * 5)));
+    }
     if (r < G.players) {
       ornament(q.x + 56, cy + 4, 30, r);
-      text(seat_name(r), q.x + 104, cy - 26, 46, ink(r), CW_ALIGN_LEFT);
-      if (G.seat[r].kind == SEAT_CPU) text(G.seat[r].level == 0 ? "CPU Easy" : G.seat[r].level == 1 ? "CPU" : "CPU Hard", q.x + 260, cy - 18, 32, QUIET, CW_ALIGN_LEFT);
+      ink_text(seat_name(r), q.x + 104, cy - 26, 46, deep(r), CW_ALIGN_LEFT);
+      if (G.seat[r].kind == SEAT_CPU) ink_text(G.seat[r].level == 0 ? "CPU Easy" : G.seat[r].level == 1 ? "CPU" : "CPU Hard", q.x + 260, cy - 18, 32, CARD_SOFT, CW_ALIGN_LEFT);
       bumper_icon(q.x + 480, cy, G.seat[r].helper);
-      text(G.seat[r].helper ? "Bumpers" : "No bumpers", q.x + 780, cy - 20, 34, G.seat[r].helper ? SNOW : rgba(0.7f, 0.72f, 0.78f, 1), CW_ALIGN_RIGHT);
+      ink_text(G.seat[r].helper ? "Bumpers" : "No bumpers", q.x + 780, cy - 20, 34, G.seat[r].helper ? CARD_INK : CARD_SOFT, CW_ALIGN_RIGHT);
     } else if (r == G.players) {
-      text("Game", q.x + 40, cy - 26, 46, QUIET, CW_ALIGN_LEFT);
+      ink_text("Game", q.x + 40, cy - 26, 46, CARD_INK, CW_ALIGN_LEFT);
       for (int k = 0; k < 2; k++) {
         bool on = (k == 0) == (G.nframes == 5);
         cw_rect chip = cw_rect_make(q.x + 300 + (float)k * 240, q.y + 16, 210, q.h - 32);
-        cw_r2d_round_rect(chip, 14, 5, on ? rgba(0.85f, 0.15f, 0.18f, 1) : rgba(0.18f, 0.2f, 0.26f, 1));
-        text(k == 0 ? "Short: 5" : "Full: 10", chip.x + chip.w * 0.5f, chip.y + 10, 38, on ? SNOW : rgba(0.75f, 0.77f, 0.82f, 1), CW_ALIGN_CENTER);
+        cw_r2d_round_rect(chip, 14, 5, on ? rgba(0.80f, 0.10f, 0.12f, 1) : CARD);
+        if (!on) cw_r2d_round_rect_lines(chip, 14, 2, 5, CARD_LINE);
+        ink_text(k == 0 ? "Short: 5" : "Full: 10", chip.x + chip.w * 0.5f, chip.y + 10, 38, on ? SNOW : CARD_SOFT, CW_ALIGN_CENTER);
       }
     } else {
+      /* the Bowl! button: green, gold-edged when picked */
+      cw_r2d_round_rect(q, 18, 6, cur ? rgba(0.13f, 0.52f, 0.25f, 1) : rgba(0.20f, 0.42f, 0.27f, 1));
+      if (cur) cw_r2d_round_rect_lines(q, 18, 5, 6, rgba(GOLD.r, GOLD.g, GOLD.b, 0.75f + 0.25f * sinf(T * 5)));
       text("Bowl!", 960, cy - 34, 62, cur ? GOLD : SNOW, CW_ALIGN_CENTER);
     }
   }
   int hp = -1; /* the prompts follow the first player's pad */
-  prompt("{ui_up|ui_down}: pick    {ui_accept}: change    on Bowl!: {ui_accept}", hp, cw_v2(960, last.y + last.h + 22), 32, QUIET, CW_ALIGN_CENTER);
+  const char *line = "{ui_up|ui_down}: pick    {ui_accept}: change    on Bowl!: {ui_accept}";
+  /* the prompts on a dark strip at the card's foot, as the results card has them (the engine's glyphs are drawn for a
+   * dark ground) */
+  cw_vec2 sz = cw_prompt_text_size(font, line, hp, 32);
+  float py = last.y + last.h + 16;
+  cw_r2d_round_rect(cw_rect_make(960 - sz.x * 0.5f - 30, py - 6, sz.x + 60, 52), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.88f));
+  prompt(line, hp, cw_v2(960, py), 32, QUIET, CW_ALIGN_CENTER);
 }
 
 /* ── the results ───────────────────────────────────────────────────── */
