@@ -192,7 +192,10 @@ static void menu_update(cw_shell_screen screen, void *u) {
   if (screen != CW_SHELL_TITLE || test_started) return;
   const char *v = cw_test_env("ELFBOWL_SEATS");
 #if ELFBOWL_AUTOPILOT
-  if (!v || !*v) v = "c0,c1,c2,c1";
+  if (!v || !*v) {
+    if (cw_frame_index() < 4) return; /* a test switch arrives with the load: give it a few frames */
+    v = "c0,c1,c2,c1";
+  }
 #endif
   if (!v || !*v) return;
   int seats[4], n = 0;

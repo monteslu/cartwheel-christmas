@@ -48,6 +48,9 @@ star. One to four bowlers take turns on one lane, with computer bowlers (Easy, N
   line and stop the curve meter to hook it into the pocket. Real pin action, real scoring.
 - A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go).
 
+![A strike: the elves tumble and the crowd cheers](docs/screenshots/elfbowl-2.jpg)
+![Setting up: bumpers for each bowler and a short or full game](docs/screenshots/elfbowl-3.jpg)
+
 Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/elfbowl/CREDITS).
 
 
