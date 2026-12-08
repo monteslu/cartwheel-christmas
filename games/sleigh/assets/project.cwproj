@@ -1,0 +1,16 @@
+# Starlight Sleigh (codename sleigh): its settings and input map (cartwheel/project.h).
+name = Starlight Sleigh
+app = sleigh
+main_scene = main.cwscene
+app_id = org.cartwheel.christmas.sleigh
+# Flying binds the stick AND the d-pad; dropping a present is any face button or a shoulder, so a small hand that
+# presses whatever it finds still drops one. The menus' actions come from the shell.
+input.fly_left = pad:left, axis:lx-
+input.fly_right = pad:right, axis:lx+
+input.fly_up = pad:up, axis:ly-
+input.fly_down = pad:down, axis:ly+
+input.drop = pad:south, pad:west, pad:north, pad:east, pad:rshoulder, pad:lshoulder
+render.width = 1920
+render.height = 1080
+render.msaa = 4
+render.vsync = true

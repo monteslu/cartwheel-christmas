@@ -261,3 +261,68 @@ void gb_channel(gb *b, float cx, float cy, float r, float a0, float a1, float z0
   if (cr[0] * nn[0] + cr[1] * nn[1] + cr[2] * nn[2] < 0)
     for (int i = b->ni - segs * 6; i < b->ni; i += 3) { unsigned t = b->idx[i + 1]; b->idx[i + 1] = b->idx[i + 2], b->idx[i + 2] = t; }
 }
+
+/* ── the workshop's room (room.c) ──────────────────────────────────────── */
+
+/* every triangle from index i0 on wound so its face agrees with its vertices' normals */
+static void face_normals(gb *b, int i0) {
+  for (int t = i0; t + 2 < b->ni; t += 3) {
+    unsigned a = b->idx[t], c = b->idx[t + 1], d = b->idx[t + 2];
+    const float *p0 = &b->pos[a * 3], *p1 = &b->pos[c * 3], *p2 = &b->pos[d * 3];
+    float e1[3] = { p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2] }, e2[3] = { p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2] };
+    float cr[3] = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+    float n[3] = { b->nrm[a * 3] + b->nrm[c * 3] + b->nrm[d * 3], b->nrm[a * 3 + 1] + b->nrm[c * 3 + 1] + b->nrm[d * 3 + 1],
+                   b->nrm[a * 3 + 2] + b->nrm[c * 3 + 2] + b->nrm[d * 3 + 2] };
+    if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0) b->idx[t + 1] = d, b->idx[t + 2] = c;
+  }
+}
+
+void gb_ellipsoid(gb *b, float cx, float cy, float cz, float rx, float ry, float rz, int segs) {
+  int rings = segs / 2, i0 = b->ni;
+  grow(b, (rings + 1) * (segs + 1), rings * segs * 6);
+  int base = b->nv;
+  for (int j = 0; j <= rings; j++) {
+    float ph = -1.5707963f + 3.14159265f * (float)j / (float)rings, y = sinf(ph), rr = cosf(ph);
+    for (int i = 0; i <= segs; i++) {
+      float a = 6.2831853f * (float)i / (float)segs, x = cosf(a) * rr, z = -sinf(a) * rr;
+      vtx(b, cx + x * rx, cy + y * ry, cz + z * rz, x / rx, y / ry, z / rz, (float)i / (float)segs, (float)j / (float)rings);
+    }
+  }
+  for (int j = 0; j < rings; j++)
+    for (int i = 0; i < segs; i++) {
+      int a = base + j * (segs + 1) + i, c = a + segs + 1;
+      quad(b, a, a + 1, c + 1, c);
+    }
+  face_normals(b, i0);
+}
+
+void gb_lathe(gb *b, float cx, float cy, float cz, const float (*p)[2], int n, int segs) {
+  int i0 = b->ni;
+  grow(b, n * (segs + 1), (n - 1) * segs * 6);
+  int base = b->nv;
+  for (int j = 0; j < n; j++) {
+    /* the profile's normal: perpendicular to its slope there, pointing out */
+    int j0 = j > 0 ? j - 1 : j, j1 = j < n - 1 ? j + 1 : j;
+    float dr = p[j1][0] - p[j0][0], dy = p[j1][1] - p[j0][1];
+    for (int i = 0; i <= segs; i++) {
+      float a = 6.2831853f * (float)i / (float)segs, x = cosf(a), z = -sinf(a);
+      vtx(b, cx + x * p[j][0], cy + p[j][1], cz + z * p[j][0], x * dy, -dr, z * dy, (float)i / (float)segs, (float)j / (float)(n - 1));
+    }
+  }
+  for (int j = 0; j < n - 1; j++)
+    for (int i = 0; i < segs; i++) {
+      int a = base + j * (segs + 1) + i, c = a + segs + 1;
+      quad(b, a, a + 1, c + 1, c);
+    }
+  face_normals(b, i0);
+}
+
+void gb_quad_facing(gb *b, const float p[4][3], const float uv[4][2], float tx, float ty, float tz) {
+  int i0 = b->ni;
+  gb_quad(b, p, uv);
+  float cx = (p[0][0] + p[2][0]) * 0.5f, cy = (p[0][1] + p[2][1]) * 0.5f, cz = (p[0][2] + p[2][2]) * 0.5f;
+  float *n = &b->nrm[(b->nv - 4) * 3];
+  if (n[0] * (tx - cx) + n[1] * (ty - cy) + n[2] * (tz - cz) < 0)
+    for (int k = 0; k < 4; k++) n[k * 3] = -n[k * 3], n[k * 3 + 1] = -n[k * 3 + 1], n[k * 3 + 2] = -n[k * 3 + 2];
+  face_normals(b, i0);
+}

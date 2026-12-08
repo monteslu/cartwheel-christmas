@@ -91,13 +91,18 @@
  * also leaves it with less side roll, scaled by k^ROLL_SPIN. A slower curve then bends the meter's way by less than a
  * full-power one and still reaches the pins (tests/bowling-hook.mjs and tests/bowling-sim.mjs). */
 #define BW_HOOK_ROLL_PUSH 1.5f
+#define BW_HOOK_ROLL_AT 0.80f        /* past this share of the run the skid ends and the ball rolls into the rack */
 #define BW_HOOK_ROLL_SPIN 2.0f
 #define BW_SPIN_SWEEP 1.7f           /* seconds for one end-to-end pass of the curve meter */
 #define BW_SPIN_DEAD 0.16f           /* the middle of the meter that reads as straight */
+/* the strongest curve the meter gives, as a share of the hook above: from the middle of the approach, aimed straight,
+ * a full curve still reaches the rack (about the 2 or the 3 elf), so a grown-up who steps across and angles out is
+ * rewarded with the pocket rather than sent into the gutter (tests/elfbowl-throws.mjs) */
+#define BW_CURVE_MAX 0.55f
 #define BW_MAX_AIM_DEG 30.0f         /* the aim goes where you point it, gutter included */
 
 /* settling: a beat of stillness before a ball is counted */
-#define BW_SETTLE_S 1.1f
+#define BW_SETTLE_S 0.7f
 #define BW_STILL_BALL 40.0f          /* px/s */
 #define BW_STILL_PIN 30.0f
 #define BW_DOWN_TILT 0.72f           /* a pin whose up vector's y is below this is down */

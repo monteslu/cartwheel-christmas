@@ -277,7 +277,7 @@ bool bw_sim_step(bw_sim *s, float dt) {
         /* can the ball afford the skid to the head pin? (bowl.h) Past the head pin it stays as it was. */
         float k = 1;
         if (s->hook_control != BW_HOOK_ORIGINAL_LOW && P(b.p.z) < BW_PIN_ROW_Z) k = bw_hook_afford(P(cw_body3d_velocity(s->ball).z), P(b.p.z));
-        if (k < 1) s->hook_rolling = true;
+        if (k < 1 || f > BW_HOOK_ROLL_AT) s->hook_rolling = true;
         if (!s->hook_rolling) cw_body3d_set_angular_velocity(s->ball, (t3_vec3){ 0, 0, spin }); /* the skid, the original's */
         else acc *= powf(fmaxf(0, fminf(1, k)), BW_HOOK_ROLL_PUSH);                                 /* rolling: the push alone */
       }
@@ -313,16 +313,21 @@ bool bw_sim_step(bw_sim *s, float dt) {
     if (standing < s->prev_standing && s->hit_rack) s->ev_pins_fell = s->prev_standing - standing;
     s->prev_standing = standing;
 
-    /* everything has stopped (a pin knocked out of the world is in free fall and does not count) */
-    bool moving = speed > BW_STILL_BALL;
+    /* everything has stopped (a pin knocked out of the world is in free fall and does not count, and nor does anything
+     * that has gone into the pit, or a ball idling past the back row: out of play) */
+    bool ball_out = bz > BW_LANE_LEN + 20 || by < -600 || (bz > BW_BACK_ROW_Z + BW_PIN_SPACING * 0.5f && speed < 240);
+    bool moving = !ball_out && speed > BW_STILL_BALL;
     if (!moving)
       for (int i = 0; i < 10; i++) {
         const bw_pin *p = &s->pins[i];
         if (p->parked) continue;
         cw_xform3 x = cw_body3d_transform(p->body);
-        if (P(x.p.y) <= -400) continue;
+        if (P(x.p.y) <= -400 || P(x.p.z) > BW_DECK_END_Z + BW_PIN_R * 2) continue;
         t3_vec3 pv = cw_body3d_velocity(p->body);
-        if (P(sqrtf(pv.x * pv.x + pv.y * pv.y + pv.z * pv.z)) > BW_STILL_PIN) { moving = true; break; }
+        /* an elf lying down that only rolls about slowly will not stand up again: only a fast one still counts */
+        float uy = 1 - 2 * (x.q.x * x.q.x + x.q.z * x.q.z);
+        float still = uy < BW_DOWN_TILT * 0.5f ? BW_STILL_PIN * 4 : BW_STILL_PIN;
+        if (P(sqrtf(pv.x * pv.x + pv.y * pv.y + pv.z * pv.z)) > still) { moving = true; break; }
       }
     if (moving) s->settle_t = 0;
     else {
@@ -330,7 +335,7 @@ bool bw_sim_step(bw_sim *s, float dt) {
       s->settle_t += dt;
       if (s->settle_t > BW_SETTLE_S) ended = true;
     }
-    if (bz > BW_LANE_LEN + 20 || by < -600) s->settle_t += dt * 2;
+    if (ball_out) s->settle_t += dt;
     if (ended) s->rolling = false;
   }
   return ended;
@@ -387,7 +392,12 @@ static float phase(float t, float a, float b) { return smooth((t - a) / (b - a))
 
 static void step_cycle(bw_sim *s, float dt) {
   if (!s->cycling) return;
-  float t = s->cycle_t += dt;
+  /* the timeline is written in the cycle's own seconds (2.4 of them); it runs BW_CYCLE_PACE times as fast. rdt is the
+   * real step, for the kinematic parts' targets */
+  const float rdt = dt;
+  s->cycle_t += rdt;
+  dt *= BW_CYCLE_PACE;
+  float t = s->cycle_t * BW_CYCLE_PACE;
   bool fresh = s->cycle_kind == BW_RACK_NEW;
   /* the sweep drops in front of the deck first and rises last */
   s->sweep_y = SWEEP_UP + (SWEEP_DOWN - SWEEP_UP) * phase(t, 0.0f, 0.30f) * (1 - phase(t, 2.10f, 2.40f));
@@ -399,7 +409,7 @@ static void step_cycle(bw_sim *s, float dt) {
       bool first = t - dt < 0.55f;
       for (int i = 0; i < 10; i++)
         if (s->pins[i].lifted && first) cw_body3d_set_type(s->pins[i].body, CW_BODY_KINEMATIC);
-      if (t < 2.05f) place_table_pins(s, LIFT * (up - lower), dt, false);
+      if (t < 2.05f) place_table_pins(s, LIFT * (up - lower), rdt, false);
       else if (t - dt < 2.05f)
         for (int i = 0; i < 10; i++)
           if (s->pins[i].lifted) {
@@ -412,7 +422,7 @@ static void step_cycle(bw_sim *s, float dt) {
   float r0 = fresh ? 0.30f : 0.85f, r1 = r0 + 0.75f;
   float rz = RAKE_Z0 + (RAKE_Z1 - RAKE_Z0) * phase(t, r0, r1);
   float ry = t < r0 - 0.15f ? 900 : t < r1 + 0.05f ? 30 + 900 * (1 - phase(t, r0 - 0.15f, r0)) : 900;
-  if (t >= r0 - 0.15f && t < r1 + 0.05f) cw_body3d_set_target(s->rake, at_px(0, ry, rz), dt);
+  if (t >= r0 - 0.15f && t < r1 + 0.05f) cw_body3d_set_target(s->rake, at_px(0, ry, rz), rdt);
   else cw_body3d_set_transform(s->rake, at_px(0, 900, RAKE_Z0));
   s->rake_z = rz;
   if (fresh) {
@@ -428,7 +438,7 @@ static void step_cycle(bw_sim *s, float dt) {
         cw_body3d_set_velocity(p->body, (t3_vec3){ 0, 0, 0 });
         cw_body3d_set_angular_velocity(p->body, (t3_vec3){ 0, 0, 0 });
       }
-    if (t >= 1.15f && t < 1.90f) place_table_pins(s, (TABLE_UP - BW_PIN_H - 6) * (1 - down), dt, false);
+    if (t >= 1.15f && t < 1.90f) place_table_pins(s, (TABLE_UP - BW_PIN_H - 6) * (1 - down), rdt, false);
     if (t >= 1.90f && t - dt < 1.90f)
       for (int i = 0; i < 10; i++) {
         bw_pin *p = &s->pins[i];
@@ -436,7 +446,7 @@ static void step_cycle(bw_sim *s, float dt) {
         p->lifted = false;
       }
   }
-  if (t >= BW_CYCLE_S) end_cycle(s);
+  if (t >= 2.4f) end_cycle(s);
 }
 
 void bw_sim_reset_rack(bw_sim *s) {

@@ -5,14 +5,14 @@
 [node name="Level" type="Node3D"]
 
 [node name="Camera" parent="." type="Camera3D"]
-position = vec3(0, 11.6, 11.4)
-fov = 45
+position = vec3(0, 9, 10)
+fov = 36
 near = 0.5
 far = 120
 
 [node name="Sky" parent="." type="ProceduralSky"]
 sun = "../Sun"
-time_of_day = 13.2
+time_of_day = 14.4
 latitude = 45
 declination = -20
 north = 20
@@ -47,6 +47,10 @@ ambient_energy = 0.12
 sky_color = color(0.6, 0.75, 1, 1)
 ground_color = color(0.9, 0.92, 1, 1)
 hemi_energy = 0.55
+; the storm brings a soft fog in (src/world.c eases its density up from 0)
+fog_mode = EXP2
+fog_density = 0
+fog_color = color(0.75, 0.82, 0.92, 1)
 
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
@@ -59,6 +63,11 @@ ssao = true
 ssao_radius = 0.5
 ssao_intensity = 0.8
 aa = SMAA
+glints = true
+glint_threshold = 5
+glint_intensity = 0.22
+glint_length = 0.035
+glint_points = 4
 vignette = true
 vignette_intensity = 0.2
 vignette_smoothness = 0.6

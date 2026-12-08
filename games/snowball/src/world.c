@@ -9,6 +9,7 @@
 #include "cartwheel/debug.h"
 #include "cartwheel/math.h"
 #include "cartwheel/pick3d.h"
+#include "cartwheel/render2d.h"
 #include "cartwheel/resource.h"
 #include "cartwheel/scene.h"
 #include "cartwheel/surface.h"
@@ -21,7 +22,8 @@
 int32_t g_world_stats[8];
 
 typedef struct fort_view {
-  t3_object *root;
+  t3_object *root, *decor;
+  bool decor_top;        /* it sits on the top row (else in the front face) */
   t3_object *brick[2][8];
   int n;                 /* bricks a row */
   float h[2];            /* each row's height now (0..1), eased toward the wall's hp */
@@ -33,7 +35,7 @@ static struct {
   t3_object *yard;
   snowman_model sm[MAXP];
   t3_object *ring[MAXP];
-  float face[MAXP], hop[MAXP], glow[MAXP], flop_dir[MAXP];
+  float face[MAXP], hop[MAXP], glow[MAXP], flop_dir[MAXP], grin[MAXP], eye_k[MAXP];
   t3_object *ball[MAXB];
   t3_object *star[MAXS], *star_mark[MAXS];
   t3_object *gift[MAXG][GIFT_KINDS];
@@ -45,7 +47,26 @@ static struct {
   int print_i, side[MAXP];
   float time;
   int pose;
+  /* the camera: it frames the snowmen (close when they bunch, wider as they spread), smoothly, never shaking */
+  bool cam_set;
+  t3_vec3 cam_at;
+  float cam_dist, cam_pitch;
+  /* the awards: the snowmen hop onto a snow podium on the pond and cheer */
+  bool awards;
+  float awards_t;
+  t3_object *podium[MAXP];
+  float podium_x[MAXP], podium_h[MAXP];
+  t3_vec3 awards_from[MAXP];
+  /* the storm: 0 clear, 1 the storm's grey light (eased) */
+  float storm_k;
+  cw_node sky, env, fill;
 } W;
+
+#define CAM_FOV 36.0f
+#define CAM_PITCH 0.68f   /* radians below level */
+#define CAM_NEAR 8.2f     /* the closest it comes (the snowmen big) */
+#define PODIUM_Z 3.95f  /* the awards' podium: in front of the near wall, the yard behind it */
+#define CAM_FAR 17.0f     /* the whole yard */
 
 static t3_object *put(t3_object *o, float x, float y, float z, float yaw, float s) {
   o->position = (t3_vec3){ x, y, z };
@@ -90,11 +111,42 @@ static t3_object *fir(float height, float *got) {
   return g;
 }
 
+static float seg_dist(float x, float z, float ax, float az, float bx, float bz) {
+  float dx = bx - ax, dz = bz - az, t = cw_clampf(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+  float px = ax + dx * t - x, pz = az + dz * t - z;
+  return sqrtf(px * px + pz * pz);
+}
+
+/* how trodden the snow is at (x, z), 0..1 */
+static float path_amount(float x, float z) {
+  float rx = x / (POND_RX + 0.95f), rz = z / (POND_RZ + 0.95f);
+  float d = fabsf(sqrtf(rx * rx + rz * rz) - 1) * 2.4f;
+  static const float C[4][2] = { { -5.6f, -2.8f }, { 5.6f, -2.8f }, { -5.6f, 2.8f }, { 5.6f, 2.8f } };
+  for (int k = 0; k < 4; k++) {
+    float ex = C[k][0] * 0.42f, ez = C[k][1] * 0.75f;
+    d = fminf(d, seg_dist(x, z, C[k][0], C[k][1], ex, ez) * 1.1f);
+    float sx = x - C[k][0], sz = z - C[k][1];
+    d = fminf(d, fmaxf(0, sqrtf(sx * sx + sz * sz) - 0.6f));
+  }
+  float wob = mb_noise3(x * 0.9f, 3, z * 0.9f, 31) * 0.18f;
+  float p = 1 - cw_smoothstep(0.2f, 0.95f, d + wob);
+  return p * (0.75f + 0.25f * mb_noise3(x * 2.2f, 5, z * 2.2f, 41));
+}
+
+/* the cottage: built in Blender (tools/build-cottage.py), its floor at y = 0, its front toward the yard */
+static t3_object *cottage(void) {
+  cw_res r = cw_res_load("models/cottage.glb", CW_RES_GLTF);
+  if (!cw_res_is_ready(r)) CW_FATAL("snowball: models/cottage.glb did not load");
+  t3_object *t = cw_gltf_instantiate(r);
+  shadows(t, true, true);
+  return t;
+}
+
 /* the ground: snow over the yard, rising into soft drifts past its edges */
 static void ground(void) {
   mb b;
   mb_init(&b);
-  const int NX = 88, NZ = 60;
+  const int NX = 176, NZ = 128;
   const float SX = 44, SZ = 34, Z0 = -19;
   for (int j = 0; j <= NZ; j++)
     for (int i = 0; i <= NX; i++) {
@@ -104,7 +156,15 @@ static void ground(void) {
       float y = out > 0 ? cw_smoothstep(0, 5, out) * 0.9f : 0;
       y += mb_noise3(x * 0.35f, 0, z * 0.35f, 3) * 0.12f * cw_smoothstep(-1, 2, out);
       float k = 1 - 0.04f * (mb_noise3(x * 0.2f, 1, z * 0.2f, 9) * 0.5f + 0.5f);
-      mb_color(&b, k * 0.97f, k * 0.985f, 1);
+      /* trodden paths: a ring round the pond, a track from each corner to it, a worn patch where each snowman starts;
+       * packed snow is a touch lower, bluer and smoother */
+      float path = out > 0 ? 0 : path_amount(x, z);
+      y -= path * 0.035f;
+      float grain = 0.8f + 0.2f * mb_noise3(x * 6.0f, 7, z * 6.0f, 51); /* trodden: uneven, little dents */
+      float r = k * (0.97f - path * 0.6f * grain), g = k * (0.985f - path * 0.45f * grain), bb = 1 - path * 0.22f * grain;
+      /* drifts outside the yard catch more light on their tops */
+      if (out > 0) { float lift = cw_smoothstep(0, 3, out) * 0.03f; r += lift, g += lift; }
+      mb_color(&b, r, g, bb);
       mb_vertex(&b, x, y, z, 0, 1, 0, x / 3.5f, z / 3.5f);
     }
   for (int j = 0; j < NZ; j++)
@@ -188,45 +248,79 @@ static void forts(const sim *s) {
         v->brick[row][i] = br;
       }
     v->h[0] = v->h[1] = 1;
+    /* a bit of character for each wall: pennants, a lookout, snowballs ready, lights, a face in the near wall */
+    static const int DECOR[MAXF] = { 0, 4, 3, 0, 2, 1, 2, 3 };
+    int kind = DECOR[k % MAXF];
+    v->decor = model_fort_decor(kind, len, k * 3 + 1);
+    v->decor_top = kind != 1;
+    v->decor->position = v->decor_top ? (t3_vec3){ kind == 2 ? 0 : (k & 1 ? 0.22f : -0.22f) * len, 0.67f, 0 } : (t3_vec3){ 0, 0.36f, 0.31f };
+    if (kind == 0) t3_object_set_rotation(v->decor, 0, k & 1 ? 2.6f : 0.4f, 0);
+    t3_object_add(v->root, v->decor);
+    t3_release(v->decor);
   }
 }
 
-static void dressing(void) {
-  /* the back: a picket fence, a string of lights along it, the cottage, the big decorated fir, firs behind */
-  const float BZ = -HZ - 1.0f;
-  for (int s = -1; s <= 1; s += 2) {
-    t3_object *f = model_fence(8.6f, 5);
-    put(f, (float)s * 6.9f, 0, BZ, 0, 1);
-  }
-  for (int s = -1; s <= 1; s += 2) {
-    t3_object *f = model_fence(13.0f, 7);
-    put(f, (float)s * (HX + 1.3f), 0, -0.2f, PI_F * 0.5f, 1);
-  }
-  const float lights_l[] = { -11.2f, 1.2f, BZ - 0.05f, -9.0f, 1.25f, BZ - 0.05f, -6.8f, 1.25f, BZ - 0.05f, -4.6f, 1.25f, BZ - 0.05f, -2.6f, 1.25f, BZ - 0.05f };
+static void lamp_light(float x, float z) {
+  cw_node lamp = cw_node_new("OmniLight3D", "Lamp");
+  cw_node_add_child(W.node, lamp);
+  cw_node3d_set_position(lamp, (t3_vec3){ x, 2.75f, z });
+  cw_node_set(lamp, "color", cw_val_color(1, 0.72f, 0.4f, 1));
+  cw_node_set(lamp, "energy", cw_val_float(9));
+  cw_node_set(lamp, "range", cw_val_float(7));
+}
+
+static void dressing(const sim *s) {
+  /* the back: a picket fence either side of the big decorated fir, lights along it, the cottage, firs behind */
+  const float BZ = -HZ - 1.0f, SX = HX + 1.3f;
+  for (int k = -1; k <= 1; k += 2) put(model_fence(7.2f, 4), (float)k * 5.7f, 0, BZ, 0, 1);
+  for (int k = -1; k <= 1; k += 2) put(model_fence(11.2f, 6), (float)k * SX, 0, -0.1f, PI_F * 0.5f, 1);
+  const float lights_l[] = { -SX - 0.1f, 1.2f, BZ - 0.05f, -7.0f, 1.25f, BZ - 0.05f, -5.0f, 1.25f, BZ - 0.05f, -3.6f, 1.25f, BZ - 0.05f, -2.1f, 1.25f, BZ - 0.05f };
   put(model_light_string(lights_l, 5, 30, 0), 0, 0, 0, 0, 1);
-  const float lights_r[] = { 2.6f, 1.25f, BZ - 0.05f, 4.6f, 1.25f, BZ - 0.05f, 6.8f, 1.25f, BZ - 0.05f, 9.0f, 1.25f, BZ - 0.05f, 11.2f, 1.2f, BZ - 0.05f };
+  const float lights_r[] = { 2.1f, 1.25f, BZ - 0.05f, 3.6f, 1.25f, BZ - 0.05f, 5.0f, 1.25f, BZ - 0.05f, 7.0f, 1.25f, BZ - 0.05f, SX + 0.1f, 1.2f, BZ - 0.05f };
   put(model_light_string(lights_r, 5, 30, 2), 0, 0, 0, 0, 1);
-  put(model_cottage(), -8.2f, 0.1f, BZ - 3.6f, 0.15f, 1);
-  float th;
-  put(fir(5.4f, &th), 0, 0.05f, BZ - 1.6f, 0, 1);
-  put(model_tree_decor(th, 3), 0, 0.05f, BZ - 1.6f, 0, 1);
-  put(model_present_pile(1), 1.7f, 0.02f, BZ - 1.1f, -0.4f, 0.75f);
-  put(model_present_pile(3), -1.5f, 0.02f, BZ - 1.3f, 0.5f, 0.6f);
-  static const float FIRS[][4] = { { 4.6f, -4.0f, 6.5f, 1 }, { 7.4f, -5.2f, 7.5f, 2 }, { 10.6f, -3.6f, 6.0f, 3 }, { 13.4f, -5.6f, 8.0f, 4 }, { -12.6f, -3.0f, 6.2f, 5 },
-                                    { -4.4f, -5.6f, 7.0f, 6 }, { 15.2f, 0.5f, 7.0f, 7 }, { -15.4f, 1.5f, 7.5f, 8 }, { 14.6f, 6.0f, 6.0f, 9 }, { -14.4f, 7.0f, 6.5f, 10 } };
-  for (size_t i = 0; i < sizeof FIRS / sizeof FIRS[0]; i++) put(fir(FIRS[i][2], NULL), FIRS[i][0], 0.3f, BZ + FIRS[i][1], FIRS[i][3], 1);
-  /* lamps at the back corners, the sled, drifts along the front */
-  for (int s = -1; s <= 1; s += 2) {
-    put(model_lamp(), (float)s * 3.0f, 0, BZ + 0.25f, 0, 1);
-    cw_node lamp = cw_node_new("OmniLight3D", "Lamp");
-    cw_node_add_child(W.node, lamp);
-    cw_node3d_set_position(lamp, (t3_vec3){ (float)s * 3.0f, 2.75f, BZ + 0.25f });
-    cw_node_set(lamp, "color", cw_val_color(1, 0.72f, 0.4f, 1));
-    cw_node_set(lamp, "energy", cw_val_float(9));
-    cw_node_set(lamp, "range", cw_val_float(7));
+  for (int k = -1; k <= 1; k += 2) { /* down the side fences */
+    float x = (float)k * (SX + 0.06f);
+    const float side[] = { x, 1.2f, BZ, x, 1.25f, BZ + 2.7f, x, 1.25f, BZ + 5.4f, x, 1.25f, BZ + 8.1f, x, 1.2f, 5.2f };
+    put(model_light_string(side, 5, 34, k > 0 ? 1 : 3), 0, 0, 0, 0, 1);
   }
-  put(model_sled(), 9.3f, 0.02f, BZ + 0.6f, 0.6f, 1.1f);
-  for (int s = -1; s <= 1; s += 2) put(model_snow_drift(8, 0.3f, 0.8f, 200 + s), (float)s * 6.0f, 0, HZ + 2.6f, 0, 1);
+  put(cottage(), -7.2f, 0.02f, BZ - 3.4f, 0.18f, 1);
+  float th;
+  put(fir(5.4f, &th), 0, 0.05f, BZ - 1.5f, 0, 1);
+  put(model_tree_decor(th, 3), 0, 0.05f, BZ - 1.5f, 0, 1);
+  put(model_present_pile(1), 1.6f, 0.02f, BZ - 0.9f, -0.4f, 0.75f);
+  put(model_present_pile(3), -1.45f, 0.02f, BZ - 1.1f, 0.5f, 0.6f);
+  static const float FIRS[][4] = { { 4.0f, -3.6f, 6.5f, 1 }, { 6.6f, -4.8f, 7.5f, 2 }, { 9.4f, -3.2f, 6.0f, 3 }, { 12.2f, -5.2f, 8.0f, 4 }, { -11.4f, -2.6f, 6.2f, 5 },
+                                    { -3.8f, -5.2f, 7.0f, 6 }, { 13.4f, 0.8f, 7.0f, 7 }, { -13.6f, 1.8f, 7.5f, 8 }, { 12.8f, 6.0f, 6.0f, 9 }, { -12.6f, 6.8f, 6.5f, 10 },
+                                    { 11.0f, 9.0f, 5.5f, 11 }, { -10.8f, 9.6f, 5.0f, 12 } };
+  for (size_t i = 0; i < sizeof FIRS / sizeof FIRS[0]; i++) put(fir(FIRS[i][2], NULL), FIRS[i][0], 0.3f, BZ + FIRS[i][1], FIRS[i][3], 1);
+  /* lamps at the back, glowing warm */
+  for (int k = -1; k <= 1; k += 2) {
+    put(model_lamp(), (float)k * 2.9f, 0, BZ + 0.3f, 0, 1);
+    lamp_light((float)k * 2.9f, BZ + 0.3f);
+  }
+  /* the corners: a sled and presents at the back, little lit firs at the front */
+  put(model_sled(), 7.4f, 0.02f, BZ + 0.55f, 0.6f, 1.1f);
+  put(model_present_pile(2), -7.5f, 0.02f, BZ + 0.6f, 0.3f, 0.55f);
+  for (int k = -1; k <= 1; k += 2) {
+    float x = (float)k * (SX - 0.6f), z = HZ + 0.9f, h;
+    put(fir(2.6f, &h), x, 0.04f, z, (float)k, 1);
+    put(model_tree_decor(h, 5 + k), x, 0.04f, z, (float)k, 1);
+    put(model_yard_fir_skirt(0.8f, 7 + k), x, 0.02f, z, 0, 1);
+  }
+  /* the front edge: candy canes in a soft drift */
+  for (int k = 0; k < 9; k++) {
+    float x = -6.4f + (float)k * 1.6f;
+    put(model_candy_cane(0.85f, k), x, 0.0f, HZ + 0.75f, (k & 1) ? 0.4f : PI_F - 0.4f, 1);
+  }
+  for (int k = -1; k <= 1; k += 2) put(model_snow_drift(7.5f, 0.26f, 0.7f, 200 + k), (float)k * 3.8f, 0, HZ + 1.25f, 0, 1);
+  /* the little firs inside the yard: cover, with a skirt of snow and baubles */
+  for (int k = 0; k < s->ntrees; k++) {
+    const tree *t = &s->t[k];
+    float h;
+    put(fir(2.5f, &h), t->x, 0.02f, t->z, (float)k * 1.7f + 0.3f, 1);
+    put(model_tree_decor(h, 11 + k), t->x, 0.02f, t->z, (float)k * 1.7f + 0.3f, 1);
+    put(model_yard_fir_skirt(t->r + 0.25f, 21 + k), t->x, 0.01f, t->z, 0, 1);
+  }
 }
 
 void world_init(cw_node root) {
@@ -234,7 +328,9 @@ void world_init(cw_node root) {
   models_init();
   W.camera = cw_node_get(root, "Camera");
   if (!cw_node_valid(W.camera)) CW_FATAL("snowball: the scene has no Camera");
-  cw_node3d_look_at(W.camera, (t3_vec3){ 0, 0, -1.1f }, (t3_vec3){ 0, 1, 0 });
+  cw_node_set(W.camera, "fov", cw_val_float(CAM_FOV));
+  W.sky = cw_node_get(root, "Sky"), W.env = cw_node_get(root, "Env"), W.fill = cw_node_get(root, "Fill");
+  if (!cw_node_valid(W.sky) || !cw_node_valid(W.env) || !cw_node_valid(W.fill)) CW_FATAL("snowball: the scene lacks Sky, Env or Fill");
   W.node = cw_node_new("Node3D", "Yard");
   cw_node_add_child(root, W.node);
   W.yard = t3_group_new();
@@ -244,7 +340,7 @@ void world_init(cw_node root) {
   sim tmp;
   sim_init(&tmp, MAXP, 1);
   forts(&tmp);
-  dressing();
+  dressing(&tmp);
   for (int i = 0; i < MAXP; i++) {
     model_snowman(&W.sm[i], i);
     t3_object_add(W.yard, W.sm[i].root);
@@ -267,6 +363,18 @@ void world_init(cw_node root) {
       W.gift[i][k] = put(model_gift(k), 0, -5, 0, 0, 1);
       W.gift[i][k]->visible = false;
     }
+  /* the awards' podium: a block of packed snow for each snowman (its height set by its place), a gold star on the first */
+  for (int i = 0; i < MAXP; i++) {
+    W.podium[i] = put(t3_group_new(), 0, 0, 0, 0, 1);
+    t3_object *block = model_brick(0.66f, 0.5f, 0.58f, 3100 + i * 7);
+    t3_object_add(W.podium[i], block);
+    t3_release(block);
+    t3_object *star = model_star();
+    star->scale = (t3_vec3){ 1.1f, 1.1f, 1.1f };
+    t3_object_add(W.podium[i], star);
+    t3_release(star);
+    W.podium[i]->visible = false;
+  }
   /* footprints: soft blue dents in the snow, fading */
   t3_object *disc = model_footprint_disc();
   t3_mesh *dm = (t3_mesh *)disc->children[0];
@@ -293,6 +401,60 @@ void world_reset(const sim *s) {
 
 void world_cover_pose(int pose) { W.pose = pose; }
 
+/* the awards: rank the snowmen (most stars in the middle, then left, right, far right), set their blocks */
+void world_set_awards(const sim *s, bool on) {
+  if (on == W.awards) return;
+  W.awards = on;
+  W.awards_t = 0;
+  if (!on) {
+    for (int i = 0; i < MAXP; i++) W.podium[i]->visible = false;
+    return;
+  }
+  int order[MAXP], n = 0;
+  for (int i = 0; i < s->players; i++) order[n++] = i;
+  for (int a = 0; a < n; a++) /* most stars first; seats in order among equals */
+    for (int b = a + 1; b < n; b++)
+      if (s->p[order[b]].stars > s->p[order[a]].stars) { int t = order[a]; order[a] = order[b]; order[b] = t; }
+  static const float SLOT[MAXP] = { 0, -1.5f, 1.5f, 3.0f };
+  static const float HEIGHT[MAXP + 1] = { 0, 0.8f, 0.55f, 0.35f, 0.18f };
+  for (int k = 0; k < n; k++) {
+    int i = order[k], place = sim_place(s, i);
+    W.podium_x[i] = SLOT[k] - (n == 4 ? 0.75f : n == 3 ? 0 : n == 2 ? -0.75f : 0);
+    W.podium_h[i] = HEIGHT[place < 1 ? 1 : place > MAXP ? MAXP : place];
+    W.awards_from[i] = W.sm[i].root->position;
+    t3_object *pd = W.podium[i];
+    pd->visible = true;
+    pd->position = (t3_vec3){ W.podium_x[i], 0, PODIUM_Z };
+    t3_object *block = pd->children[0];
+    block->scale = (t3_vec3){ 1, W.podium_h[i], 1 };
+    block->position.y = W.podium_h[i] * 0.5f;
+    t3_object *star = pd->children[1];
+    star->visible = place == 1;
+    star->position = (t3_vec3){ 0, W.podium_h[i] * 0.5f, 0.6f };
+  }
+}
+
+bool world_awards_slot(int who, cw_vec2 canvas, cw_vec2 *out) {
+  if (!W.awards || who < 0 || who >= MAXP || !W.podium[who]->visible) return false;
+  return world_point_on_screen((t3_vec3){ W.podium_x[who], 0, PODIUM_Z + 0.6f }, canvas, out);
+}
+
+bool world_awards_on(void) { return W.awards; }
+
+/* confetti over the podium: a burst over a snowman about every 0.6 s for the first few seconds, the winners first */
+bool world_awards_burst(const sim *s, float dt, t3_vec3 *at) {
+  static float next;
+  static int k;
+  if (!W.awards) { next = 1.1f, k = 0; return false; }
+  if (W.awards_t < next || W.awards_t > 7) return false;
+  next = W.awards_t + 0.6f;
+  int who = k++ % (s->players > 0 ? s->players : 1);
+  if (k % 2 == 0) for (int i = 0; i < s->players; i++) if (sim_place(s, i) == 1) who = i;
+  *at = (t3_vec3){ W.podium_x[who], W.podium_h[who] + 2.6f, PODIUM_Z };
+  (void)dt;
+  return true;
+}
+
 static void print_at(float x, float z, float yaw, float w, float l) {
   int i = W.print_i++ % PRINTS;
   W.print_at[i] = (t3_vec3){ x, 0.02f, z };
@@ -308,6 +470,9 @@ void world_events(const sim *s) {
       print_at(v->x - sn * side, v->z + c * side, -p->face, 0.2f, 0.3f);
     } else if (v->kind == EV_FLOP) print_at(v->x, v->z, 0, 1.3f, 1.3f), W.flop_dir[v->a] = (float)(s->tick % 628) / 100.0f;
     else if (v->kind == EV_SPLAT && !v->a) print_at(v->x, v->z, (float)(s->tick % 7), 0.35f, 0.35f);
+    /* a big grin for a hit, a star, a gift, a wall packed up */
+    if (v->kind == EV_HIT && v->b >= 0 && v->b < MAXP) W.grin[v->b] = 1.4f;
+    if ((v->kind == EV_STAR_PICK || v->kind == EV_GIFT_OPEN || v->kind == EV_BUILD) && v->a >= 0 && v->a < MAXP) W.grin[v->a] = 1.4f;
   }
   for (int i = 0; i < s->players; i++) /* a slide leaves a long smooth trail */
     if (s->p[i].slide && s->tick % 3 == 0) print_at(s->p[i].x, s->p[i].z, -atan2f(s->p[i].vz, s->p[i].vx), 0.55f, 0.5f);
@@ -334,11 +499,23 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   m->root->visible = on;
   W.ring[i]->visible = on;
   if (!on) return;
-  float x = lerpf(q->x, p->x, alpha), z = lerpf(q->z, p->z, alpha);
-  float d = wrap(p->face - W.face[i]);
+  float x = lerpf(q->x, p->x, alpha), z = lerpf(q->z, p->z, alpha), y = 0;
+  float want_face = p->face;
+  float cheer = 0; /* the awards: 0..1 how far onto the podium */
+  if (W.awards) {
+    /* a hop from where the round ended onto this snowman's block, one after another, then face the camera */
+    float t = cw_clampf((W.awards_t - 0.15f * (float)i) / 0.9f, 0, 1), e = t * t * (3 - 2 * t);
+    t3_vec3 a = W.awards_from[i];
+    x = lerpf(a.x, W.podium_x[i], e), z = lerpf(a.z, PODIUM_Z, e);
+    y = W.podium_h[i] * e + sinf(t * PI_F) * 1.4f;
+    want_face = PI_F * 0.5f;
+    cheer = t;
+  }
+  float d = wrap(want_face - W.face[i]);
   W.face[i] = wrap(W.face[i] + d * fminf(1, dt * 14));
-  m->root->position = (t3_vec3){ x, 0, z };
-  W.ring[i]->position = (t3_vec3){ x, 0, z };
+  m->root->position = (t3_vec3){ x, y, z };
+  W.ring[i]->position = (t3_vec3){ x, y, z };
+  W.ring[i]->visible = !W.awards;
   float speed = sqrtf(p->vx * p->vx + p->vz * p->vz);
   bool sliding = p->slide > 0, flopped = p->flop > 0;
   W.hop[i] += dt * speed * 2.4f;
@@ -355,12 +532,12 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   m->body->scale = (t3_vec3){ 1 + (1 - squash) * 0.6f, squash, 1 + (1 - squash) * 0.6f };
   t3_object_set_rotation(m->body, lean + wob_x, 0, wob_z);
   /* a little snow knocked off with each hit */
-  float lost = 1 - 0.06f * (float)p->hits_taken;
+  float lost = W.awards ? 1 : 1 - 0.06f * (float)p->hits_taken;
   static const float Y[3] = { 0.44f, 1.08f, 1.58f };
   float sp[3] = { 1, 1, 1 };
   for (int k = 0; k < 3; k++) {
     m->ball[k]->scale = (t3_vec3){ lost, lost, lost };
-    m->ball[k]->position = (t3_vec3){ 0, Y[k] * (k ? lost : 1) - (k == 2 ? (1 - lost) * 0.3f : 0), 0 };
+    m->ball[k]->position = (t3_vec3){ 0, Y[k] * lost - (k == 2 ? (1 - lost) * 0.3f : 0), 0 };
     t3_object_set_rotation(m->ball[k], 0, 0, 0);
   }
   (void)sp;
@@ -391,14 +568,42 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   t3_object_set_rotation(m->arm[0], sway - flail * 0.5f, 0, -0.15f + flail);
   t3_object_set_rotation(m->arm[1], swing * 0.9f - sway, swing * 0.35f, 0.15f - flail);
   if (sliding) t3_object_set_rotation(m->arm[0], 0, 0, 0.9f), t3_object_set_rotation(m->arm[1], 0, 0, -0.9f);
-  bool holding = !flopped && (p->ammo > 0 || p->gift == GIFT_CANNON) && th > 0.12f;
+  /* packing a wall: both mittens pat the snow */
+  if (p->build > 0 || p->build_anim < 14) {
+    float pat = sinf(W.time * 18 + (float)i) * 0.25f;
+    t3_object_set_rotation(m->arm[0], -0.9f + pat, 0, 0.35f);
+    t3_object_set_rotation(m->arm[1], -0.9f - pat, 0, -0.35f);
+  }
+  if (W.awards && cheer >= 1) { /* cheering: both arms up and waving; the winner bounces */
+    int place = sim_place(s, i);
+    float wave = sinf(W.time * (place == 1 ? 9.0f : 5.0f) + (float)i * 1.3f) * (place == 1 ? 0.35f : 0.2f);
+    t3_object_set_rotation(m->arm[0], 0, 0, -0.95f + wave);
+    t3_object_set_rotation(m->arm[1], 0, 0, 0.95f + wave);
+    if (place == 1) m->body->position.y = fabsf(sinf(W.time * 5.5f + (float)i)) * 0.16f;
+    t3_object_set_rotation(m->body, 0, 0, sinf(W.time * 3 + (float)i) * 0.05f);
+  }
+  bool holding = !flopped && !W.awards && (p->ammo > 0 || p->gift == GIFT_CANNON) && th > 0.12f;
   m->hand_ball->visible = holding;
   float hb = p->gift == GIFT_GIANT ? 2.0f : 1 + charge * 0.9f;
   m->hand_ball->scale = (t3_vec3){ hb, hb, hb };
   m->scarf_tail->rotation.x = 0;
   t3_object_set_rotation(m->scarf_tail, -fminf(speed / 4.4f, 1) * 0.5f - (sliding ? 0.6f : 0) + sinf(W.time * 3 + (float)i) * 0.05f, 0, 0);
   /* the crown, the ice shield, the rebuild shimmer, the soft glow of a hit (swells over 3 ticks, fades over 15) */
-  m->crown->visible = (s->leader == i || all_crowns()) && !flopped;
+  m->crown->visible = W.awards ? sim_place(s, i) == 1 : (s->leader == i || all_crowns()) && !flopped;
+  /* the face: "oh!" with wide eyes when a snowball lands (and lying in a heap), a big grin after it and for a hit,
+   * a star or a gift; the smile the rest of the time */
+  {
+    int mouth = 0;
+    float wide = 0;
+    if (flopped && p->flop > 40) mouth = 1, wide = 1;
+    else if (p->wobble < 26 && !W.awards) mouth = 1, wide = 1;
+    else if (W.grin[i] > 0 || (p->wobble < 100 && !W.awards) || (W.awards && cheer >= 1 && sim_place(s, i) <= 2) || flopped) mouth = 2;
+    W.grin[i] = fmaxf(0, W.grin[i] - dt);
+    W.eye_k[i] += (wide - W.eye_k[i]) * fminf(1, dt * 16);
+    for (int k = 0; k < 3; k++) m->mouth[k]->visible = k == mouth;
+    float ek = 1 + 0.45f * W.eye_k[i];
+    for (int k = 0; k < 2; k++) m->eye[k]->scale = (t3_vec3){ ek, ek, ek };
+  }
   m->crown->position.y = m->crown_y;
   m->shield->visible = p->ice_shield && !flopped;
   t3_object_set_rotation(m->shield, 0, W.time * 1.6f, 0);
@@ -410,6 +615,82 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   if (W.glow[i] > (float)g_fx_flash_max / 100.0f) g_fx_flash_max = (int32_t)(W.glow[i] * 100);
 }
 
+/* the storm: the light greys and softens, the sky hazes over and a soft fog comes in, eased over a few seconds
+ * (no flash); it clears the same way when a new round starts */
+static void storm_light(const sim *s, float dt) {
+  float want = s->storm && !W.awards ? 1.0f : 0.0f, was = W.storm_k;
+  W.storm_k += cw_clampf(want - W.storm_k, -dt * (W.awards ? 1.0f : 0.4f), dt * 0.3f);
+  if (fabsf(W.storm_k - was) < 1e-5f && W.cam_set) return;
+  float k = W.storm_k * W.storm_k * (3 - 2 * W.storm_k);
+  cw_node_set(W.sky, "sun_energy", cw_val_float(lerpf(5.5f, 2.2f, k)));
+  cw_node_set(W.sky, "mie", cw_val_float(lerpf(0.8f, 4.0f, k)));
+  cw_node_set(W.sky, "rayleigh", cw_val_float(lerpf(1.0f, 0.55f, k)));
+  cw_node_set(W.sky, "sky_energy", cw_val_float(lerpf(1.0f, 0.8f, k)));
+  cw_node_set(W.fill, "energy", cw_val_float(lerpf(0.9f, 1.6f, k)));
+  cw_node_set(W.env, "hemi_energy", cw_val_float(lerpf(0.55f, 0.85f, k)));
+  cw_node_set(W.env, "fog_density", cw_val_float(lerpf(0.0f, 0.028f, k)));
+  cw_node_set(W.env, "fog_color", cw_val_color(lerpf(0.75f, 0.66f, k), lerpf(0.82f, 0.72f, k), 0.92f, 1));
+}
+
+/* the camera: framing the snowmen. It fits the box round them (room for the hats and tags above, the cards below),
+ * comes no closer than CAM_NEAR and goes no wider than the whole yard, eases out quickly and in slowly, and keeps
+ * its tilt. The awards: low and close on the podium, the sky behind. */
+static void camera_update(const sim *s, float dt) {
+  cw_vec2 cs = cw_r2d_canvas_size();
+  float aspect = cs.y > 0 ? cs.x / cs.y : 16.0f / 9.0f, th = tanf(CAM_FOV * 0.5f * PI_F / 180.0f);
+  t3_vec3 at;
+  float dist, pitch;
+  if (W.awards) {
+    float lo = 1e9f, hi = -1e9f;
+    for (int i = 0; i < s->players; i++) lo = fminf(lo, W.podium_x[i]), hi = fmaxf(hi, W.podium_x[i]);
+    at = (t3_vec3){ (lo + hi) * 0.5f, 1.7f, PODIUM_Z };
+    dist = fmaxf(8.0f, ((hi - lo) * 0.5f + 1.6f) / (th * aspect));
+    pitch = 0.13f;
+  } else {
+    float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+    int n = 0;
+    for (int i = 0; i < s->players; i++) {
+      if (!s->p[i].on) continue;
+      t3_vec3 p = W.sm[i].root->position;
+      x0 = fminf(x0, p.x), x1 = fmaxf(x1, p.x), z0 = fminf(z0, p.z), z1 = fmaxf(z1, p.z);
+      n++;
+    }
+    if (!n) x0 = -HX, x1 = HX, z0 = -HZ, z1 = HZ;
+    at = (t3_vec3){ (x0 + x1) * 0.5f, 0.7f, (z0 + z1) * 0.5f + 0.2f };
+    /* keep the view on the yard: the centre stays inside the yard's middle */
+    at.x = cw_clampf(at.x, -HX * 0.45f, HX * 0.45f), at.z = cw_clampf(at.z, -HZ * 0.4f, HZ * 0.35f);
+    /* the nearest distance at which every snowman, feet to tag, is inside the frame (the cards at the foot kept clear) */
+    float sp = sinf(CAM_PITCH), cp = cosf(CAM_PITCH), lo = CAM_NEAR, hi = CAM_FAR;
+    for (int it = 0; it < 14; it++) {
+      float d = (lo + hi) * 0.5f;
+      t3_vec3 eye = { at.x, at.y + sp * d, at.z + cp * d };
+      bool fits = true;
+      for (int i = 0; i < s->players && fits; i++) {
+        if (!s->p[i].on) continue;
+        t3_vec3 p = W.sm[i].root->position;
+        for (int k = 0; k < 2 && fits; k++) {
+          float rx = p.x - eye.x, ry = (k ? 2.75f : -0.1f) - eye.y, rz = p.z + (k ? 0 : 0.7f) - eye.z;
+          float zc = -(ry * sp + rz * cp), xn = (fabsf(rx) + 0.75f) / (zc * th * aspect), yn = (ry * cp - rz * sp) / (zc * th); /* its arms too */
+          if (zc < 0.5f || fabsf(xn) > 0.84f || yn > 0.84f || yn < -0.7f) fits = false;
+        }
+      }
+      if (fits) hi = d; else lo = d;
+    }
+    dist = hi;
+    pitch = CAM_PITCH;
+  }
+  if (!W.cam_set) W.cam_at = at, W.cam_dist = dist, W.cam_pitch = pitch, W.cam_set = true;
+  float out = dist > W.cam_dist ? 4.0f : 0.9f;
+  float ka = 1 - expf(-dt * (W.awards ? 1.6f : 3.0f)), kd = 1 - expf(-dt * (W.awards ? 1.6f : out)), kp = 1 - expf(-dt * 1.6f);
+  W.cam_at.x += (at.x - W.cam_at.x) * ka, W.cam_at.y += (at.y - W.cam_at.y) * ka, W.cam_at.z += (at.z - W.cam_at.z) * ka;
+  W.cam_dist += (dist - W.cam_dist) * kd;
+  W.cam_pitch += (pitch - W.cam_pitch) * kp;
+  t3_vec3 eye = { W.cam_at.x, W.cam_at.y + sinf(W.cam_pitch) * W.cam_dist, W.cam_at.z + cosf(W.cam_pitch) * W.cam_dist };
+  cw_node3d_set_position(W.camera, eye);
+  cw_node3d_look_at(W.camera, W.cam_at, (t3_vec3){ 0, 1, 0 });
+  g_world_stats[6] = (int32_t)(W.cam_dist * 100);
+}
+
 void world_update(const sim *s, const sim *prev, float alpha, float dt) {
   if (!W.ready) return;
   W.time += dt;
@@ -418,7 +699,7 @@ void world_update(const sim *s, const sim *prev, float alpha, float dt) {
     cw_node sun = cw_node_get(cw_node_parent(W.node), "Sun");
     if (cw_node_valid(sun)) {
       const t3_mat4 *m = cw_node3d_global_transform(sun);
-      float d[4] = { m->e[8], m->e[9], m->e[10], 2.4f };
+      float d[4] = { m->e[8], m->e[9], m->e[10], 9.0f };
       cw_surface_set_global("sparkle", "sun", d, 4);
     }
   }
@@ -495,6 +776,10 @@ void world_update(const sim *s, const sim *prev, float alpha, float dt) {
         br->position.y = 0.17f * h + (float)row * 0.33f * v->h[0];
       }
     }
+    if (v->decor) {
+      v->decor->visible = v->h[1] > 0.7f && v->h[0] > 0.9f;
+      if (v->decor_top) v->decor->position.y = 0.34f * v->h[0] + 0.33f * v->h[1];
+    }
   }
   /* footprints: fade by shrinking over their last seconds */
   int shown = 0;
@@ -512,6 +797,15 @@ void world_update(const sim *s, const sim *prev, float alpha, float dt) {
     t3_instanced_mesh_set_matrix_at(W.prints, i, &mtx);
   }
   g_world_stats[4] = shown;
+  if (W.awards) W.awards_t += dt;
+  /* during the awards the stars, gifts and snowballs are put away */
+  if (W.awards) {
+    for (int k = 0; k < MAXS; k++) W.star[k]->visible = W.star_mark[k]->visible = false;
+    for (int k = 0; k < MAXG; k++)
+      for (int kind = 0; kind < GIFT_KINDS; kind++) W.gift[k][kind]->visible = false;
+  }
+  storm_light(s, dt);
+  camera_update(s, dt);
 }
 
 bool world_point_on_screen(t3_vec3 p, cw_vec2 canvas, cw_vec2 *out) {
@@ -523,7 +817,9 @@ bool world_point_on_screen(t3_vec3 p, cw_vec2 canvas, cw_vec2 *out) {
 bool world_head_on_screen(int who, cw_vec2 canvas, cw_vec2 *out) {
   if (who < 0 || who >= MAXP || !W.sm[who].root->visible) return false;
   t3_vec3 p = W.sm[who].root->position;
-  p.y += 2.15f;
+  /* over the hat; lower while the snowman lies in a heap (its head is on the snow) */
+  float lie = W.sm[who].ball[2]->position.y < 1.0f ? 1.1f : 2.15f;
+  p.y += lie;
   return world_point_on_screen(p, canvas, out);
 }
 

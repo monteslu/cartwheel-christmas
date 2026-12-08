@@ -79,7 +79,7 @@ bool bw_shot_release(bw_shot *s) {
 void bw_shot_stop_meter(bw_shot *s) {
   if (!s->power_set || s->spin_set) return;
   s->spin_set = true;
-  s->spin = bw_spin_value(s->spin_pos);
+  s->spin = bw_spin_value(s->spin_pos) * BW_CURVE_MAX;
 }
 
 bool bw_shot_launch(const bw_shot *s, float *vx, float *vz) {

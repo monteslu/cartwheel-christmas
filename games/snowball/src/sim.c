@@ -23,13 +23,16 @@
 #define FORT_REGROW 480
 #define FORT_STEP 60
 #define AIM_RANGE 12.5f
+#define BUILD_TICKS 22 /* walking into a broken wall packs a layer back on this often */
 
-static const float SPAWN[MAXP][2] = { { -7.2f, -3.4f }, { 7.2f, -3.4f }, { -7.2f, 3.4f }, { 7.2f, 3.4f } };
+static const float SPAWN[MAXP][2] = { { -5.6f, -2.8f }, { 5.6f, -2.8f }, { -5.6f, 2.8f }, { 5.6f, 2.8f } };
 /* the walls: four round the quadrants, one each at the top and foot of the middle, one each side */
 static const float FORTS[MAXF][4] = {
-  { -4.7f, -2.5f, -3.2f, -3.3f }, { 3.2f, -3.3f, 4.7f, -2.5f }, { -4.7f, 2.5f, -3.2f, 3.3f }, { 3.2f, 3.3f, 4.7f, 2.5f },
-  { -0.9f, -3.9f, 0.9f, -3.9f },  { -0.9f, 3.9f, 0.9f, 3.9f },  { -6.4f, -0.8f, -6.4f, 0.8f }, { 6.4f, -0.8f, 6.4f, 0.8f },
+  { -3.7f, -1.95f, -2.5f, -2.6f }, { 2.5f, -2.6f, 3.7f, -1.95f }, { -3.7f, 1.95f, -2.5f, 2.6f }, { 2.5f, 2.6f, 3.7f, 1.95f },
+  { -0.8f, -3.0f, 0.8f, -3.0f },   { -0.8f, 3.0f, 0.8f, 3.0f },   { -5.0f, -0.7f, -5.0f, 0.7f }, { 5.0f, -0.7f, 5.0f, 0.7f },
 };
+/* two little decorated firs either side of the pond */
+static const float TREES[MAXT][3] = { { -2.95f, 0.0f, 0.42f }, { 2.95f, 0.0f, 0.42f } };
 
 uint32_t sim_rand(sim *s) {
   uint32_t x = s->rng;
@@ -56,10 +59,17 @@ float sim_fort_dist(const fort *f, float x, float z) {
   return sqrtf(px * px + pz * pz);
 }
 bool sim_fort_solid(const fort *f) { return f->hp > 0; }
+bool sim_tree_near(const sim *s, float x, float z, float room) {
+  for (int k = 0; k < s->ntrees; k++) {
+    float dx = x - s->t[k].x, dz = z - s->t[k].z, r = s->t[k].r + room;
+    if (dx * dx + dz * dz < r * r) return true;
+  }
+  return false;
+}
 int sim_charge_ticks_big(void) { return CHARGE_BIG; }
 
 const char *sim_award_name(int a) {
-  static const char *const N[AWARD_KINDS] = { "Top Thrower", "Star Catcher", "Super Slider", "Gift Grabber", "Flop Champ", "Never Gave Up", "Fort Buster" };
+  static const char *const N[AWARD_KINDS] = { "Top Thrower", "Star Catcher", "Super Slider", "Gift Grabber", "Flop Champ", "Never Gave Up", "Fort Master" };
   return a >= 0 && a < AWARD_KINDS ? N[a] : "";
 }
 const char *sim_gift_name(int g) {
@@ -95,6 +105,8 @@ void sim_init(sim *s, int players, uint32_t seed) {
   s->nforts = MAXF;
   for (int i = 0; i < MAXF; i++)
     s->f[i] = (fort){ FORTS[i][0], FORTS[i][1], FORTS[i][2], FORTS[i][3], 0.36f, 4, 4, 0, 17 + i * 31 };
+  s->ntrees = MAXT;
+  for (int i = 0; i < MAXT; i++) s->t[i] = (tree){ TREES[i][0], TREES[i][1], TREES[i][2] };
   s->state = ST_COUNT;
   s->state_ticks = 0;
   s->clock = ROUND_TICKS;
@@ -283,6 +295,11 @@ static void step_balls(sim *s) {
         if (gone) ev(s, EV_SPLAT, 1, b->owner, b->x, b->z);
       }
     }
+    /* the firs: a ball splats on the boughs (a giant one too) */
+    if (!gone && b->y < 2.4f && sim_tree_near(s, b->x, b->z, b->r * 0.6f)) {
+      gone = true;
+      ev(s, EV_SPLAT, 1, b->owner, b->x, b->z);
+    }
     if (!gone && (age >= b->life || fabsf(b->x) > HX + 1.5f || fabsf(b->z) > HZ + 1.5f)) {
       gone = true;
       ev(s, EV_SPLAT, 0, b->owner, b->x, b->z);
@@ -310,11 +327,24 @@ static void push_out_of_forts(sim *s, snowman *p) {
   }
 }
 
+static void push_out_of_trees(sim *s, snowman *p) {
+  for (int k = 0; k < s->ntrees; k++) {
+    const tree *t = &s->t[k];
+    float ox = p->x - t->x, oz = p->z - t->z, d = sqrtf(ox * ox + oz * oz), need = t->r + BODY_R * 0.8f;
+    if (d >= need) continue;
+    if (d < 0.001f) ox = 0, oz = 1, d = 1;
+    p->x = t->x + ox / d * need, p->z = t->z + oz / d * need;
+    float vn = (p->vx * ox + p->vz * oz) / d;
+    if (vn < 0) p->vx -= vn * ox / d, p->vz -= vn * oz / d;
+  }
+}
+
 static void step_player(sim *s, int i, const sb_input *in) {
   snowman *p = &s->p[i];
   if (!p->on) return;
   if (p->wobble < 999) p->wobble++;
   if (p->throw_anim < 999) p->throw_anim++;
+  if (p->build_anim < 999) p->build_anim++;
   if (p->shield > 0) p->shield--;
   if (p->slow > 0) p->slow--;
   if (p->slide_cd > 0) p->slide_cd--;
@@ -362,6 +392,31 @@ static void step_player(sim *s, int i, const sb_input *in) {
   p->x = cw_clampf(p->x, -HX + BODY_R, HX - BODY_R);
   p->z = cw_clampf(p->z, -HZ + BODY_R, HZ - BODY_R);
   push_out_of_forts(s, p);
+  push_out_of_trees(s, p);
+  /* building: walking into a broken wall packs it back up, a layer at a time */
+  {
+    int wall = -1;
+    if (ml > 0.3f && p->slide == 0 && p->charge == 0)
+      for (int k = 0; k < s->nforts; k++) {
+        const fort *f = &s->f[k];
+        if (f->hp >= f->hp_max) continue;
+        float dx = f->x1 - f->x0, dz = f->z1 - f->z0, l2 = dx * dx + dz * dz;
+        float t = cw_clampf(((p->x - f->x0) * dx + (p->z - f->z0) * dz) / l2, 0, 1);
+        float cx = f->x0 + dx * t - p->x, cz = f->z0 + dz * t - p->z, d = sqrtf(cx * cx + cz * cz);
+        if (d < f->r + BODY_R * 0.8f + 0.12f && (cx * mx + cz * mz) > 0.2f * d) { wall = k; break; }
+      }
+    if (wall < 0) p->build = 0;
+    else if (++p->build >= BUILD_TICKS) {
+      fort *f = &s->f[wall];
+      p->build = 0;
+      p->build_anim = 0;
+      p->built++;
+      f->hp++;
+      f->regrow = FORT_REGROW;
+      ev(s, EV_BUILD, i, wall, (f->x0 + f->x1) * 0.5f, (f->z0 + f->z1) * 0.5f);
+      push_out_of_forts(s, p);
+    }
+  }
   float moved = sqrtf((p->x - ox) * (p->x - ox) + (p->z - oz) * (p->z - oz));
   p->stride += (int)(moved * 100.0f);
   if (p->stride >= 55 && !ice && p->slide == 0) p->stride -= 55, ev(s, EV_STEP, i, 0, p->x, p->z);
@@ -409,6 +464,7 @@ static bool spot_clear(const sim *s, float x, float z, float room) {
   if (fabsf(x) > HX - 1.0f || fabsf(z) > HZ - 1.0f) return false;
   for (int k = 0; k < s->nforts; k++)
     if (sim_fort_dist(&s->f[k], x, z) < s->f[k].r + room) return false;
+  if (sim_tree_near(s, x, z, room)) return false;
   for (int k = 0; k < MAXS; k++)
     if (s->s[k].live && (s->s[k].x - x) * (s->s[k].x - x) + (s->s[k].z - z) * (s->s[k].z - z) < 4) return false;
   for (int k = 0; k < MAXG; k++)
@@ -532,7 +588,7 @@ static void give_awards(sim *s) {
     stat[i][AWARD_GIFTS] = p->gifts_opened;
     stat[i][AWARD_FLOPPER] = p->flops_given;
     stat[i][AWARD_SPIRIT] = p->flopped;
-    stat[i][AWARD_BUILDER] = p->fort_hits;
+    stat[i][AWARD_BUILDER] = p->fort_hits + p->built * 3;
     s->award[i] = -1;
   }
   bool used[AWARD_KINDS] = { 0 };
@@ -605,7 +661,7 @@ void sim_step(sim *s, const sb_input in[MAXP]) {
   static const sb_input none;
   for (int i = 0; i < s->players; i++) step_player(s, i, s->state == ST_END ? &none : &in[i]);
   separate(s);
-  for (int i = 0; i < s->players; i++) push_out_of_forts(s, &s->p[i]);
+  for (int i = 0; i < s->players; i++) push_out_of_forts(s, &s->p[i]), push_out_of_trees(s, &s->p[i]);
   step_balls(s);
   step_forts(s);
   for (int i = 0; i < s->players; i++) push_out_of_forts(s, &s->p[i]); /* a wall that grew back under a snowman */

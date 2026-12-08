@@ -1,3 +1,36 @@
 # Changelog
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
+
+## 0.3.0
+
+- **Snowpal Scramble**: a camera that follows the snowmen close and low, a snug yard with packed paths, little
+  decorated firs as cover, candy canes and lights, and a log cottage under deep snow. Snowmen pat broken walls back up,
+  their faces go "oh!" when hit and then grin, the storm greys the sky and brings soft fog, the pond is glossy ice, and
+  the results put every snowman on a podium with its award. Name tags and pop-ups never pile up.
+- **Starlight Sleigh**: sleighs twice the size on screen, a glowing night with warm windows and lit string lights,
+  dressed yards, and computer helpers that leave the houses to the people playing.
+
+## 0.2.0
+
+The fourth game.
+
+- **Starlight Sleigh** (`sleigh`): fly a reindeer sleigh over a snowy town at night and drop presents down chimneys,
+  into stockings and onto doorsteps; every house that gets a present lights up. Five neighbourhoods across one night,
+  one to four sleighs together (one team score) or friendly, computer helpers that leave a child's houses to the
+  child, aim help that curves a near miss in, and nothing that fails: a present on a roof slides to the doorstep.
+
+## 0.1.0
+
+The first three games, each a dual GL + WebGPU cart for one to four players on one screen, computer players filling
+empty seats, on cartwheel-engine 0.117.6.
+
+- **Snowpal Scramble** (`snowball`): a snowman snowball fight in a snowy back yard. Tap to throw, hold for a big
+  snowball, slide out of the way. Nobody is ever out: a snowman flops apart and rebuilds. Falling stars, catch-up
+  gifts, a crown for the leader, a storm in the last seconds and an award for every snowman.
+- **Jingle Pins** (`elfbowl`): ten-pin bowling in an elves' toy workshop, with elves for pins and a glass ornament for
+  a ball. A short 5-frame game or a full 10, candy-cane bumpers and an easy roll for little ones, stance, power and
+  curve for grown-ups, elves that brace, tumble and hop back up, and a star elf to hit each frame.
+- **Sled Dash** (`sledrace`): a sledding race down three Christmas hills and a three-hill cup, in split screen. Four
+  kinds of sled, ramps and tricks, presents and candy-cane gates for boosts, steering help on by default, nobody
+  crashes out, and a podium for every racer.

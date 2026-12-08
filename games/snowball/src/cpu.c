@@ -32,6 +32,7 @@ static bool blocked(const sim *s, float x0, float z0, float x1, float z1) {
     float t = (float)i / (float)n, x = x0 + dx * t, z = z0 + dz * t;
     for (int k = 0; k < s->nforts; k++)
       if (sim_fort_solid(&s->f[k]) && sim_fort_dist(&s->f[k], x, z) < s->f[k].r + 0.15f) return true;
+    if (sim_tree_near(s, x, z, 0.15f)) return true;
   }
   return false;
 }
@@ -64,6 +65,18 @@ static void steer(const sim *s, float x, float z, float *gx, float *gz) {
     for (int e = 0; e < 2; e++) {
       float ex = e ? f->x1 : f->x0, ez = e ? f->z1 : f->z0, ox = ex - mx, oz = ez - mz, ol = sqrtf(ox * ox + oz * oz);
       float wx = ex + ox / ol * 1.0f, wz = ez + oz / ol * 1.0f;
+      if (blocked(s, x, z, wx, wz)) continue;
+      float d = sqrtf((wx - x) * (wx - x) + (wz - z) * (wz - z)) + sqrtf((wx - *gx) * (wx - *gx) + (wz - *gz) * (wz - *gz));
+      if (d < best) best = d, bx = wx, bz = wz;
+    }
+  }
+  /* a fir in the way: round it on the nearer side */
+  for (int k = 0; k < s->ntrees; k++) {
+    const tree *t = &s->t[k];
+    float dx = *gx - x, dz = *gz - z, l = sqrtf(dx * dx + dz * dz);
+    if (l < 0.01f || (t->x - x) * (t->x - x) + (t->z - z) * (t->z - z) > 16) continue;
+    for (int e = -1; e <= 1; e += 2) {
+      float wx = t->x - dz / l * (float)e * (t->r + 1.0f), wz = t->z + dx / l * (float)e * (t->r + 1.0f);
       if (blocked(s, x, z, wx, wz)) continue;
       float d = sqrtf((wx - x) * (wx - x) + (wz - z) * (wz - z)) + sqrtf((wx - *gx) * (wx - *gx) + (wz - *gz) * (wz - *gz));
       if (d < best) best = d, bx = wx, bz = wz;

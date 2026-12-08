@@ -71,6 +71,16 @@ void hud_reset(void) {
 }
 
 static void add_pop(int kind, int who, int value, float x, float z) {
+  /* a quick second score for the same snowman joins the first (+1 becomes +2) instead of stacking another */
+  for (int k = 0; k < MAXPOP; k++) {
+    popup *q = &H.pop[k];
+    if (q->live && q->kind == kind && q->who == who && q->age < 0.9f && (kind == POP_STARS || kind == POP_DODGE)) {
+      q->value += value;
+      q->age = fminf(q->age, 0.12f);
+      q->x = x, q->z = z;
+      return;
+    }
+  }
   popup *p = &H.pop[H.pop_i++ % MAXPOP];
   *p = (popup){ true, x, z, 0, who, kind, value };
 }
@@ -290,20 +300,64 @@ static void timer(cw_vec2 cs, float a) {
   text(F_TITLE, t, W * 0.5f, cs.y - 110 * u, 64 * u, low ? rgba(0.8f, 0.2f, 0.05f, a) : INK, CW_ALIGN_CENTER, 0);
 }
 
+/* labels never pile up: each new box moves (up for tags, down for bubbles) until it overlaps none placed before it */
+static cw_rect placed[32];
+static int nplaced;
+static float place_box(cw_rect r, float dir, float gap) {
+  float y0 = r.y;
+  for (int it = 0; it < 12; it++) {
+    bool hit = false;
+    for (int k = 0; k < nplaced; k++) {
+      cw_rect q = placed[k];
+      if (r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h) {
+        r.y = dir < 0 ? q.y - r.h - gap : q.y + q.h + gap;
+        hit = true;
+      }
+    }
+    if (!hit) break;
+  }
+  if (nplaced < 32) placed[nplaced++] = r;
+  return r.y - y0;
+}
+
 static void markers(cw_vec2 cs) {
   const sim *s = &G.S;
   float u = cs.y / 1080.0f;
   for (int i = 0; i < MAXP; i++) H.cue_marker[i * 2] = H.cue_marker[i * 2 + 1] = -1, H.cue_target[i * 2] = H.cue_target[i * 2 + 1] = -1, H.cue_throw[i] = 0;
+  /* the tags first: the nearest snowman (lowest on the screen) keeps its place, the others step up over it, each with
+   * a thin stem down to its own snowman; eased, so a tag glides rather than jumps */
+  static float lift[MAXP];
+  float tag_y[MAXP];
+  cw_vec2 head[MAXP];
+  bool seen[MAXP] = { 0 };
+  int order[MAXP], n = 0;
+  for (int i = 0; i < s->players; i++)
+    if (head_xy(i, cs, &head[i])) seen[i] = true, order[n++] = i;
+  for (int a = 0; a < n; a++)
+    for (int b = a + 1; b < n; b++)
+      if (head[order[b]].y > head[order[a]].y) { int t = order[a]; order[a] = order[b]; order[b] = t; }
+  nplaced = 0;
+  for (int k = 0; k < n; k++) {
+    int i = order[k];
+    float want = head[i].y - 50 * u;
+    float dy = place_box(cw_rect_make(head[i].x - 62 * u, want - 34 * u, 124 * u, 74 * u), -1, 4 * u);
+    lift[i] += (dy - lift[i]) * 0.25f;
+    tag_y[i] = want + lift[i];
+  }
   for (int i = 0; i < s->players; i++) {
     const snowman *p = &s->p[i];
-    cw_vec2 h;
-    if (!head_xy(i, cs, &h)) continue;
+    if (!seen[i]) continue;
+    cw_vec2 h = head[i];
     H.cue_marker[i * 2] = (int32_t)h.x, H.cue_marker[i * 2 + 1] = (int32_t)h.y;
     cw_color c = seat_col(i, 1);
     /* the tag over the head: a rounded chip in the seat's colour with a point down at the snowman */
     char tag[8];
     snprintf(tag, sizeof tag, G.cpu[i] >= 0 ? "CPU" : "P%d", i + 1);
-    float cw = (G.cpu[i] >= 0 ? 70 : 56) * u, chh = 36 * u, y0 = h.y - 50 * u;
+    float cw = (G.cpu[i] >= 0 ? 70 : 56) * u, chh = 36 * u, y0 = tag_y[i];
+    if (y0 < h.y - 56 * u) { /* stepped up: a stem down to the hat */
+      cw_r2d_line(cw_v2(h.x, y0 + chh), cw_v2(h.x, h.y - 8 * u), 7 * u, rgba(1, 1, 1, 0.9f));
+      cw_r2d_line(cw_v2(h.x, y0 + chh), cw_v2(h.x, h.y - 8 * u), 4 * u, c);
+    }
     cw_r2d_round_rect(cw_rect_make(h.x - cw * 0.5f, y0, cw, chh), 14 * u, 8, c);
     cw_vec2 tri[3] = { cw_v2(h.x - 9 * u, y0 + chh - 1), cw_v2(h.x + 9 * u, y0 + chh - 1), cw_v2(h.x, y0 + chh + 10 * u) };
     cw_r2d_polygon(tri, 3, c);
@@ -344,6 +398,7 @@ static void markers(cw_vec2 cs) {
         cw_vec2 ft;
         float py = (world_feet_on_screen(i, cs, &ft) ? ft.y : h.y + 200 * u) + 44 * u;
         cw_vec2 sz = cw_prompt_text_size(F_BOLD, line, i, 30 * u);
+        py += place_box(cw_rect_make(h.x - sz.x * 0.5f - 14 * u, py - 8 * u, sz.x + 28 * u, sz.y + 16 * u), 1, 6 * u);
         panel(cw_rect_make(h.x - sz.x * 0.5f - 14 * u, py - 8 * u, sz.x + 28 * u, sz.y + 16 * u), 16 * u, NAVY, c, 1);
         prompt(line, i, h.x, py, 30 * u, WHITE);
         H.cue_throw[i] = show_throw;
@@ -364,6 +419,8 @@ static void popups(cw_vec2 cs, float dt) {
     float t = p->age, a = t < 0.15f ? t / 0.15f : t > 0.9f ? 1 - (t - 0.9f) / 0.4f : 1;
     float rise = t * 70 * u, pop = 1 + 0.35f * expf(-t * 8);
     float y = s.y - rise;
+    /* clear of the tags and the other pop-ups */
+    y += place_box(cw_rect_make(s.x - 50 * u, y - 4 * u, 130 * u, 56 * u), -1, 2 * u);
     switch (p->kind) {
     case POP_STARS: {
       char n[8];
@@ -377,6 +434,34 @@ static void popups(cw_vec2 cs, float dt) {
     case POP_SHIELD: gift_effect_icon(s.x, y, 30 * u * pop, GIFT_SHIELD, a); break;
     case POP_DODGE: text(F_TITLE, "Whoosh!", s.x, y, 38 * u * pop, rgba(1, 1, 1, a), CW_ALIGN_CENTER, 4 * u); break;
     }
+  }
+}
+
+/* a star or a gift the camera does not show: a round chip at the screen's edge with its picture and a point toward it */
+static void edge_pointers(cw_vec2 cs) {
+  const sim *s = &G.S;
+  float u = cs.y / 1080.0f, mx = 70 * u, top = 70 * u, bot = cs.y - 190 * u;
+  for (int k = 0; k < MAXS + MAXG; k++) {
+    bool star = k < MAXS;
+    t3_vec3 at;
+    if (star) { const struct star *st = &s->s[k - 0]; if (!st->live || st->y > 2) continue; at = (t3_vec3){ st->x, 0.4f, st->z }; }
+    else { const gift *g = &s->g[k - MAXS]; if (!g->live || g->age < 20) continue; at = (t3_vec3){ g->x, 0.3f, g->z }; }
+    cw_vec2 p;
+    world_point_on_screen(at, cs, &p);
+    if (p.x > 20 * u && p.x < cs.x - 20 * u && p.y > 20 * u && p.y < cs.y - 120 * u) continue; /* in sight */
+    cw_vec2 c = cw_v2(cw_clampf(p.x, mx, cs.x - mx), cw_clampf(p.y, top, bot));
+    float dx = p.x - c.x, dy = p.y - c.y, l = sqrtf(dx * dx + dy * dy);
+    if (l < 1) continue;
+    dx /= l, dy /= l;
+    float r = 34 * u, pulse = 1 + 0.06f * sinf(H.time * 4 + (float)k);
+    cw_vec2 tip = cw_v2(c.x + dx * r * 1.65f, c.y + dy * r * 1.65f);
+    cw_vec2 tri[3] = { tip, cw_v2(c.x - dy * r * 0.6f + dx * r * 0.7f, c.y + dx * r * 0.6f + dy * r * 0.7f), cw_v2(c.x + dy * r * 0.6f + dx * r * 0.7f, c.y - dx * r * 0.6f + dy * r * 0.7f) };
+    cw_r2d_polygon(tri, 3, star ? rgba(1, 0.8f, 0.15f, 0.95f) : rgba(0.85f, 0.15f, 0.2f, 0.95f));
+    cw_r2d_circle(cw_v2(c.x + 3 * u, c.y + 5 * u), r * pulse, 24, rgba(0.05f, 0.12f, 0.3f, 0.3f));
+    cw_r2d_circle(c, r * pulse, 24, rgba(1, 1, 1, 0.95f));
+    cw_r2d_circle_lines(c, r * pulse, 4 * u, 24, star ? rgba(1, 0.75f, 0.1f, 1) : rgba(0.85f, 0.15f, 0.2f, 1));
+    if (star) hud_star(c.x, c.y, 21 * u * pulse, rgba(1, 0.78f, 0.12f, 1), 0);
+    else gift_icon(c.x, c.y + 3 * u, 15 * u * pulse, s->g[k - MAXS].kind, 1);
   }
 }
 
@@ -394,6 +479,7 @@ void hud_draw_play(cw_vec2 cs) {
   const sim *s = &G.S;
   markers(cs);
   popups(cs, dt);
+  if (s->state == ST_PLAY) edge_pointers(cs);
   player_cards(cs, 1);
   timer(cs, 1);
   if (s->state == ST_COUNT) {
@@ -440,6 +526,8 @@ void hud_draw_ready(cw_vec2 cs) {
     cw_vec2 ft;
     float py = (world_feet_on_screen(i, cs, &ft) ? ft.y : h.y + 200 * u) + 44 * u;
     cw_vec2 sz = r ? cw_v2(cw_font_measure(F_BOLD, line, &(cw_text_style){ .size = 34 * u }).width, 40 * u) : cw_prompt_text_size(F_BOLD, line, i, 34 * u);
+    /* the ready bubble and the aim-help chip under it, kept clear of the others */
+    py += place_box(cw_rect_make(h.x - fmaxf(sz.x * 0.5f + 16 * u, 70 * u), py - 8 * u, fmaxf(sz.x + 32 * u, 140 * u), sz.y + 16 * u + 30 * u + 48 * u), 1, 6 * u);
     panel(cw_rect_make(h.x - sz.x * 0.5f - 16 * u, py - 8 * u, sz.x + 32 * u, sz.y + 16 * u), 18 * u, r ? seat_col(i, 0.95f) : NAVY, seat_col(i, 1), 1);
     if (r) text(F_BOLD, line, h.x, py, 34 * u, rgba(1, 1, 1, 1), CW_ALIGN_CENTER, 0);
     else prompt(line, i, h.x, py, 34 * u, WHITE), H.cue_ready[i] = 1;
@@ -510,51 +598,82 @@ static void award_icon(int a, float x, float y, float s, cw_color c) {
   }
 }
 
+/* the place badge: a round medal (gold, silver, bronze, snow) with the place's number */
+static void medal(float x, float y, float r, int place, float a) {
+  static const uint32_t FACE[4] = { 0xffc93aff, 0xd9e2ecff, 0xe09a5aff, 0xeaf3ffff }, EDGE[4] = { 0xb07a08ff, 0x8a98aaff, 0x9a5a26ff, 0x7aa0d0ff };
+  int k = place < 1 ? 0 : place > 4 ? 3 : place - 1;
+  cw_color f = cw_hex(FACE[k]), e = cw_hex(EDGE[k]);
+  f.a = e.a = a;
+  cw_r2d_circle(cw_v2(x + r * 0.08f, y + r * 0.14f), r, 24, rgba(0.05f, 0.12f, 0.3f, 0.3f * a));
+  cw_r2d_circle(cw_v2(x, y), r, 24, e);
+  cw_r2d_circle(cw_v2(x, y), r * 0.82f, 24, f);
+  char n[4];
+  snprintf(n, sizeof n, "%d", place);
+  text(F_TITLE, n, x, y - r * 0.62f, r * 1.2f, rgba(1, 1, 1, a), CW_ALIGN_CENTER, r * 0.12f);
+}
+
 void hud_draw_awards(cw_vec2 cs) {
   H.time += 1.0f / 60.0f;
   H.awards_shown++;
   const sim *s = &G.S;
   float u = cs.y / 1080.0f, W = cs.x, t = (float)G.awards_ticks / 60.0f;
-  float a = fminf(1, t * 2.5f);
-  cw_r2d_rect(cw_rect_make(0, 0, W, cs.y), rgba(0.03f, 0.1f, 0.28f, 0.45f * a));
-  char line[48];
-  cw_color wc = s->winner >= 0 ? seat_col(s->winner, a) : rgba(1, 1, 1, a);
-  text(F_TITLE, winner_line(line, sizeof line), W * 0.5f, 70 * u, 120 * u * (1 + 0.15f * expf(-t * 5)), wc, CW_ALIGN_CENTER, 9 * u);
-  int n = s->players;
-  float cw = 400 * u, gap = 28 * u, x0 = W * 0.5f - ((float)n * cw + (float)(n - 1) * gap) * 0.5f;
-  for (int i = 0; i < n; i++) {
-    float delay = 0.3f + (float)i * 0.25f, k = cw_clampf((t - delay) * 3, 0, 1);
+  /* the banner: a ribbon in the winner's colour (gold for a tie) across the sky, the line in big white letters */
+  {
+    float k = cw_clampf((t - 0.2f) * 2.5f, 0, 1), e = k < 1 ? 1 + 0.12f * sinf(k * PI_F) : 1;
+    char line[48];
+    cw_color rc = s->winner >= 0 ? seat_col(s->winner, k) : rgba(0.97f, 0.72f, 0.1f, k);
+    float bw = 860 * u * e, bh = 132 * u * e, bx = W * 0.5f - bw * 0.5f, by = 34 * u;
+    for (int side = -1; side <= 1; side += 2) { /* the ribbon's folded tails */
+      float tx = W * 0.5f + (float)side * (bw * 0.5f + 10 * u);
+      cw_vec2 tail[5] = { cw_v2(tx - (float)side * 60 * u, by + 30 * u), cw_v2(tx + (float)side * 90 * u, by + 30 * u), cw_v2(tx + (float)side * 55 * u, by + 30 * u + bh * 0.5f),
+                          cw_v2(tx + (float)side * 90 * u, by + bh + 30 * u), cw_v2(tx - (float)side * 60 * u, by + bh + 30 * u) };
+      cw_r2d_polygon(tail, 5, darker(rc, 0.72f));
+    }
+    panel(cw_rect_make(bx, by, bw, bh), 30 * u, rc, rgba(1, 1, 1, 0.9f * k), k);
+    text(F_TITLE, winner_line(line, sizeof line), W * 0.5f, by + 10 * u, 104 * u * e, rgba(1, 1, 1, k), CW_ALIGN_CENTER, 8 * u);
+    for (int q = 0; q < 6; q++) { /* little stars round it, swelling and fading slowly */
+      float ang = (float)q / 6 * 2 * PI_F + H.time * 0.3f, rr = 1 + 0.15f * sinf(H.time * 2 + (float)q);
+      float sx = W * 0.5f + cosf(ang) * (bw * 0.5f + 40 * u) * 1.05f, sy = by + bh * 0.5f + sinf(ang) * (bh * 0.5f + 34 * u);
+      hud_star(sx, sy, 16 * u * rr, rgba(1, 0.85f, 0.2f, k * (0.6f + 0.4f * sinf(H.time * 1.5f + (float)q))), ang);
+    }
+  }
+  /* a card under each snowman's block: its medal, its stars, its award in a picture and a word */
+  for (int i = 0; i < s->players; i++) {
+    cw_vec2 at;
+    if (!world_awards_slot(i, cs, &at)) continue;
+    float delay = 1.0f + (float)i * 0.18f, k = cw_clampf((t - delay) * 3, 0, 1);
     if (k <= 0) continue;
-    float pop = k < 1 ? 1 + 0.12f * sinf(k * PI_F) : 1;
-    float x = x0 + (float)i * (cw + gap), y = 300 * u + (1 - k) * 40 * u;
-    cw_rect r = cw_rect_make(x, y, cw * pop, 470 * u * pop);
-    panel(r, 34 * u, rgba(1, 1, 1, 0.95f * k), seat_col(i, k), k);
-    cw_r2d_round_rect(cw_rect_make(x, y, cw * pop, 96 * u), 34 * u, 10, seat_col(i, k));
-    cw_r2d_rect(cw_rect_make(x, y + 60 * u, cw * pop, 36 * u), seat_col(i, k));
+    float pop = k < 1 ? 1 + 0.1f * sinf(k * PI_F) : 1;
+    float cw = 286 * u * pop, ch = 214 * u * pop, x = cw_clampf(at.x, cw * 0.5f + 10 * u, W - cw * 0.5f - 10 * u) - cw * 0.5f;
+    float y = cs.y - ch - 22 * u + (1 - k) * 60 * u;
+    cw_color c = seat_col(i, k);
+    panel(cw_rect_make(x, y, cw, ch), 28 * u, rgba(1, 1, 1, 0.96f * k), c, k);
+    cw_r2d_round_rect(cw_rect_make(x, y, cw, 58 * u), 28 * u, 10, c);
+    cw_r2d_rect(cw_rect_make(x, y + 30 * u, cw, 28 * u), c);
     char nm[24];
     if (G.cpu[i] >= 0) snprintf(nm, sizeof nm, "%s CPU", SEAT_NAME[i]);
     else snprintf(nm, sizeof nm, "P%d %s", i + 1, SEAT_NAME[i]);
-    text(F_TITLE, nm, x + cw * 0.5f, y + 16 * u, 52 * u, rgba(1, 1, 1, k), CW_ALIGN_CENTER, 4 * u);
-    hud_star(x + cw * 0.5f - 70 * u, y + 170 * u, 46 * u, rgba(1, 0.78f, 0.12f, k), sinf(H.time * 2) * 0.1f);
+    { /* the name right of the medal, made smaller when it is long */
+      float room = cw - 84 * u, sz = 40 * u, w = cw_font_measure(F_TITLE, nm, &(cw_text_style){ .size = sz }).width;
+      if (w > room) sz *= room / w, w = room;
+      text(F_TITLE, nm, x + 72 * u + room * 0.5f, y + 8 * u + (40 * u - sz) * 0.5f, sz, rgba(1, 1, 1, k), CW_ALIGN_CENTER, 3 * u);
+    }
+    medal(x + 34 * u, y + 28 * u, 30 * u, sim_place(s, i), k);
+    hud_star(x + 62 * u, y + 104 * u, 32 * u, rgba(1, 0.78f, 0.12f, k), sinf(H.time * 2 + (float)i) * 0.1f);
     char st[8];
     snprintf(st, sizeof st, "%d", s->p[i].stars);
-    text(F_TITLE, st, x + cw * 0.5f - 10 * u, y + 122 * u, 92 * u, INK, CW_ALIGN_LEFT, 0);
-    if (i == s->winner) { /* a crown over the winner's card */
-      float cx = x + cw * 0.5f, cy = y - 30 * u, kk = 44 * u;
-      cw_vec2 pts[7] = { cw_v2(cx - kk, cy + kk * 0.6f), cw_v2(cx - kk, cy - kk * 0.5f), cw_v2(cx - kk * 0.5f, cy), cw_v2(cx, cy - kk * 0.8f), cw_v2(cx + kk * 0.5f, cy),
-                         cw_v2(cx + kk, cy - kk * 0.5f), cw_v2(cx + kk, cy + kk * 0.6f) };
-      cw_r2d_polygon(pts, 7, rgba(1, 0.78f, 0.12f, k));
-      cw_r2d_polygon_lines(pts, 7, 4 * u, rgba(0.6f, 0.38f, 0.02f, k));
-    }
+    text(F_TITLE, st, x + 104 * u, y + 68 * u, 68 * u, rgba(INK.r, INK.g, INK.b, k), CW_ALIGN_LEFT, 0);
     int aw = s->award[i];
-    award_icon(aw, x + cw * 0.5f, y + 300 * u, 46 * u, seat_col(i, k));
-    text(F_BOLD, sim_award_name(aw), x + cw * 0.5f, y + 370 * u, 42 * u, INK, CW_ALIGN_CENTER, 0);
+    award_icon(aw, x + cw - 64 * u, y + 102 * u, 30 * u, seat_col(i, k));
+    text(F_BOLD, sim_award_name(aw), x + cw * 0.5f, y + 150 * u, 36 * u, rgba(INK.r, INK.g, INK.b, k), CW_ALIGN_CENTER, 0);
   }
-  if (t > 1.2f) {
+  if (t > 2.0f) {
 #ifndef SNOWBALL_AUTOPILOT
-    float pa = fminf(1, (t - 1.2f) * 3);
-    panel(cw_rect_make(W * 0.5f - 200 * u, cs.y - 140 * u, 400 * u, 76 * u), 26 * u, rgba(NAVY.r, NAVY.g, NAVY.b, NAVY.a * pa), rgba(0.45f, 0.7f, 1, pa), pa);
-    prompt("{ui_accept} play again", -1, W * 0.5f, cs.y - 124 * u, 40 * u, rgba(1, 1, 1, pa));
+    float pa = fminf(1, (t - 2.0f) * 3);
+    cw_vec2 sz = cw_prompt_text_size(F_BOLD, "{ui_accept} play again", -1, 36 * u);
+    float px = W - sz.x - 60 * u, py = 40 * u;
+    panel(cw_rect_make(px - 22 * u, py - 12 * u, sz.x + 44 * u, sz.y + 24 * u), 24 * u, rgba(NAVY.r, NAVY.g, NAVY.b, NAVY.a * pa), rgba(0.45f, 0.7f, 1, pa), pa);
+    prompt("{ui_accept} play again", -1, px + sz.x * 0.5f, py, 36 * u, rgba(1, 1, 1, pa));
 #endif
   }
 }
@@ -573,7 +692,7 @@ void hud_draw_menu_backdrop(cw_shell_screen screen, cw_vec2 cs) {
 
 void hud_draw_how_to(cw_vec2 cs) {
   float u = cs.y / 1080.0f, W = cs.x;
-  cw_rect r = cw_rect_make(W * 0.5f - 520 * u, 120 * u, 1040 * u, 800 * u);
+  cw_rect r = cw_rect_make(W * 0.5f - 520 * u, 90 * u, 1040 * u, 900 * u);
   panel(r, 40 * u, NAVY, rgba(0.6f, 0.8f, 1, 1), 1);
   text(F_TITLE, "How to play", W * 0.5f, r.y + 26 * u, 72 * u, WHITE, CW_ALIGN_CENTER, 0);
   float x = r.x + 110 * u, y = r.y + 150 * u, step = 82 * u, sz = 38 * u;
@@ -594,6 +713,9 @@ void hud_draw_how_to(cw_vec2 cs) {
   y += step;
   for (int k = 0; k < 3; k++) snowball_icon(x - 22 * u + (float)k * 22 * u, y + 30 * u - (k == 1 ? 10 * u : 0), 12 * u, 1, true);
   text(F_BOLD, "three hits: flop! back in two seconds", x + 60 * u, y, sz, WHITE, CW_ALIGN_LEFT, 0);
+  y += step;
+  award_icon(AWARD_BUILDER, x, y + 22 * u, 24 * u, WHITE);
+  text(F_BOLD, "walk into a broken wall to build it up", x + 60 * u, y, sz, WHITE, CW_ALIGN_LEFT, 0);
   y += step;
   cw_r2d_circle_lines(cw_v2(x, y + 22 * u), 22 * u, 5 * u, 24, rgba(0.9f, 0.2f, 0.15f, 1));
   cw_prompt_text(F_BOLD, "{aim_left|aim_right} aim (or let the ring pick)", -1, cw_v2(x + 60 * u, y), sz, WHITE, CW_ALIGN_LEFT);

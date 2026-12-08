@@ -1,0 +1,202 @@
+[
+  {
+    "name": "sleigh-cpu-2p",
+    "app": "sleigh_auto",
+    "frames": 3900,
+    "env": {
+      "SLEIGH_SEATS": "c1,c2",
+      "SLEIGH_SEED": "3",
+      "SLEIGH_STREET": "0"
+    },
+    "controlEnv": {
+      "SLEIGH_SEATS": "c1,c2",
+      "SLEIGH_SEED": "4",
+      "SLEIGH_STREET": "0"
+    },
+    "fields": [
+      "sl.streets_done",
+      "sl.hash",
+      "sl.score",
+      "sl.lit",
+      "sl.houses",
+      "sl.chimneys",
+      "sl.drops",
+      "sl.total_lit"
+    ],
+    "expect": {
+      "sl.streets_done": 1,
+      "sl.total_houses": 12
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "maxGt16": 1,
+    "note": "Two computer helpers (Normal and Hard) pressing their pads fly all of Maple Lane: the street ends and is counted, and the dual cart on GL and on WebGPU reaches the same hash, score and houses lit. The control is another seed: another flight."
+  },
+  {
+    "name": "sleigh-cpu-4p-square",
+    "app": "sleigh_auto",
+    "frames": 5600,
+    "env": {
+      "SLEIGH_SEATS": "c0,c1,c2,c1",
+      "SLEIGH_SEED": "5",
+      "SLEIGH_STREET": "3"
+    },
+    "controlEnv": {
+      "SLEIGH_SEATS": "c0,c1,c2,c1",
+      "SLEIGH_SEED": "6",
+      "SLEIGH_STREET": "3"
+    },
+    "fields": [
+      "sl.streets_done",
+      "sl.hash",
+      "sl.score",
+      "sl.lit",
+      "sl.chimneys",
+      "sl.stockings",
+      "sl.bumps",
+      "sl.trees_lit",
+      "sl.drops"
+    ],
+    "expect": {
+      "sl.streets_done": 1,
+      "sl.total_houses": 20
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "maxGt16": 1,
+    "note": "Four helpers, the most the game seats, over Town Square (geese, the big tree, stocking lines): the street ends, the same on GL and WebGPU. The control is another seed."
+  },
+  {
+    "name": "sleigh-friendly-3p-farm",
+    "app": "sleigh_auto",
+    "frames": 5600,
+    "env": {
+      "SLEIGH_SEATS": "c2,c0,c1",
+      "SLEIGH_SEED": "7",
+      "SLEIGH_STREET": "4",
+      "SLEIGH_FRIENDLY": "1"
+    },
+    "controlEnv": {
+      "SLEIGH_SEATS": "c2,c0,c1",
+      "SLEIGH_SEED": "7",
+      "SLEIGH_STREET": "4",
+      "SLEIGH_FRIENDLY": "0"
+    },
+    "fields": [
+      "sl.streets_done",
+      "sl.hash",
+      "sl.score",
+      "sl.lit",
+      "sl.chimneys",
+      "sl.bumps"
+    ],
+    "expect": {
+      "sl.streets_done": 1,
+      "sl.total_houses": 20
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "maxGt16": 1,
+    "note": "Three helpers as friendly rivals over Frosty Farm (snow clouds, wind, barns): the street ends with a medal each, the same on GL and WebGPU. The control flies it together instead, which streaks and scores differently."
+  },
+  {
+    "name": "sleigh-idle-seat",
+    "app": "sleigh",
+    "frames": 3900,
+    "env": {
+      "SLEIGH_SEATS": "p,c1",
+      "SLEIGH_SEED": "3",
+      "SLEIGH_STREET": "0",
+      "SLEIGH_AUTOSTREET": "1"
+    },
+    "controlEnv": {
+      "SLEIGH_SEATS": "p",
+      "SLEIGH_SEED": "3",
+      "SLEIGH_STREET": "0",
+      "SLEIGH_AUTOSTREET": "1"
+    },
+    "fields": [
+      "sl.streets_done",
+      "sl.hash",
+      "sl.lit",
+      "sl.human_drops"
+    ],
+    "expect": {
+      "sl.streets_done": 1,
+      "sl.human_drops": 0
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "maxGt16": 1,
+    "note": "A person joins and never touches the pad beside a Normal helper: nothing waits on the idle seat, the street flies by and ends, and the helper lights houses. The control has the idle person alone: the street still ends (nothing fails) but no house is lit, so it differs."
+  },
+  {
+    "name": "sleigh-grounding",
+    "app": "sleigh_auto",
+    "frames": 400,
+    "env": {
+      "SLEIGH_SEATS": "c1",
+      "SLEIGH_SEED": "9",
+      "SLEIGH_STREET": "2"
+    },
+    "controlEnv": {
+      "SLEIGH_SEATS": "c1",
+      "SLEIGH_SEED": "9",
+      "SLEIGH_STREET": "2",
+      "SLEIGH_LIFT": "0.5"
+    },
+    "fields": [
+      "sl.grounding_floating",
+      "sl.hash",
+      "sl.street"
+    ],
+    "expect": {
+      "sl.grounding_floating": 0,
+      "sl.street": 2
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": {
+      "maxGt16": 1,
+      "controls": [
+        {
+          "env": {
+            "SLEIGH_SEATS": "c1",
+            "SLEIGH_SEED": "9",
+            "SLEIGH_STREET": "2",
+            "SLEIGH_LIFT": "0.5"
+          },
+          "fields": [
+            "sl.grounding_floating"
+          ]
+        }
+      ]
+    },
+    "maxGt16": 1,
+    "note": "Every house, tree, lamp, fence, snowman, bench and line post on Harbor Row stands on the ground: its lowest vertex within 6 cm of the snow. The control lifts the first house half a metre, which the check must catch."
+  },
+  {
+    "name": "sleigh-newcomer",
+    "script": "tests/sleigh-newcomer.mjs",
+    "note": "A newcomer bot that plays from the screen's cues alone (marker over a chimney, the next chimney's direction) with a reaction delay, aim error and missed presses, a second pad joined and idle, lights most of Maple Lane from the town map; its control never presses drop and lights nothing."
+  },
+  {
+    "name": "sleigh-flash",
+    "script": "tests/sleigh-flash.mjs",
+    "note": "The picture against the photosensitive flash rules over the busiest stretch of a four-sleigh street (engine flash-check, GL and WebGPU) and the game's own flash meters; each with a strobe control that must fail."
+  },
+  {
+    "name": "sleigh-soak",
+    "script": "tests/sleigh-soak.mjs",
+    "note": "Four helpers fly all five streets one after another on one cart: every street ends and is counted, nothing is skipped or trapped, memory stays flat. The control stalls the town (SLEIGH_STALL=1): its first street must go uncounted."
+  }
+]

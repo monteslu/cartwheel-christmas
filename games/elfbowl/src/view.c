@@ -37,11 +37,18 @@
 #define SWEEP_DOWN 26.0f
 #define TABLE_UP 520.0f
 #define TABLE_DOWN (BW_PIN_H + 6.0f)
+#define TROPHY_R 64.0f
+#define TROPHY_KNOT_Y 1410.0f  /* under the beam over the rack */
+#define TROPHY_KNOT_Z 3600.0f
+#define TROPHY_DROP 1060.0f
 
 static struct {
   cw_node root, alley;
   int step;
   cw_node ball, sweep, table, rake;
+  /* the results: an ornament in each winner's colour hangs from the beam over the rack on a red ribbon */
+  cw_node trophy[4];
+  int trophy_mask;
   t3_material *ball_m[4];
   cw_node deck_light, glow_light, lamps[3];
   float glow, glow_target, glow_kind;
@@ -249,7 +256,7 @@ bool view_build_step(void) {
     M_app = lacquer(texture(bw_tex_approach(), BW_APPROACH_TEX_W, BW_APPROACH_TEX_H, false), 1, 1, 1, 0.5f, 0.35f, 0.3f);
     /* the gutters: brushed aluminium, streaked along their run (the streaks vary its tint and roughness), so the lamps
      * and the lit lane spread along them as bright lines; the capping: a lacquered composite in teal with a satin coat;
-     * the kickbacks: walnut-stained panels */
+     * the kickbacks: panels painted green with a candy-stripe band (tex.c) */
     {
       M_gut = standard(0.62f, 0.63f, 0.66f, 1, 1);
       t3_texture *tint = texture(bw_tex_brushed(false), BW_BRUSHED_TEX, BW_BRUSHED_TEX, true);
@@ -261,7 +268,7 @@ bool view_build_step(void) {
       t3_material_set_texture(M_gut, T3_ROUGHNESS_MAP, rt), t3_release(rt);
     }
     M_cap = lacquer(NULL, 0.42f, 0.02f, 0.03f, 0.32f, 0.8f, 0.1f);
-    M_kick = lacquer(texture(bw_tex_kick(), BW_KICK_TEX_W, BW_KICK_TEX_H, false), 0.42f, 0.26f, 0.18f, 0.5f, 0.3f, 0.45f);
+    M_kick = lacquer(texture(bw_tex_kick(), BW_KICK_TEX_W, BW_KICK_TEX_H, false), 1, 1, 1, 0.5f, 0.3f, 0.45f);
     /* the pit: black cushioning that takes no highlight (the pin light shines into it from in front of the rack) */
     M_pit = t3_mesh_physical_material_new(0xffffff);
     M_pit->color = (t3_color){ 0.006f, 0.006f, 0.007f }, M_pit->roughness = 1, M_pit->specular_intensity = 0;
@@ -275,7 +282,7 @@ bool view_build_step(void) {
     }
     /* the capping's edge: brushed steel, rough enough that a lamp spreads along it instead of burning a point */
     M_trim = standard(0.95f, 0.72f, 0.32f, 0.35f, 1);
-    M_maskbox = standard(0.10f, 0.09f, 0.12f, 0.6f, 0);
+    M_maskbox = standard(0.45f, 0.06f, 0.08f, 0.45f, 0);
     M_bar = standard(0.1f, 0.1f, 0.1f, 0.5f, 0);
     M_bar->emissive = (t3_color){ 1.0f, 0.92f, 0.8f }, M_bar->emissive_intensity = 1.5f;
     return false;
@@ -290,23 +297,8 @@ bool view_build_step(void) {
     masking(V.alley, 0, 0, M_maskbox, M_bar);
     return false;
   }
-  case 4: {
-    /* the ceiling over the lanes (dark acoustic tile) and its lamps: warm panels over each lane, on layer bit 8,
-     * which only the reflection probes draw: the lacquer, the gutters and the capping reflect a lit room, not the dark,
-     * and the camera, whose aiming view stands higher than a real ceiling would be, looks straight through it. Neither
-     * casts a shadow (the lane lamps hang under them). */
-    gb c = { 0 }, f = { 0 };
-    gb_box(&c, VW(PITCH * 1.5f), VW(1810), VW(1200), VW(PITCH * 4.5f), VW(10), VW(3600), 0);
-    for (int k = -1; k <= 4; k++)
-      for (int j = 0; j < 5; j++) gb_box(&f, VW(PITCH * (float)k), VW(1795), VW(500 + 900 * (float)j), VW(70), VW(5), VW(160), 0);
-    cw_node ceil = piece(V.alley, "Ceiling", gb_geometry(&c), standard(0.05f, 0.045f, 0.05f, 0.95f, 0), false, false);
-    cw_node_set(ceil, "layers", cw_val_int(8));
-    t3_material *lm = standard(0.1f, 0.1f, 0.1f, 0.5f, 0);
-    lm->emissive = (t3_color){ 1.0f, 0.88f, 0.72f }, lm->emissive_intensity = 6.0f;
-    cw_node lamps = piece(V.alley, "CeilingLamps", gb_geometry(&f), lm, false, false);
-    cw_node_set(lamps, "layers", cw_val_int(8));
+  case 4:
     return false;
-  }
   case 5: {
     /* the elves on the spots and the crowd, and the workshop's dressing */
     elves_init(V.alley);
@@ -324,6 +316,30 @@ bool view_build_step(void) {
     t3_retain(V.ball_m[0]);
     V.ball = piece(V.alley, "Ball", t3_sphere_geometry_new(VW(BW_BALL_R), 64, 48), V.ball_m[0], true, true);
     cw_node_set(V.ball, "layers", cw_val_int(2));
+    /* the winners' ornaments: the node is the ribbon's knot on the beam, the ornament hangs TROPHY_DROP below it */
+    for (int k = 0; k < 4; k++) {
+      V.trophy[k] = cw_node_new("Node3D", "Trophy");
+      cw_node_add_child(V.alley, V.trophy[k]);
+      t3_retain(V.ball_m[k]);
+      cw_node orb = piece(V.trophy[k], "Ornament", t3_sphere_geometry_new(VW(TROPHY_R), 64, 48), V.ball_m[k], true, true);
+      cw_node3d_set_position(orb, P3(0, -TROPHY_DROP, 0));
+      gb g = { 0 };
+      gb_cyl(&g, 0, VW(-TROPHY_DROP + TROPHY_R - 10), 0, VW(-TROPHY_DROP + TROPHY_R + 22), VW(24), 24, true);
+      gb_band(&g, 0, VW(-TROPHY_DROP + TROPHY_R + 8), 0, VW(-TROPHY_DROP + TROPHY_R + 14), VW(24), VW(27), 24);
+      float ring[25][3];
+      for (int i = 0; i < 25; i++) {
+        float a = 6.2831853f * (float)i / 24;
+        ring[i][0] = VW(sinf(a) * 14), ring[i][1] = VW(-TROPHY_DROP + TROPHY_R + 36 + cosf(a) * 14), ring[i][2] = 0;
+      }
+      gb_tube(&g, (const float (*)[3])ring, 25, VW(3.5f), 10);
+      piece(V.trophy[k], "OrnamentCap", gb_geometry(&g), standard(0.95f, 0.72f, 0.32f, 0.25f, 1), true, true);
+      gb r = { 0 };
+      gb_box(&r, 0, VW((-TROPHY_DROP + TROPHY_R + 50) * 0.5f), 0, VW(7), VW((TROPHY_DROP - TROPHY_R - 50) * 0.5f), VW(1.5f), 0);
+      gb_ellipsoid(&r, 0, VW(-10), VW(-6), VW(22), VW(14), VW(8), 16); /* the bow at the knot */
+      t3_material *rm = lacquer(NULL, 0.75f, 0.04f, 0.06f, 0.35f, 0.4f, 0.3f);
+      piece(V.trophy[k], "Ribbon", gb_geometry(&r), rm, true, true);
+      cw_node_set(V.trophy[k], "visible", cw_val_bool(false));
+    }
     /* the pinsetter: the sweep, the setting table, the rake */
     gb s = { 0 };
     gb_box(&s, 0, 0, 0, VW(CAP_X - 4), VW(22), VW(8), 0);
@@ -349,7 +365,7 @@ bool view_build_step(void) {
       float z = 1000 + 1350 * (float)i;
       /* a cone that pools on our lane and its gutters and stops short of the next lane, whose lacquer would otherwise
        * mirror the lamp as a hot spot right under the camera */
-      V.lamps[i] = spot(V.alley, "LaneLamp", P3(-120, 1500, z), P3(0, 0, z + 200), warm, 1500, 0.52f, 0.85f, true);
+      V.lamps[i] = spot(V.alley, "LaneLamp", P3(-120, 1400, z), P3(0, 0, z + 200), warm, 1500, 0.52f, 0.85f, true);
     }
     /* the pin light: over the lane in front of the rack, as an alley hangs it, so it lights the pins' faces down to
      * their bases (straight over the deck it lit only their heads: each pin's head shadowed its own neck and its belly
@@ -359,13 +375,13 @@ bool view_build_step(void) {
     if (V.old_look) V.deck_light = spot(V.alley, "DeckLamp", P3(0, MASK_Y0 - 20, MASK_Z - 520), P3(0, 0, BW_PIN_ROW_Z + 120), (t3_color){ 1, 0.95f, 0.88f }, 700, 0.75f, 0.6f, true);
     else V.deck_light = spot(V.alley, "DeckLamp", P3(145, 780, BW_PIN_ROW_Z - 400), P3(0, 40, BW_PIN_ROW_Z + 130), (t3_color){ 1, 0.95f, 0.88f }, 1000, 0.5f, 0.6f, true);
     if (!V.old_look && !getenv("ELFBOWL_SHADOW_NORMAL_BIAS")) cw_node_set(V.deck_light, "shadow_normal_bias", cw_val_float(0.002f));
-    spot(V.alley, "ApproachLamp", P3(PITCH * 0.5f, 1500, -1300), P3(PITCH * 0.3f, 0, 0), warm, 1500, 0.8f, 0.7f, true);
+    spot(V.alley, "ApproachLamp", P3(PITCH * 0.5f, 1400, -1300), P3(PITCH * 0.3f, 0, 0), warm, 1500, 0.8f, 0.7f, true);
     /* the plain lamps light the lanes two and more away only: their cones stop short of our lane, so nothing of ours is
      * lit where its shadow should be (tests/bowling-ground.mjs) */
     /* the plain lamps light the dressing: the tree and its presents, the far side, the crowd */
-    spot(V.alley, "TreeLamp", P3(900, 1700, 2500), P3(860, 250, 3350), warm, 1100, 0.42f, 0.6f, false);
-    spot(V.alley, "FarLamp", P3(900, 1700, 800), P3(700, 0, 1600), warm, 800, 0.6f, 0.7f, false);
-    spot(V.alley, "CrowdLamp", P3(-300, 1500, 2300), P3(520, 60, 2650), warm, 1000, 0.55f, 0.7f, false);
+    spot(V.alley, "TreeLamp", P3(300, 1400, 2500), P3(600, 300, 3500), warm, 1300, 0.6f, 0.6f, false);
+    spot(V.alley, "ShelfLamp", P3(-250, 1400, 2900), P3(-820, 560, 3800), warm, 1300, 0.6f, 0.6f, false);
+    spot(V.alley, "CrowdLamp", P3(-300, 1400, 2300), P3(520, 60, 2650), warm, 1000, 0.55f, 0.7f, false);
     /* a soft fill on the elves' faces from the camera's side */
     spot(V.alley, "ElfFill", P3(-900, 420, BW_PIN_ROW_Z), P3(0, 70, BW_PIN_ROW_Z + 130), (t3_color){ 1.0f, 0.93f, 0.85f }, 650, 0.32f, 0.8f, false);
     V.glow_light = cw_node_new("OmniLight3D", "DeckGlow");
@@ -408,15 +424,32 @@ void view_sync(const bw_sim *s, float dt) {
   if (cw_node_valid(V.ret)) cw_node_set(V.ret, "visible", cw_val_bool(!V.hide));
   elves_sync(s, dt);
   dress_sync(dt, s->bumpers_up);
+  /* the winners' ornaments swing a little on their ribbons and turn */
+  {
+    int n = 0, i = 0;
+    for (int k = 0; k < 4; k++) n += (V.trophy_mask >> k) & 1;
+    for (int k = 0; k < 4; k++) {
+      bool on = (V.trophy_mask >> k) & 1;
+      cw_node_set(V.trophy[k], "visible", cw_val_bool(on));
+      if (!on) continue;
+      float x = ((float)i - (float)(n - 1) * 0.5f) * 190, ph = (float)k * 1.7f;
+      i++;
+      cw_node3d_set_position(V.trophy[k], P3(x, TROPHY_KNOT_Y, TROPHY_KNOT_Z));
+      t3_quat sw = t3_quat_multiply(t3_quat_from_axis_angle((t3_vec3){ 0, 0, 1 }, 0.035f * sinf(V.t * 1.3f + ph)), t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, 0.02f * sinf(V.t * 0.9f + ph)));
+      cw_node3d_set_quaternion(V.trophy[k], t3_quat_multiply(sw, t3_quat_from_axis_angle((t3_vec3){ 0, 1, 0 }, V.t * 0.6f + ph)));
+    }
+  }
   float sy = lift_out(s->sweep_y, SWEEP_DOWN, SWEEP_UP);
   cw_node3d_set_position(V.sweep, P3(0, sy, BW_PIN_ROW_Z - 110));
-  cw_node_set(V.sweep, "visible", cw_val_bool(s->cycling));
+  /* the sweep and the rake stay out of sight: from the rack camera in front of the deck they read as bare bars across
+   * the picture, and the elves hop off the deck by themselves (elves.c) while the bodies are carried away */
+  cw_node_set(V.sweep, "visible", cw_val_bool(false));
   float ty = lift_out(s->table_y, TABLE_DOWN, TABLE_UP + 1);
   cw_node3d_set_position(V.table, P3(0, ty + 6, BW_PIN_ROW_Z + 160));
   cw_node_set(V.table, "visible", cw_val_bool(false)); /* the elves jump on and off it: drawn as their own hops (elves.c) */
   cw_xform3 rx = cw_body3d_transform(s->rake);
   set_xform(V.rake, rx);
-  cw_node_set(V.rake, "visible", cw_val_bool(rx.p.y < VW(800)));
+  cw_node_set(V.rake, "visible", cw_val_bool(false));
   /* the celebration's light: swells over a third of a second, holds, then fades over two (never a flash) */
   if (V.glow_target > 0) {
     V.glow += dt / 0.35f;
@@ -425,8 +458,10 @@ void view_sync(const bw_sim *s, float dt) {
   float k = V.glow * V.glow * (3 - 2 * V.glow);
   /* the flash check's control (ELFBOWL_FLASH_CONTROL): the glow strobes at 5 Hz, which the check must catch */
   const char *fc = cw_test_env("ELFBOWL_FLASH_CONTROL");
-  if (fc && atoi(fc) && V.glow > 0) k = fmodf(V.t * 5, 1) < 0.5f ? 1 : 0;
-  cw_node_set(V.glow_light, "energy", cw_val_float(k * (V.glow_kind > 1.5f ? 600.0f : 380.0f)));
+  /* the room is lit bright and warm, so the swell is gentle: enough to glow, not to wash the deck out */
+  float peak = V.glow_kind > 1.5f ? 300.0f : 210.0f;
+  if (fc && atoi(fc) && V.glow > 0) k = fmodf(V.t * 5, 1) < 0.5f ? 1 : 0, peak = 600.0f;
+  cw_node_set(V.glow_light, "energy", cw_val_float(k * peak));
 }
 
 void view_ball_seat(int seat) {
@@ -441,73 +476,76 @@ void view_celebrate(int kind) {
   V.glow_target = 1, V.glow_kind = (float)kind;
 }
 
-/* A framing: the stretch of the lane from near_z to far_z fitted across the frame's width (with the original's slack),
- * seen from beside the lane on the bowler's left, tilted down by tilt degrees, the look-at point lifted by lift (as a
- * fraction of the original's 300 px at its distance) so the lane sits low in the frame, under the score sheet. */
-typedef struct { float near_z, far_z, tilt, lift, cx; } framing;
+/* The cameras, each a shot: where the eye is, what it looks at (px) and its vertical field of view. The camera eases
+ * from one shot to the next.
+ *
+ *   aim     behind and above the bowler, looking down the lane: the ornament big at the bottom of the frame, the rack
+ *           at the far end under the score cards, long enough a lens that the elves read (about 120 px tall)
+ *   chase   the ball's run: the camera rides behind it, and from half way down closes in on the rack
+ *   rack    the rack close up from in front and to the bowler's left, low enough that a standing elf reads as standing
+ *           and a falling one as falling: the turn's hello, the crash and the count
+ *   party   the results: the rack from in front, the elves cheering under the winner's ornament */
+typedef struct { float ex, ey, ez, tx, ty, tz, fov; } shot;
 
-#define CAM_FOV 42.0f
-static const framing AIM_FRAME = { BW_FOUL_Z - 620, BW_BACK_ROW_Z, 40, 2.3f, 0 };
-/* the rack close up: from a little in front of the head pin to just past the back row, lower, so a standing pin reads as
- * standing and a falling one as falling, and still high enough to see the whole deck over the near kickback */
-static const framing RACK_FRAME = { BW_PIN_ROW_Z - 420, BW_BACK_ROW_Z + 160, 24, 0.55f, -20 };
+static shot aim_shot(float stance) { return (shot){ stance * 0.35f, 455, -1180, stance * 0.18f, -182, 3000, 13.5f }; }
+static const shot RACK_SHOT = { -235, 285, 2990, -10, 62, 3900, 30 };
+static const shot PARTY_SHOT = { 60, 260, 2700, 180, 230, 3800, 30 };
 
-static float frame_dist(framing f) {
-  float half_h = atanf(tanf(CAM_FOV * 0.5f * 3.14159265f / 180.0f) * (1920.0f / 1080.0f));
-  float span = ((f.far_z - f.near_z) + 260) * 1.10f;
-  return span * 0.5f / tanf(half_h) * cosf(f.tilt * 3.14159265f / 180.0f);
+static shot chase_shot(float bx, float bz) {
+  return (shot){ bx * 0.55f, 330, bz - 1250, bx * 0.4f, -20, bz + 2400, 19 };
 }
 
-static void place(cw_node camera, framing f) {
-  float tilt = f.tilt * 3.14159265f / 180.0f;
-  float mid_z = (f.near_z + f.far_z) * 0.5f, dist = frame_dist(f);
-  float tgt_y = BW_PIN_H * 0.5f;
-  /* the original lifted its look-at 300 px at its framing's distance: the same angle at any distance */
-  float lift = f.lift * 300.0f * dist / frame_dist(AIM_FRAME);
-  cw_node3d_set_position(camera, P3(f.cx - dist, tgt_y + dist * tanf(tilt), mid_z));
-  cw_node3d_look_at(camera, P3(f.cx, tgt_y + lift, mid_z), (t3_vec3){ 0, 1, 0 });
-  cw_node_set(camera, "fov", cw_val_float(CAM_FOV));
+static shot mix(shot a, shot b, float t) {
+  return (shot){ a.ex + (b.ex - a.ex) * t, a.ey + (b.ey - a.ey) * t, a.ez + (b.ez - a.ez) * t, a.tx + (b.tx - a.tx) * t,
+                 a.ty + (b.ty - a.ty) * t, a.tz + (b.tz - a.tz) * t, a.fov + (b.fov - a.fov) * t };
 }
 
-static framing mix(framing a, framing b, float t) {
-  return (framing){ a.near_z + (b.near_z - a.near_z) * t, a.far_z + (b.far_z - a.far_z) * t, a.tilt + (b.tilt - a.tilt) * t,
-                    a.lift + (b.lift - a.lift) * t, a.cx + (b.cx - a.cx) * t };
+static void place(cw_node camera, shot s) {
+  cw_node3d_set_position(camera, P3(s.ex, s.ey, s.ez));
+  cw_node3d_look_at(camera, P3(s.tx, s.ty, s.tz), (t3_vec3){ 0, 1, 0 });
+  cw_node_set(camera, "fov", cw_val_float(s.fov));
 }
 
-static struct { framing now; float hold, rack_t; bool was_rolling, set; } CAM;
+static struct { shot now; float hold, rack_t; bool set, party; } CAM;
 
 void view_camera_show_rack(float secs) { CAM.rack_t = secs; }
 void view_camera_release(void) { CAM.rack_t = 0, CAM.hold = 0; }
+void view_camera_party(bool on) {
+  CAM.party = on;
+  if (!on) V.trophy_mask = 0;
+}
+void view_trophy(int winner_mask) { V.trophy_mask = winner_mask & 15; }
 
 void view_camera(cw_node camera) {
-  CAM.now = AIM_FRAME, CAM.set = true;
-  place(camera, AIM_FRAME);
+  CAM.now = aim_shot(0), CAM.set = true;
+  place(camera, CAM.now);
 }
 
 void view_camera_update(cw_node camera, const bw_sim *s, float dt) {
-  if (!CAM.set) CAM.now = AIM_FRAME, CAM.set = true;
-  framing want = AIM_FRAME;
   float bx, by, bz;
   bw_sim_ball_pos(s, &bx, &by, &bz);
-  if (s->rolling) {
-    /* the camera rides with the ball and closes in on the rack as it arrives: half way down the run it starts to push
-     * in, and by the head pin the rack fills the frame */
+  if (!CAM.set) CAM.now = aim_shot(0), CAM.set = true;
+  shot want = aim_shot(s->rolling ? 0 : bx);
+  float rate = 3.2f;
+  if (CAM.party) {
+    want = PARTY_SHOT, rate = 1.6f;
+  } else if (s->rolling) {
+    /* ride behind the ball, then close in on the rack as it arrives: by the head pin the rack fills the frame */
+    float cz = fminf(bz, BW_PIN_ROW_Z - 900);
     float u = (bz - BW_FOUL_Z) / (BW_PIN_ROW_Z - BW_FOUL_Z);
-    u = u < 0.25f ? 0 : u > 0.95f ? 1 : (u - 0.25f) / 0.70f;
-    want = mix(AIM_FRAME, RACK_FRAME, u * u * (3 - 2 * u));
-    /* the ball stays in the frame (a slow ball that stops short is still seen) */
-    if (bz > -500 && bz < BW_PIN_ROW_Z && want.near_z > bz - 260) want.near_z = bz - 260;
-    CAM.hold = 2.6f; /* the count, and the elves hopping back up while the pinsetter sweeps */
+    u = u < 0.45f ? 0 : u > 0.92f ? 1 : (u - 0.45f) / 0.47f;
+    want = mix(chase_shot(bx, cz), RACK_SHOT, u * u * (3 - 2 * u));
+    CAM.hold = 1.6f; /* the count, and the elves hopping back up while the pinsetter sweeps */
+    rate = 4.5f;
   } else if (CAM.rack_t > 0) {
     /* a turn begins: a look at the elves waving, then back to the ball */
     CAM.rack_t -= dt;
-    want = RACK_FRAME;
+    want = RACK_SHOT;
   } else if (CAM.hold > 0) {
-    /* the count: hold on the rack a moment after the ball is counted, then ease back out for the next */
     CAM.hold -= dt;
     want = CAM.now;
   }
-  float k = 1 - expf(-dt * (s->rolling ? 5.0f : 3.5f));
+  float k = 1 - expf(-dt * rate);
   CAM.now = mix(CAM.now, want, k);
   place(camera, CAM.now);
 }

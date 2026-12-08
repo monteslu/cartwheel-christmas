@@ -27,7 +27,7 @@ typedef struct seat_info {
 } seat_info;
 
 #define NFX 160
-typedef struct fx { float x, y, vx, vy, life, age, size, spin, rot; int kind; cw_color c; } fx; /* kind 0 snowflake, 1 confetti, 2 star */
+typedef struct fx { float x, y, vx, vy, life, age, size, spin, rot; int kind; cw_color c; } fx; /* kind 0 snowflake, 1 confetti, 2 star, 3 the results' falling confetti */
 
 typedef struct game {
   bw_sim sim;
@@ -57,9 +57,13 @@ typedef struct game {
   float msg_t, msg_len;
   fx fx[NFX];
   int nfx;
-  /* the rack's star elf and whether it was down before this ball */
-  int star;
+  /* the rack's star elf and whether it was down before this ball; the star hops along the back row every STAR_HOP s
+   * until the ball is rolled (star_seq: where it is in that walk) */
+  int star, star_seq;
+  float star_t;
   bool star_was_down;
+  /* a person pressed during a computer bowler's ball: it plays out faster */
+  bool ff;
   int last_knocked;
   int last_turn_seat;
   /* the result screen's awards, one a player */

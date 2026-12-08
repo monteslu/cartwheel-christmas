@@ -23,14 +23,17 @@ follows.
 
 Up to four snowmen in a snowy back yard, in a snowball fight. Tap to throw a snowball at the snowman the ring
 marks, hold to roll a big one, slide out of the way, catch the gold stars that fall from the sky and walk into
-gifts for a surprise (three snowballs at once, a giant snowball, fast boots, a shield of ice, a snow cannon). Three
-hits and a snowman flops into a pile of snow and builds itself back up two seconds later: nobody is ever out.
-Whoever has the most stars when the time is up wins, and every player gets an award.
+gifts for a surprise (three snowballs at once, a giant snowball, fast boots, a shield of ice, a snow cannon). Hide
+behind the snow walls and the little firs, and walk into a broken wall to pack it back up. Three hits and a snowman
+flops into a pile of snow and builds itself back up two seconds later: nobody is ever out. Whoever has the most
+stars when the time is up wins, and everyone climbs onto the podium for an award.
 
 - One to four people on pads; computer snowmen (Easy, Normal or Hard) fill the other seats.
 - Each person picks big or small aim help on the ready card, so a young child and a grown-up can play together.
 - The player in the lead wears a crown, and a hit on the crown is worth more. Gifts come up near whoever is behind.
 - Rounds are 1, 1.5 or 2 minutes (Settings). The last 20 seconds are a snow storm with stars worth double.
+- The camera stays close on the snowmen and widens as they spread out, so everyone can see their own snowman from
+  across the room; an arrow at the edge of the screen points to a star or gift out of view.
 
 Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](games/snowball/CREDITS).
 
@@ -38,18 +41,22 @@ Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](game
 
 ![Jingle Pins](docs/screenshots/elfbowl.jpg)
 
-Ten-pin bowling in the elves' workshop, where the pins are ten little elves. Roll a shiny glass ornament at them and
-they brace, tumble, giggle and hop back up while the pinsetter sweeps; knock down the elf in the gold star hat to win a
-star. One to four bowlers take turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats.
+Ten-pin bowling in the elves' workshop, where the pins are ten little elves. Stand behind the bowler and roll a shiny
+glass ornament down the lane at them: they brace, tumble, giggle and hop back up while the pinsetter sweeps. One elf
+wears the gold star hat and hops along the back row while you aim: knock it down to win a star. One to four bowlers take
+turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats; press throw while a computer bowls to
+hurry its ball along.
 
 - **Little ones**: bumpers (candy-cane rails rise out of the gutters) and an easy roll: aim, press, it rolls. On by
   default.
 - **Grown-ups**: turn the bumpers off for the real game: step across the approach, draw the ball back for power, aim the
-  line and stop the curve meter to hook it into the pocket. Real pin action, real scoring.
-- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go).
+  line and stop the curve meter to hook it into the pocket. A line of lights shows where the curve will take it, and
+  even the strongest curve from the middle reaches the elves. Real pin action, real scoring.
+- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go). At the
+  end the elves cheer under the winner's ornament.
 
 ![A strike: the elves tumble and the crowd cheers](docs/screenshots/elfbowl-2.jpg)
-![Setting up: bumpers for each bowler and a short or full game](docs/screenshots/elfbowl-3.jpg)
+![The results: the elves cheer under the winner's ornament](docs/screenshots/elfbowl-3.jpg)
 
 Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/elfbowl/CREDITS).
 
@@ -83,6 +90,31 @@ light, trick combos, and Speedy computer kids.
 ![The podium: every kid on the hill celebrated, with an award each](docs/screenshots/sledrace-2.jpg)
 
 Codename `sledrace` (`games/sledrace`); credits in [games/sledrace/CREDITS](games/sledrace/CREDITS).
+
+### Starlight Sleigh (`games/sleigh`)
+
+![Starlight Sleigh](docs/screenshots/sleigh.jpg)
+
+Fly a reindeer sleigh over a snowy town at night and drop presents down chimneys, into stockings hung between the
+houses and onto doorsteps. Every house that gets a present lights its windows and its string lights, and the goal is
+a lit street: five neighbourhoods across one night (Maple Lane, Pine Hill, Harbor Row, Town Square, Frosty Farm),
+each adding something new: tall trees and stocking lines, wind off the water, geese and the big town tree whose star
+lights it up when you fly through it, snow clouds over the farm.
+
+- One to four players on one screen; computer helpers (Easy, Normal, Hard) fill any seat. Beside a person a helper
+  waits at the back of the sky and only takes a house that went by with no present, so the houses are the child's.
+- Together (the default): one team score and streak. Friendly: each sleigh counts its own and everyone ends with a
+  medal with a picture on it (Chimney Champ, Stocking Star, Super Streak, Star Catcher, Busy Elf, Doorstep Hero).
+- Nothing fails: a present on a roof slides down to the doorstep, a bump only spins the sleigh, and every street ends
+  in a celebration with one to three stars. Aim help (Big, Small, Off) curves a near miss into the chimney.
+- Each sleigh shows where its present will land, a star, heart, tree or bell in its colour, turning gold over a
+  chimney or a stocking.
+- Sleighs never crash into each other; two that meet ease apart. A snow cloud frosts a sleigh white for a moment.
+- Controls: stick or d-pad to fly, any face button to drop a present.
+
+Tests: `node tests/sleigh-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file sleigh-gates.json`
+(CPU streets on GL and WebGPU, an idle seat, grounding, a newcomer from cues alone, flashes, a five-street soak).
+Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
 ## License
 

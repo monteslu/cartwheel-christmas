@@ -1,0 +1,25 @@
+# sleigh: fly a reindeer sleigh over a snowy town at night and drop presents down chimneys (1 to 4 players).
+#   sleigh             the game
+#   sleigh_auto        CPU seats fly street after street (cart-smoke, the gates, the launcher art)
+#   sleigh_test_rules  the rules headless (tests/sleigh-rules.mjs)
+set(SL_SRC src/main.c src/sim.c src/world.c src/audio.c src/flash_meter.c)
+set(SL_PROGRAMS PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/sleigh.txt)
+if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/programs/sleigh.txt)
+  set(SL_PROGRAMS)
+endif()
+set(SL_ART ART ${CMAKE_CURRENT_SOURCE_DIR}/art
+  DESCRIPTION "Fly a reindeer sleigh over a snowy town at night and drop presents down chimneys, into stockings and onto doorsteps. Light up every house on five streets, together or as friendly rivals, with one to four players and computer helpers."
+  AUTHOR "Luis Montes")
+if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)
+  set(SL_ART)
+endif()
+cw_add_app(sleigh SOURCES ${SL_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt ${SL_PROGRAMS} ${SL_ART})
+cw_add_app(sleigh_auto SOURCES ${SL_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt ${SL_PROGRAMS} ${SL_ART})
+target_compile_definitions(sleigh_auto PRIVATE SLEIGH_AUTO=1)
+add_dependencies(sleigh_auto_pack sleigh_pack)
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI" AND NOT EMSCRIPTEN)
+  add_executable(sleigh_test_rules tests/test_rules.c src/sim.c)
+  if(NOT MSVC)
+    target_link_libraries(sleigh_test_rules m)
+  endif()
+endif()

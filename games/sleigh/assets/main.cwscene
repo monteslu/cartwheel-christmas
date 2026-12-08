@@ -1,0 +1,232 @@
+[scene format=1]
+
+; A snowy town at night, seen from the side. The street, the sleighs and everything in the air are built in code
+; (src/world.c) under Level; this file holds the light, the camera, the snow and the bursts.
+
+[node name="Root" type="Node3D"]
+
+[node name="Environment" parent="." type="WorldEnvironment"]
+background = color(0.02, 0.03, 0.1, 1)
+ambient_color = color(0.4, 0.5, 0.9, 1)
+ambient_energy = 0.16
+sky_color = color(0.42, 0.55, 1.0, 1)
+ground_color = color(0.5, 0.56, 0.78, 1)
+hemi_energy = 0.42
+fog_mode = LINEAR
+fog_color = color(0.045, 0.06, 0.2, 1)
+fog_near = 70
+fog_far = 340
+
+[node name="Post" parent="." type="PostProcess"]
+hdr = true
+tonemap = NEUTRAL
+exposure = 1.0
+bloom = true
+bloom_intensity = 0.2
+bloom_threshold = 1.0
+bloom_knee = 0.6
+aa = SMAA
+vignette = true
+vignette_intensity = 0.22
+
+; the street lamps and porch lights are clustered: any number of them, one program a material
+[node name="Lighting" parent="." type="LightingSettings"]
+mode = CLUSTERED
+
+[node name="Moon" parent="." type="DirectionalLight3D"]
+position = vec3(-30, 60, 40)
+color = color(0.74, 0.84, 1, 1)
+energy = 2.3
+shadow = true
+shadow_size = 2048
+shadow_cascades = 2
+shadow_distance = 90
+shadow_bias = -0.0006
+shadow_normal_bias = 0.6
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(0, 11.5, 34)
+fov = 42
+near = 1.0
+far = 1200
+
+[node name="Level" parent="." type="Node3D"]
+
+; snow falling over the whole view; the emitter follows the camera
+[node name="Snow" parent="." type="GPUParticles3D"]
+amount = 2400
+lifetime = 9
+preprocess = 9
+emission_shape = BOX
+emission_extents = vec3(40, 1, 22)
+direction = vec3(0, -1, 0)
+spread = 20
+speed_min = 0.6
+speed_max = 1.4
+gravity = vec3(0, -0.25, 0)
+turbulence = 0.6
+turbulence_scale = 0.12
+turbulence_speed = 0.15
+size = 0.09
+size_random = 0.6
+color = color(0.92, 0.95, 1, 0.9)
+energy = 1.2
+blend = ALPHA
+camera_fade = 3
+
+; bursts of sparkles where a present lands: one system per player colour (0..3) and a gold one (4) for stars
+[node name="Sparkles0" parent="." type="GPUParticles3D"]
+amount = 480
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 1.1
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.35
+direction = vec3(0, 1, 0)
+spread = 80
+speed_min = 1.5
+speed_max = 4.0
+gravity = vec3(0, -3.5, 0)
+damping = 1.2
+size = 0.16
+size_random = 0.5
+color = color(1, 0.42, 0.36, 1)
+energy = 4
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.3 1 1 1 1, 1 1 1 1 0"
+
+[node name="Sparkles1" parent="." type="GPUParticles3D"]
+amount = 480
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 1.1
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.35
+direction = vec3(0, 1, 0)
+spread = 80
+speed_min = 1.5
+speed_max = 4.0
+gravity = vec3(0, -3.5, 0)
+damping = 1.2
+size = 0.16
+size_random = 0.5
+color = color(0.42, 0.62, 1, 1)
+energy = 4
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.3 1 1 1 1, 1 1 1 1 0"
+
+[node name="Sparkles2" parent="." type="GPUParticles3D"]
+amount = 480
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 1.1
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.35
+direction = vec3(0, 1, 0)
+spread = 80
+speed_min = 1.5
+speed_max = 4.0
+gravity = vec3(0, -3.5, 0)
+damping = 1.2
+size = 0.16
+size_random = 0.5
+color = color(0.42, 1, 0.52, 1)
+energy = 4
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.3 1 1 1 1, 1 1 1 1 0"
+
+[node name="Sparkles3" parent="." type="GPUParticles3D"]
+amount = 480
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 1.1
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.35
+direction = vec3(0, 1, 0)
+spread = 80
+speed_min = 1.5
+speed_max = 4.0
+gravity = vec3(0, -3.5, 0)
+damping = 1.2
+size = 0.16
+size_random = 0.5
+color = color(0.85, 0.52, 1, 1)
+energy = 4
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.3 1 1 1 1, 1 1 1 1 0"
+
+[node name="Sparkles4" parent="." type="GPUParticles3D"]
+amount = 480
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 1.1
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.35
+direction = vec3(0, 1, 0)
+spread = 80
+speed_min = 1.5
+speed_max = 4.0
+gravity = vec3(0, -3.5, 0)
+damping = 1.2
+size = 0.16
+size_random = 0.5
+color = color(1, 0.82, 0.36, 1)
+energy = 4
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.3 1 1 1 1, 1 1 1 1 0"
+
+; soft snow puffs where a present lands in the snow or slides off a roof
+[node name="Puffs" parent="." type="GPUParticles3D"]
+amount = 480
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 0.9
+explosiveness = 0.9
+emission_shape = SPHERE
+emission_radius = 0.3
+direction = vec3(0, 1, 0)
+spread = 70
+speed_min = 0.8
+speed_max = 2.2
+gravity = vec3(0, -2.0, 0)
+damping = 1.5
+size = 0.28
+size_random = 0.5
+color = color(0.95, 0.97, 1, 0.9)
+energy = 1.1
+blend = ALPHA
+color_ramp = "0 1 1 1 0.9, 1 1 1 1 0"
+
+; frost glittering off a sleigh that flew through a snow cloud
+[node name="Frost" parent="." type="GPUParticles3D"]
+amount = 360
+bursts = 16
+emitting = false
+one_shot = true
+lifetime = 1.2
+explosiveness = 0.8
+emission_shape = BOX
+emission_extents = vec3(2.6, 1.2, 0.6)
+direction = vec3(0, -1, 0)
+spread = 60
+speed_min = 0.3
+speed_max = 1.2
+gravity = vec3(0, -1.5, 0)
+damping = 0.8
+size = 0.12
+size_random = 0.5
+color = color(0.8, 0.92, 1, 1)
+energy = 3
+blend = ADD
+color_ramp = "0 1 1 1 0, 0.2 1 1 1 1, 1 1 1 1 0"

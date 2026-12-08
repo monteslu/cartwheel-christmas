@@ -206,7 +206,7 @@ static void pose_pin(void) {
     p->x = P[i][0], p->z = P[i][1], p->vx = p->vz = 0;
     if (!p->throw_anim || p->throw_anim > 30) p->face = P[i][2];
   }
-  if (!G.S.g[0].live) G.S.g[0] = (gift){ true, 0.1f, 2.9f, GIFT_TRIPLE, 30, 0 };
+  if (!G.S.g[0].live) G.S.g[0] = (gift){ true, 0.1f, 2.3f, GIFT_TRIPLE, 30, 0 };
   else G.S.g[0].age = 30;
   if (!G.S.s[0].live) G.S.s[0] = (star){ true, -3.4f, 0.3f, 0, 100, 1 };
   else G.S.s[0].age = 100;
@@ -268,6 +268,7 @@ static void fixed_update(void *u, double dt) {
         if (G.cpu[i] < 0 && cw_action_just_pressed(i, cw_action_find("ui_accept"))) { new_round(true); fx_music(2); break; }
 #endif
   }
+  world_set_awards(&G.S, G.mode == M_AWARDS);
   G.tick_hash = G.S.hash;
   G.state_dbg = G.mode * 10 + G.S.state;
   for (int i = 0; i < MAXP; i++) {

@@ -34,6 +34,11 @@ static cw_vec2 prompt(const char *text_, int player, cw_vec2 pos, float size, cw
 static cw_color rgba(float r, float g, float b, float a) { return (cw_color){ r, g, b, a }; }
 static const cw_color GOLD = { 0.98f, 0.80f, 0.30f, 1 }, QUIET = { 0.92f, 0.92f, 0.88f, 1 }, SNOW = { 1, 1, 1, 1 };
 static const cw_color PANEL = { 0.03f, 0.05f, 0.09f, 0.88f };
+/* the score cards and the sheet: cream card with dark ink, the seat's colour on its edge, so they read as part of a
+ * bright workshop rather than a dark overlay */
+static const cw_color CARD = { 0.995f, 0.975f, 0.93f, 0.96f }, CARD_INK = { 0.17f, 0.10f, 0.09f, 1 }, CARD_SOFT = { 0.47f, 0.38f, 0.34f, 1 };
+static const cw_color CARD_LINE = { 0.80f, 0.72f, 0.60f, 1 }, CARD_BOX = { 0.93f, 0.89f, 0.81f, 1 }, CARD_LIVE = { 0.84f, 0.95f, 0.84f, 1 };
+static const cw_color MARK_X = { 0.84f, 0.10f, 0.12f, 1 }, MARK_SPARE = { 0.12f, 0.38f, 0.86f, 1 };
 
 void hud_init(cw_font f) { font = f; }
 
@@ -54,6 +59,25 @@ static float text(const char *s, float x, float y, float size, cw_color c, cw_te
   else if (al == CW_ALIGN_RIGHT) x -= m.width;
   cw_r2d_text(font, s, cw_v2(x, y), &st);
   return m.width;
+}
+/* text on the cream cards: ink, no drop shadow */
+static float ink_text(const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
+  cw_text_style st = { .size = size, .color = c };
+  cw_text_metrics m = cw_font_measure(font, s, &st);
+  if (al == CW_ALIGN_CENTER) x -= m.width * 0.5f;
+  else if (al == CW_ALIGN_RIGHT) x -= m.width;
+  cw_r2d_text(font, s, cw_v2(x, y), &st);
+  return m.width;
+}
+/* a seat's colour deep enough to read as ink on the cream cards */
+static cw_color deep(int seat) {
+  cw_color c = seat_color(seat);
+  return seat % 4 == 3 ? rgba(0.72f, 0.46f, 0.0f, 1) : rgba(c.r * 0.82f, c.g * 0.82f, c.b * 0.82f, 1);
+}
+/* a cream card with a soft shadow under it */
+static void card(cw_rect r, float radius, float a) {
+  cw_r2d_round_rect(cw_rect_make(r.x + 2, r.y + 5, r.w, r.h), radius, 8, rgba(0.1f, 0.04f, 0.02f, 0.28f * a));
+  cw_r2d_round_rect(r, radius, 8, rgba(CARD.r, CARD.g, CARD.b, CARD.a * a));
 }
 /* text over the alley itself: a dark outline so it reads over anything */
 static void text_over(const char *s, float x, float y, float size, cw_color c) {
@@ -86,6 +110,15 @@ static void ornament(float cx, float cy, float r, int seat) {
   cw_r2d_round_rect(cw_rect_make(cx - r * 0.28f, cy - r * 1.22f, r * 0.56f, r * 0.3f), r * 0.06f, 4, GOLD);
   cw_r2d_circle_lines(cw_v2(cx, cy - r * 1.32f), r * 0.14f, 16, r * 0.06f, GOLD);
 }
+/* a star's outline (on the cream cards, a gold star needs an edge) */
+static void star_lines(float cx, float cy, float r) {
+  cw_vec2 p[10];
+  for (int i = 0; i < 10; i++) {
+    float a = -1.5707963f + (float)i * 0.6283185f, rr = i % 2 ? r * 0.45f : r;
+    p[i] = cw_v2(cx + cosf(a) * rr, cy + sinf(a) * rr);
+  }
+  cw_r2d_polygon_lines(p, 10, 1.5f, rgba(0.55f, 0.33f, 0.0f, 0.9f));
+}
 /* a six-armed snowflake */
 static void snowflake(float cx, float cy, float r, float rot, cw_color c) {
   float w = fmaxf(2, r * 0.16f);
@@ -108,33 +141,34 @@ static int total_of(int p) {
 
 /* ── the cards and the sheet ───────────────────────────────────────── */
 
-#define CARD_H 118.0f
+#define CARD_H 100.0f
 static void cards(void) {
   int n = G.players;
-  float w = fminf(470, 1840.0f / (float)n), x0 = 960 - w * (float)n * 0.5f;
+  float w = fminf(440, 1840.0f / (float)n), x0 = 960 - w * (float)n * 0.5f;
   for (int p = 0; p < n; p++) {
     bool up = p == G.match.up && G.state != ST_DONE;
     float x = x0 + (float)p * w + 6, y = 10, cw = w - 12;
     cw_color sc = seat_color(p);
-    cw_r2d_round_rect(cw_rect_make(x, y, cw, CARD_H), 18, 8, up ? rgba(0.06f, 0.09f, 0.16f, 0.94f) : PANEL);
     if (up) {
       float k = 0.65f + 0.35f * sinf(T * 3.0f);
-      cw_r2d_round_rect_lines(cw_rect_make(x - 2, y - 2, cw + 4, CARD_H + 4), 20, 4, 8, rgba(GOLD.r, GOLD.g, GOLD.b, k));
+      cw_r2d_round_rect(cw_rect_make(x - 5, y - 5, cw + 10, CARD_H + 10), 22, 8, rgba(GOLD.r, GOLD.g, GOLD.b, 0.55f + 0.35f * k));
     }
-    cw_r2d_rect(cw_rect_make(x + 16, y + CARD_H - 8, cw - 32, 4), rgba(sc.r, sc.g, sc.b, 0.9f));
-    ornament(x + 52, y + 58, 30, p);
-    text(seat_name(p), x + 96, y + 10, 40, ink(p), CW_ALIGN_LEFT);
+    card(cw_rect_make(x, y, cw, CARD_H), 18, 1);
+    cw_r2d_round_rect(cw_rect_make(x + 14, y + CARD_H - 9, cw - 28, 5), 2.5f, 4, rgba(sc.r, sc.g, sc.b, 1));
+    ornament(x + 46, y + 52, 27, p);
+    ink_text(seat_name(p), x + 84, y + 8, 38, deep(p), CW_ALIGN_LEFT);
     const char *kind = G.seat[p].kind == 2 ? (G.seat[p].level == 0 ? "CPU Easy" : G.seat[p].level == 1 ? "CPU" : "CPU Hard") : "";
-    if (*kind) text(kind, x + 96, y + 58, 26, rgba(0.8f, 0.82f, 0.9f, 0.9f), CW_ALIGN_LEFT);
+    if (*kind) ink_text(kind, x + 86, y + 52, 24, CARD_SOFT, CW_ALIGN_LEFT);
     char b[16];
     snprintf(b, sizeof b, "%d", total_of(p));
-    text(b, x + cw - 22, y + 14, 70, SNOW, CW_ALIGN_RIGHT);
+    ink_text(b, x + cw - 22, y + 12, 64, CARD_INK, CW_ALIGN_RIGHT);
     /* stars earned */
     int st = G.seat[p].stars;
-    for (int k = 0; k < st && k < 6; k++) star_shape(x + 110 + (float)k * 30 + (*kind ? 140 : 0), y + 86, 13, 0, GOLD);
-    if (st > 6) {
+    float sx = x + 96 + (*kind ? 118 : 0);
+    for (int k = 0; k < st && k < 5; k++) star_shape(sx + (float)k * 26, y + 66, 12, 0, GOLD), star_lines(sx + (float)k * 26, y + 66, 12);
+    if (st > 5) {
       snprintf(b, sizeof b, "x%d", st);
-      text(b, x + 110 + 6 * 30 + (*kind ? 140 : 0), y + 70, 28, GOLD, CW_ALIGN_LEFT);
+      ink_text(b, sx + 5 * 26 - 6, y + 52, 26, rgba(0.7f, 0.45f, 0.0f, 1), CW_ALIGN_LEFT);
     }
   }
 }
@@ -143,37 +177,51 @@ static void sheet(int p, float y) {
   int nf = G.nframes;
   bw_sheet_frame sh[BW_MAX_FRAMES];
   bw_sheet(G.match.games[p].rolls, G.match.games[p].nrolls, nf, sh);
-  const float FW = nf == 5 ? 150 : 112, LAST = FW + (nf == 5 ? 40 : 50), H = 96;
+  const float FW = nf == 5 ? 136 : 102, LAST = FW + (nf == 5 ? 36 : 44), H = 82;
   float w = FW * (float)(nf - 1) + LAST, x0 = 960 - w * 0.5f;
-  cw_r2d_round_rect(cw_rect_make(x0 - 8, y - 6, w + 16, H + 12), 14, 6, PANEL);
+  card(cw_rect_make(x0 - 8, y - 6, w + 16, H + 12), 14, 1);
   for (int f = 0; f < nf; f++) {
     float fw = f == nf - 1 ? LAST : FW, x = x0 + (float)f * FW;
     bool live = f + 1 == G.match.games[p].frame && !G.match.games[p].done;
-    if (live) cw_r2d_round_rect(cw_rect_make(x + 2, y, fw - 4, H), 10, 5, rgba(0.13f, 0.28f, 0.20f, 0.95f));
-    if (f) cw_r2d_rect(cw_rect_make(x, y + 6, 2, H - 12), rgba(0.35f, 0.38f, 0.45f, 0.9f));
+    if (live) cw_r2d_round_rect(cw_rect_make(x + 2, y, fw - 4, H), 10, 5, CARD_LIVE);
+    if (f) cw_r2d_rect(cw_rect_make(x, y + 6, 2, H - 12), CARD_LINE);
     char b[16];
     snprintf(b, sizeof b, "%d", f + 1);
-    text(b, x + 14, y + 4, 22, rgba(1, 1, 1, live ? 0.95f : 0.6f), CW_ALIGN_LEFT);
+    ink_text(b, x + 12, y + 4, 20, live ? CARD_INK : CARD_SOFT, CW_ALIGN_LEFT);
     int nb = f == nf - 1 ? 3 : 2;
-    const float BS = 38;
+    const float BS = 34;
     for (int r = 0; r < nb; r++) {
       float bx = x + fw - 8 - (float)(nb - r) * BS;
       cw_rect box = cw_rect_make(bx, y + 6, BS - 4, BS - 4);
-      cw_r2d_round_rect(box, 5, 4, rgba(0.08f, 0.09f, 0.13f, 0.95f));
+      cw_r2d_round_rect(box, 5, 4, CARD_BOX);
       const char *m = sh[f].marks[r];
-      if (m[0]) {
-        cw_color c = m[0] == 'X' ? rgba(1.0f, 0.45f, 0.35f, 1) : m[0] == '/' ? rgba(0.5f, 0.85f, 1.0f, 1) : rgba(1, 1, 1, 0.92f);
-        text(m, bx + (BS - 4) * 0.5f, y + 5, 30, c, CW_ALIGN_CENTER);
-      }
+      if (m[0]) ink_text(m, bx + (BS - 4) * 0.5f, y + 5, 27, m[0] == 'X' ? MARK_X : m[0] == '/' ? MARK_SPARE : CARD_INK, CW_ALIGN_CENTER);
     }
     if (sh[f].total >= 0) {
       snprintf(b, sizeof b, "%d", sh[f].total);
-      text(b, x + fw * 0.5f, y + 44, 46, SNOW, CW_ALIGN_CENTER);
+      ink_text(b, x + fw * 0.5f, y + 38, 40, CARD_INK, CW_ALIGN_CENTER);
     }
   }
 }
 
 /* ── the aim ───────────────────────────────────────────────────────── */
+
+/* the hook's pull across the lane for a full curve (spin 1) at power p, px, at z: read off the simulation itself
+ * (tools/simcheck.c path 0 <power> 0.25, scaled up) for powers 0.3 to 1.0, at 16 points from the foul line to the head
+ * pin. The path is very nearly linear in the curve, so a curve c moves the ball c times as far. */
+static float hook_dx(float power, float z) {
+  static const float D[8][16] = {
+    { 0, 1, 1, 1, 1, 1, 1, 0, -1, -3, -6, -10, -15, -15, -15, -15 },        { 0, 1, 2, 2, 3, 3, 3, 2, 0, -3, -7, -14, -24, -38, -60, -92 },
+    { 0, 1, 3, 4, 5, 6, 6, 6, 4, 0, -6, -16, -30, -51, -85, -133 },        { 0, 1, 3, 6, 8, 10, 11, 10, 9, 4, -3, -14, -32, -59, -107, -175 },
+    { 0, 1, 3, 6, 9, 13, 15, 16, 14, 10, 2, -11, -32, -66, -118, -190 },   { 0, 2, 4, 6, 10, 14, 18, 20, 19, 15, 7, -7, -31, -65, -113, -180 },
+    { 0, 2, 4, 7, 10, 13, 16, 19, 19, 16, 7, -7, -29, -59, -98, -153 },    { 0, 1, 3, 5, 7, 9, 10, 9, 7, 1, -9, -25, -50, -85, -134, -203 },
+  };
+  float pi = CW_CLAMP((power - 0.3f) / 0.1f, 0, 6.999f), zi = CW_CLAMP((z - (BW_FOUL_Z + BW_BALL_R)) / (BW_PIN_ROW_Z - BW_FOUL_Z - BW_BALL_R) * 16 - 1, -1, 14.999f);
+  int p0 = (int)pi, z0 = (int)floorf(zi);
+  float pf = pi - (float)p0, zf = zi - (float)z0;
+  float a0 = z0 < 0 ? 0 : D[p0][z0], a1 = D[p0][z0 + 1], b0 = z0 < 0 ? 0 : D[p0 + 1][z0], b1 = D[p0 + 1][z0 + 1];
+  return (a0 + (a1 - a0) * zf) * (1 - pf) + (b0 + (b1 - b0) * zf) * pf;
+}
 
 static void aim_arrow(void) {
   const bw_shot *s = &G.shot;
@@ -183,28 +231,31 @@ static void aim_arrow(void) {
   float bx, by, bz;
   bw_sim_ball_pos(&G.sim, &bx, &by, &bz);
   bz = BW_FOUL_Z + BW_BALL_R;
-  /* where the ball will go: a dotted line of little lights down the lane (straight, or bending the meter's way) */
+  /* where the ball will go: a dotted line of little lights down the lane to the rack, straight along the line, and once
+   * the curve meter runs bending the way (and as far) the meter would curve it now */
   {
-    float len = st->helper ? BW_PIN_ROW_Z - bz : 1500;
-    int n = st->helper ? 30 : 18;
+    float len = BW_PIN_ROW_Z - bz;
+    float curve = !st->helper && s->power_set ? live_spin * BW_CURVE_MAX : 0;
+    const int n = 32;
     for (int i = 1; i <= n; i++) {
       float f = (float)i / (float)n, dz = f * len;
-      float dx = sinf(s->aim) * dz / fmaxf(0.2f, cosf(s->aim)) * cosf(s->aim) - (s->power_set ? live_spin : 0) * 190 * f * f;
-      float x = bx + dx;
+      float x = bx + tanf(s->aim) * dz + curve * hook_dx(frac, bz + dz);
       if (st->helper) x = CW_CLAMP(x, -BW_LANE_W * 0.5f + BW_BALL_R, BW_LANE_W * 0.5f - BW_BALL_R);
       cw_vec2 q = to_screen(x, 4, bz + dz);
-      float a = (0.85f - 0.4f * f) * (0.75f + 0.25f * sinf(T * 6 - (float)i * 0.5f));
-      cw_r2d_circle(q, 7 - 2.5f * f, 12, rgba(1, 0.92f, 0.55f, a));
+      float a = (0.9f - 0.35f * f) * (0.75f + 0.25f * sinf(T * 6 - (float)i * 0.5f));
+      cw_r2d_circle(q, 7.5f - 3.5f * f, 12, rgba(1, 0.92f, 0.55f, a));
     }
   }
   if (frac < 0.001f) return;
-  cw_vec2 bp = to_screen(bx, BW_BALL_R, bz);
-  float back = frac * BW_PULL_WORLD;
-  cw_vec2 pp = to_screen(bx - sinf(s->aim) * back, BW_BALL_R, bz - cosf(s->aim) * back);
+  /* the power: an arrow from the front of the ball up the line, longer and redder the harder the throw (seen from
+   * behind the bowler, a pull drawn back toward the camera would leave the picture) */
+  float r0 = BW_BALL_R + 300, r1 = r0 + 120 + frac * 800;
+  cw_vec2 pp = to_screen(bx + sinf(s->aim) * r0, 6, bz + cosf(s->aim) * r0);
+  cw_vec2 bp = to_screen(bx + sinf(s->aim) * r1, 6, bz + cosf(s->aim) * r1);
   float ux = bp.x - pp.x, uy = bp.y - pp.y, ul = sqrtf(ux * ux + uy * uy);
   if (ul < 1) return;
   ux /= ul, uy /= ul;
-  float nx = -uy, ny = ux, head = fminf(ul * 0.34f, 78), hw = 30, sw = 13;
+  float nx = -uy, ny = ux, head = fminf(ul * 0.4f, 60), hw = 24, sw = 9;
   cw_vec2 j = cw_v2(bp.x - ux * head, bp.y - uy * head);
   cw_color c = rgba(1, 0.95f - 0.65f * frac, 0.75f - 0.7f * frac, s->power_set ? 0.95f : 0.88f);
   cw_vec2 shaft[4] = { cw_v2(pp.x + nx * sw, pp.y + ny * sw), cw_v2(j.x + nx * sw, j.y + ny * sw), cw_v2(j.x - nx * sw, j.y - ny * sw), cw_v2(pp.x - nx * sw, pp.y - ny * sw) };
@@ -215,32 +266,35 @@ static void aim_arrow(void) {
   cw_r2d_polygon_lines(tip, 3, 3, rgba(0, 0, 0, 0.55f));
 }
 
-static void hook_arrow(float cx, float cy, float len, float vdir, cw_color c) {
-  const int N = 18;
-  cw_vec2 prev = cw_v2(cx, cy);
+/* the ball's path as the bowler sees it from behind: up the lane from (cx, cy + ht / 2), bending side (-1 left, 1 right,
+ * 0 straight) by the end */
+static void hook_arrow(float cx, float cy, float ht, float side, cw_color c) {
+  const int N = 16;
+  float w = ht * 0.75f;
+  cw_vec2 prev = cw_v2(cx - side * w * 0.3f, cy + ht * 0.5f);
   for (int i = 1; i <= N; i++) {
     float t = (float)i / N;
-    cw_vec2 p = cw_v2(cx + t * len, cy - vdir * powf(t, 2.6f) * len * 0.46f);
-    cw_r2d_line(prev, p, 5 + t * 6, rgba(c.r, c.g, c.b, 0.42f + t * 0.55f));
+    cw_vec2 p = cw_v2(cx - side * w * 0.3f + side * powf(t, 2.4f) * w, cy + ht * 0.5f - t * ht);
+    cw_r2d_line(prev, p, 4 + t * 4, rgba(c.r, c.g, c.b, 0.5f + t * 0.5f));
     prev = p;
   }
   float t = 1 - 1.0f / N;
-  cw_vec2 b = cw_v2(cx + t * len, cy - vdir * powf(t, 2.6f) * len * 0.46f);
-  float a = atan2f(prev.y - b.y, prev.x - b.x), s = 26;
-  cw_vec2 tri[3] = { cw_v2(prev.x + cosf(a) * s * 0.6f, prev.y + sinf(a) * s * 0.6f), cw_v2(prev.x + cosf(a + 2.5f) * s, prev.y + sinf(a + 2.5f) * s),
-                     cw_v2(prev.x + cosf(a - 2.5f) * s, prev.y + sinf(a - 2.5f) * s) };
+  cw_vec2 b = cw_v2(cx - side * w * 0.3f + side * powf(t, 2.4f) * w, cy + ht * 0.5f - t * ht);
+  float an = atan2f(prev.y - b.y, prev.x - b.x), s = 18;
+  cw_vec2 tri[3] = { cw_v2(prev.x + cosf(an) * s * 0.7f, prev.y + sinf(an) * s * 0.7f), cw_v2(prev.x + cosf(an + 2.5f) * s, prev.y + sinf(an + 2.5f) * s),
+                     cw_v2(prev.x + cosf(an - 2.5f) * s, prev.y + sinf(an - 2.5f) * s) };
   cw_r2d_polygon(tri, 3, c);
 }
 
 static void curve_meter(void) {
   const bw_shot *s = &G.shot;
-  const float W = 1000, X = (1920 - W) * 0.5f, Y = 900, H = 120;
+  const float W = 900, X = (1920 - W) * 0.5f, Y = 990, H = 62;
   const cw_color HL = { 0.55f, 0.85f, 1.0f, 1 }, HR = { 1.0f, 0.62f, 0.45f, 1 };
-  cw_r2d_round_rect(cw_rect_make(X - 26, Y - 60, W + 52, H + 84), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.9f));
+  cw_r2d_round_rect(cw_rect_make(X - 22, Y - 52, W + 44, H + 66), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.88f));
   int up = G.match.up;
-  if (G.seat[up].kind == SEAT_CPU) text("Curve!", 960, Y - 54, 34, QUIET, CW_ALIGN_CENTER);
-  else if (cw_prompt_device_of(up) == CW_PROMPT_TOUCH) text("Tap: curve!", 960, Y - 54, 34, QUIET, CW_ALIGN_CENTER);
-  else prompt("{throw}: curve and roll", up, cw_v2(960, Y - 56), 34, QUIET, CW_ALIGN_CENTER);
+  if (G.seat[up].kind == SEAT_CPU) text("Curve!", 960, Y - 48, 30, QUIET, CW_ALIGN_CENTER);
+  else if (cw_prompt_device_of(up) == CW_PROMPT_TOUCH) text("Tap: curve!", 960, Y - 48, 30, QUIET, CW_ALIGN_CENTER);
+  else prompt("{throw}: curve and roll", up, cw_v2(960, Y - 50), 30, QUIET, CW_ALIGN_CENTER);
   const int SEG = 40;
   for (int i = 0; i < SEG; i++) {
     float t = (float)i / (SEG - 1) * 2 - 1, k = fabsf(t);
@@ -250,15 +304,40 @@ static void curve_meter(void) {
   float dw = W * BW_SPIN_DEAD;
   cw_r2d_rect(cw_rect_make(X + W * 0.5f - dw, Y, dw * 2, H), rgba(0.82f, 0.84f, 0.90f, 0.22f));
   cw_r2d_rect_lines(cw_rect_make(X + W * 0.5f - dw, Y, dw * 2, H), 2, rgba(1, 1, 1, 0.3f));
-  hook_arrow(X + W * 0.5f - dw - 30 - 170, Y + H * 0.5f + 30, 170, -1, HL);
-  hook_arrow(X + W * 0.5f + dw + 30, Y + H * 0.5f - 30, 170, 1, HR);
-  /* straight: an arrow with no bend */
-  cw_r2d_line(cw_v2(960 - 60, Y + H * 0.5f), cw_v2(960 + 50, Y + H * 0.5f), 9, rgba(1, 1, 1, 0.85f));
-  cw_vec2 tri[3] = { cw_v2(960 + 72, Y + H * 0.5f), cw_v2(960 + 44, Y + H * 0.5f - 18), cw_v2(960 + 44, Y + H * 0.5f + 18) };
-  cw_r2d_polygon(tri, 3, rgba(1, 1, 1, 0.85f));
+  /* the ends curve that way, the middle rolls straight: small paths up the lane, as the ball will go */
+  for (int k = 0; k < 3; k++) {
+    float x = X + W * (0.12f + 0.12f * (float)k);
+    hook_arrow(x, Y + H * 0.5f, H - 14, -1, HL);
+    hook_arrow(X + W - (x - X), Y + H * 0.5f, H - 14, 1, HR);
+  }
+  hook_arrow(960, Y + H * 0.5f, H - 14, 0, rgba(1, 1, 1, 0.9f));
   float mx = X + (s->spin_pos * 0.5f + 0.5f) * W;
   cw_r2d_rect(cw_rect_make(mx - 30, Y - 16, 60, H + 32), rgba(1, 1, 1, 0.18f));
   cw_r2d_rect(cw_rect_make(mx - 14, Y - 12, 28, H + 24), s->spin_set ? GOLD : rgba(1, 1, 1, 1));
+}
+
+/* a computer bowler's ball: the first person at the table may hurry it along (a fast-forward sign while it does) */
+static void hurry_line(void) {
+  int up = G.match.up, who = -1;
+  if (G.seat[up].kind != SEAT_CPU || G.state == ST_DONE || G.state == ST_SETUP) return;
+  for (int p = 0; p < G.players && who < 0; p++)
+    if (G.seat[p].kind != SEAT_CPU) who = p;
+  if (who < 0) return;
+  const float y = 1004;
+  if (G.ff) {
+    cw_r2d_round_rect(cw_rect_make(960 - 70, y - 12, 140, 66), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.8f));
+    for (int k = 0; k < 2; k++) {
+      float x = 930 + (float)k * 34;
+      cw_vec2 tri[3] = { cw_v2(x, y + 4), cw_v2(x + 30, y + 21), cw_v2(x, y + 38) };
+      cw_r2d_polygon(tri, 3, rgba(1, 0.92f, 0.55f, 0.95f));
+    }
+    return;
+  }
+  if (cw_prompt_device_of(who) == CW_PROMPT_TOUCH) return;
+  const char *line = "{throw}: faster";
+  cw_vec2 sz = cw_prompt_text_size(font, line, who, 36);
+  cw_r2d_round_rect(cw_rect_make(960 - (sz.x + 70) * 0.5f, y - 10, sz.x + 70, 62), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.75f));
+  prompt(line, who, cw_v2(960, y), 36, QUIET, CW_ALIGN_CENTER);
 }
 
 static void help_line(void) {
@@ -364,14 +443,25 @@ static void setup_card(void) {
 /* ── the results ───────────────────────────────────────────────────── */
 
 static void results(void) {
-  float a = fminf(1, G.state_t / 0.4f);
+  float a = fminf(1, G.state_t / 0.6f);
   a = a * a * (3 - 2 * a);
   if (a <= 0.01f) return;
   static const char *const AWARD[5] = { "Top score!", "Star catcher!", "Strike star!", "Spare hero!", "Super bowler!" };
   int n = G.players;
-  float h = 150, top = 540 - ((float)n * h) * 0.5f - 40;
-  cw_r2d_round_rect(cw_rect_make(380, top - 90, 1160, (float)n * h + 200), 34, 8, rgba(0.04f, 0.07f, 0.12f, 0.94f * a));
-  text("Great game!", 960, top - 76, 66, rgba(GOLD.r, GOLD.g, GOLD.b, a), CW_ALIGN_CENTER);
+  /* the card at the left, the elves cheering under the winner's ornament to its right; it slides in from the left */
+  const float W = 700, RH = 132, X = 60 - (1 - a) * 120;
+  /* the prompt follows the first person at the table; a game of computer bowlers alone (a demo) has nobody to ask */
+  int hp = -1;
+  for (int p = G.players - 1; p >= 0; p--)
+    if (G.seat[p].kind != SEAT_CPU) hp = p;
+  float h = 150 + (float)n * RH + (hp >= 0 ? 70 : 10), top = 540 - h * 0.5f + 20;
+  card(cw_rect_make(X, top, W, h), 30, a);
+  cw_r2d_round_rect(cw_rect_make(X + 18, top + 18, W - 36, 104), 22, 8, rgba(0.80f, 0.10f, 0.12f, a));
+  for (int k = 0; k < 9; k++) {
+    float sx = X + 50 + (float)k * 75, sy = top + 70 + 6 * sinf(T * 1.4f + (float)k);
+    if (k != 4) snowflake(sx, sy, 12, T * 0.3f + (float)k, rgba(1, 1, 1, 0.45f * a));
+  }
+  text_over("Great game!", X + W * 0.5f, top + 26, 70, rgba(GOLD.r, GOLD.g, GOLD.b, a));
   /* best first */
   int order[4] = { 0, 1, 2, 3 };
   for (int i = 0; i < n; i++)
@@ -379,27 +469,38 @@ static void results(void) {
       if (total_of(order[j]) > total_of(order[i])) { int t = order[i]; order[i] = order[j]; order[j] = t; }
   for (int i = 0; i < n; i++) {
     int p = order[i];
-    float y = top + 20 + (float)i * h;
+    float y = top + 140 + (float)i * RH;
+    /* each row arrives a moment after the one above it */
+    float ra = CW_CLAMP((G.state_t - 0.4f - 0.18f * (float)i) / 0.35f, 0, 1);
+    ra = ra * ra * (3 - 2 * ra) * a;
+    if (ra <= 0.01f) continue;
     bool win = (G.winner_mask >> p) & 1;
-    cw_r2d_round_rect(cw_rect_make(420, y, 1080, h - 16), 20, 6, win ? rgba(0.18f, 0.16f, 0.06f, 0.95f * a) : rgba(0.09f, 0.12f, 0.18f, 0.95f * a));
-    if (a > 0.6f) ornament(500, y + 70, 40, p);
+    cw_r2d_round_rect(cw_rect_make(X + 24, y, W - 48, RH - 14), 20, 6, win ? rgba(1.0f, 0.90f, 0.55f, ra) : rgba(CARD_BOX.r, CARD_BOX.g, CARD_BOX.b, ra));
+    ornament(X + 84, y + 62, 38, p);
     if (win) {
       /* a gold crown on the winner's ornament */
-      cw_vec2 cr[7] = { cw_v2(470, y + 24), cw_v2(470, y - 4), cw_v2(485, y + 12), cw_v2(500, y - 10), cw_v2(515, y + 12), cw_v2(530, y - 4), cw_v2(530, y + 24) };
-      cw_r2d_polygon(cr, 7, rgba(GOLD.r, GOLD.g, GOLD.b, a));
+      float cx = X + 84, cy = y + 8;
+      cw_vec2 cr[7] = { cw_v2(cx - 30, cy + 22), cw_v2(cx - 30, cy - 6), cw_v2(cx - 15, cy + 10), cw_v2(cx, cy - 12), cw_v2(cx + 15, cy + 10), cw_v2(cx + 30, cy - 6), cw_v2(cx + 30, cy + 22) };
+      cw_r2d_polygon(cr, 7, rgba(GOLD.r, GOLD.g, GOLD.b, ra));
+      cw_r2d_polygon_lines(cr, 7, 2, rgba(0.6f, 0.38f, 0.0f, ra));
     }
-    cw_color nc = ink(p);
-    nc.a = a;
-    text(seat_name(p), 570, y + 16, 54, nc, CW_ALIGN_LEFT);
-    text(AWARD[G.award[p] < 0 ? 4 : G.award[p]], 570, y + 76, 36, rgba(1, 1, 1, 0.9f * a), CW_ALIGN_LEFT);
-    for (int k = 0; k < G.seat[p].stars && k < 8; k++) star_shape(940 + (float)k * 34, y + 66, 15, 0, rgba(GOLD.r, GOLD.g, GOLD.b, a));
+    cw_color nc = deep(p);
+    nc.a = ra;
+    ink_text(seat_name(p), X + 144, y + 10, 50, nc, CW_ALIGN_LEFT);
+    ink_text(AWARD[G.award[p] < 0 ? 4 : G.award[p]], X + 146, y + 66, 32, rgba(CARD_INK.r, CARD_INK.g, CARD_INK.b, 0.85f * ra), CW_ALIGN_LEFT);
+    for (int k = 0; k < G.seat[p].stars && k < 6; k++) {
+      star_shape(X + 380 + (float)k * 30, y + 82, 13, 0, rgba(GOLD.r, GOLD.g, GOLD.b, ra));
+      star_lines(X + 380 + (float)k * 30, y + 82, 13);
+    }
     char b[16];
     snprintf(b, sizeof b, "%d", total_of(p));
-    text(b, 1460, y + 22, 84, rgba(1, 1, 1, a), CW_ALIGN_RIGHT);
+    ink_text(b, X + W - 46, y + 16, 80, rgba(CARD_INK.r, CARD_INK.g, CARD_INK.b, ra), CW_ALIGN_RIGHT);
   }
-  if (G.state_t > 1.2f) {
-    int hp = -1;
-    prompt("{throw}: play again    {ui_back}: setup", hp, cw_v2(960, top + (float)n * h + 50), 38, QUIET, CW_ALIGN_CENTER);
+  if (G.state_t > 1.2f && hp >= 0) {
+    const char *line = "{throw}: play again    {ui_back}: setup";
+    cw_vec2 sz = cw_prompt_text_size(font, line, hp, 34);
+    cw_r2d_round_rect(cw_rect_make(X + W * 0.5f - sz.x * 0.5f - 30, top + h - 66, sz.x + 60, 56), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.88f * a));
+    prompt(line, hp, cw_v2(X + W * 0.5f, top + h - 60), 34, QUIET, CW_ALIGN_CENTER);
   }
 }
 
@@ -429,11 +530,30 @@ void hud_burst(int kind) {
 }
 void hud_tick(float dt) {
   T += dt;
+  /* the results: confetti falls from the top of the screen the whole time, a few pieces a frame */
+  if (G.state == ST_DONE && G.state_t > 0.3f) {
+    static const cw_color CONF[6] = { { 0.95f, 0.2f, 0.22f, 1 }, { 0.25f, 0.8f, 0.35f, 1 }, { 0.98f, 0.8f, 0.3f, 1 }, { 0.35f, 0.6f, 1, 1 }, { 1, 1, 1, 1 }, { 0.75f, 0.4f, 1, 1 } };
+    static float acc;
+    for (acc += dt * 26; acc >= 1 && G.nfx < NFX; acc -= 1) {
+      fx *f = &G.fx[G.nfx++];
+      f->x = rnd() * 1920, f->y = -20 - rnd() * 40;
+      f->vx = (rnd() - 0.5f) * 30, f->vy = 110 + 90 * rnd();
+      f->life = 14, f->age = 0, f->kind = 3;
+      f->size = 7 + 6 * rnd(), f->rot = rnd() * 6.28f, f->spin = (rnd() - 0.5f) * 5;
+      f->c = CONF[G.nfx % 6];
+    }
+  }
   for (int i = 0; i < G.nfx;) {
     fx *f = &G.fx[i];
     f->age += dt;
-    if (f->age >= f->life) { G.fx[i] = G.fx[--G.nfx]; continue; }
+    if (f->age >= f->life || f->y > 1140) { G.fx[i] = G.fx[--G.nfx]; continue; }
     f->x += f->vx * dt, f->y += f->vy * dt, f->rot += f->spin * dt;
+    if (f->kind == 3) {
+      /* the results' confetti: it drifts down, swaying, at its own pace */
+      f->x += sinf(T * 1.7f + f->size * 3) * 40 * dt;
+      i++;
+      continue;
+    }
     f->vy += (f->kind == 1 ? 380 : 240) * dt;
     float drag = f->kind == 1 ? 2.2f : 1.4f;
     f->vx *= 1 - dt * drag, f->vy *= 1 - dt * drag * 0.6f;
@@ -445,12 +565,13 @@ static void particles(void) {
     const fx *f = &G.fx[i];
     float k = f->age / f->life;
     /* swell in over the first tenth, fade over the last half */
-    float a = fminf(1, k / 0.1f) * fminf(1, (1 - k) / 0.5f);
+    float a = f->kind == 3 ? fminf(1, f->age / 0.6f) : fminf(1, k / 0.1f) * fminf(1, (1 - k) / 0.5f);
     cw_color c = f->c;
     c.a *= a;
     if (f->kind == 0) snowflake(f->x, f->y, f->size, f->rot, c);
     else if (f->kind == 2) star_shape(f->x, f->y, f->size, f->rot, c);
     else {
+      /* confetti: a little paper rectangle turning over (its width changes smoothly; its brightness does not) */
       float ca = cosf(f->rot), sa = sinf(f->rot), w = f->size, h = f->size * 0.5f * (0.4f + 0.6f * fabsf(sinf(f->rot * 1.7f)));
       cw_vec2 q[4] = { cw_v2(f->x + ca * w - sa * h, f->y + sa * w + ca * h), cw_v2(f->x - ca * w - sa * h, f->y - sa * w + ca * h),
                        cw_v2(f->x - ca * w + sa * h, f->y - sa * w - ca * h), cw_v2(f->x + ca * w + sa * h, f->y + sa * w - ca * h) };
@@ -479,10 +600,12 @@ void hud_draw(void) {
   dizzy();
   if (G.state == ST_AIM && G.seat[G.match.up].kind != SEAT_CPU) aim_arrow();
   if (G.state == ST_AIM && G.seat[G.match.up].kind == SEAT_CPU && G.shot.pull > 0) aim_arrow();
-  cards();
-  if (G.state != ST_DONE) sheet(G.match.up, 140);
+  if (G.state != ST_DONE) cards();
+  /* the bowler's sheet: on their turn card and for the count; while they aim the rack has the top of the screen */
+  if (G.state == ST_TURN || G.state == ST_ROLL) sheet(G.match.up, 124);
   if (G.state == ST_AIM && G.shot.power_set && !G.seat[G.match.up].helper) curve_meter();
   help_line();
+  hurry_line();
   if (G.turn_card && (G.state == ST_TURN || (G.state == ST_AIM && G.state_t < 0.3f))) turn_card();
   particles();
   if (G.msg_t > 0) {
@@ -507,7 +630,7 @@ void hud_page(cw_vec2 canvas) {
     "Bumpers keep the ball out of the gutters.",
     "No bumpers? Then {pull_back} draws the ball back for power,",
     "{step_left|step_right} steps across, and a meter sets the curve.",
-    "Knock down the elf in the gold star hat to win a star.",
+    "The gold star hat hops along the back: knock it down for a star!",
     "All ten in one ball: a STRIKE! In two: a SPARE!",
   };
   for (int i = 0; i < 6; i++) {

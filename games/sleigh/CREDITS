@@ -1,0 +1,10 @@
+Starlight Sleigh (codename sleigh)
+
+Code, rules, models, songs and sounds: made for this game (MIT, the repository's LICENSE).
+  - Models: built by tools/blender/models.py in Blender (headless); nothing imported.
+  - Songs: our own arrangements, synthesised in src/audio.c, of two traditional carols in the public domain.
+  - Sounds: synthesised in src/audio.c.
+
+Font: Fredoka Bold, Copyright 2016 The Fredoka Project Authors, SIL Open Font License 1.1 (assets/fonts/Fredoka-OFL.txt).
+Flash meter (src/flash_meter.c): from the cartwheel starter, Copyright 2026 Luis Montes, MIT.
+Engine: cartwheel-engine, MIT (its NOTICE lists its own dependencies).

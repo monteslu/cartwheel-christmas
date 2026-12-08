@@ -31,6 +31,7 @@ typedef struct elf {
   float yaw, seed;
   int mode, eyes_now, mouth_now;
   float mode_t, blink_t, wave_t, wave_delay, say_cool;
+  float star_pop;  /* the star hat just landed on it: a little hop */
   spring arm_up[2], arm_fwd[2], tip_x, tip_z, squash, brow;
   t3_vec3 prev_pos, prev_vel;
   bool said_whee, said_giggle, was_down, shown;
@@ -46,6 +47,7 @@ static struct {
   int star;
   int cheers, voices, eeks, whees, giggles;
   float crowd_t, crowd_kind;
+  bool party;      /* the results: every elf cheers */
   float t, raise;
   bool face_set;
   float face_x, face_z;      /* the launcher art's camera: the rack turns to face it (px) */
@@ -265,6 +267,23 @@ static void rack_elf(const bw_sim *s, int i, float dt) {
     e->blink_t -= dt;
     if (e->blink_t < 0) eyes = EYES_HAPPY;
     if (e->blink_t < -0.13f) e->blink_t = 2 + 3 * hash01(e->seed + E.t);
+    if (E.party) {
+      /* the results: jumping and cheering, both arms up, each elf on its own beat */
+      float t = E.t * 7.5f + e->seed * 6.2831853f;
+      pos.y += fabsf(sinf(t)) * VW(30);
+      up_t[0] = up_t[1] = 2.7f + 0.25f * sinf(t * 1.6f);
+      eyes = EYES_HAPPY, mouth = MOUTH_OPEN, brow_t = 1.0f;
+      squash_t = 0.07f * cosf(t * 2);
+      break;
+    }
+    if (e->star_pop > 0) {
+      /* the star hat lands on it: a hop and a grin */
+      e->star_pop = fmaxf(0, e->star_pop - dt);
+      float k = 1 - e->star_pop / 0.4f;
+      pos.y += sinf(k * 3.14159265f) * VW(22);
+      up_t[0] = up_t[1] = 1.8f * sinf(k * 3.14159265f);
+      eyes = EYES_HAPPY, mouth = MOUTH_OPEN;
+    }
     if (e->wave_t > 0) {
       e->wave_t -= dt;
       if (e->wave_t < 1.6f) {
@@ -336,13 +355,13 @@ static void rack_elf(const bw_sim *s, int i, float dt) {
 static const float CROWD_AT[ELVES_CROWD][2] = { { 400, 2560 }, { 520, 2700 }, { 390, 2860 }, { 560, 2420 }, { 640, 2600 } };
 static void crowd_elf(int i, float dt) {
   elf *e = &E.crowd[i];
-  float t = E.t + e->seed * 3, k = E.crowd_t > 0 ? E.crowd_kind : -9;
+  float t = E.t + e->seed * 3, k = E.party ? 2 : E.crowd_t > 0 ? E.crowd_kind : -9;
   float up_t[2] = { 0.25f, 0.25f }, fwd_t[2] = { 0.5f, 0.5f }, squash_t = 0.02f * sinf(t * 3.4f), brow_t = 0, hop = 0;
   int eyes = EYES_OPEN, mouth = MOUTH_SMILE;
   e->blink_t -= dt;
   if (e->blink_t < 0) eyes = EYES_HAPPY;
   if (e->blink_t < -0.13f) e->blink_t = 2 + 3 * hash01(e->seed + E.t);
-  float late = E.crowd_t - e->seed * 0.25f; /* each starts a moment after the last */
+  float late = E.party ? E.t + e->seed : E.crowd_t - e->seed * 0.25f; /* each starts a moment after the last */
   if (k >= 1 && late > 0) {
     /* a strike: jumping and cheering, both arms up; a spare: a hop and a cheer */
     float rate = k >= 2 ? 8.5f : 7.0f;
@@ -389,9 +408,9 @@ void elves_init(cw_node parent) {
   E.shine = plain(0xffffff, 0.4f, 0, false);
   E.shine->emissive = (t3_color){ 1, 1, 1 }, E.shine->emissive_intensity = 0.8f;
   E.mouth = plain(0xffffff, 0.45f, 0, true);
-  /* the rack faces the bowler and the camera (which looks across from the bowler's left): +z of the model turned
-   * toward -z and a little -x, each elf a touch differently */
-  float base = atan2f(-1.0f, -0.3f);
+  /* the rack faces the bowler and the camera behind them: +z of the model turned toward -z and a touch toward the
+   * rack camera on the bowler's left, each elf a little differently */
+  float base = atan2f(-0.15f, -1.0f);
   for (int i = 0; i < 10; i++) {
     char n[16];
     snprintf(n, sizeof n, "Elf%d", i);
@@ -443,6 +462,12 @@ void elves_ball(void) {
 }
 
 int elves_star(void) { return E.star; }
+void elves_set_star(int star) {
+  if (star == E.star) return;
+  E.star = star;
+  if (star >= 0 && star < 10) E.rack[star].star_pop = 0.4f;
+}
+void elves_party(bool on) { E.party = on; }
 int elves_mood(int i) { return i >= 0 && i < 10 ? E.rack[i].mode : 0; }
 int elves_cheers(void) { return E.cheers; }
 int elves_voices(void) { return E.voices; }
