@@ -1,0 +1,24 @@
+; snowball project settings
+name = "Snowpal Scramble"
+app = snowball
+main_scene = scenes/main.cwscene
+app_id = org.cartwheel.snowball
+; walk: the left stick or the d-pad
+input.move_left = pad:left, axis:lx-
+input.move_right = pad:right, axis:lx+
+input.move_up = pad:up, axis:ly-
+input.move_down = pad:down, axis:ly+
+; aim exactly (optional): the right stick; without it the ring picks the nearest snowman ahead
+input.aim_left = axis:rx-
+input.aim_right = axis:rx+
+input.aim_up = axis:ry-
+input.aim_down = axis:ry+
+; tap to throw, hold for a big snowball
+input.throw = pad:south, pad:rshoulder, axis:rt+@0.5
+; a slide out of the way
+input.slide = pad:east, pad:lshoulder, axis:lt+@0.5
+; the ready card: big or small aim help
+input.help = pad:north
+render.width = 1920
+render.height = 1080
+render.vsync = true

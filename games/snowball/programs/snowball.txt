@@ -1,0 +1,41 @@
+
+# extend: ../shaders/sparkle.mjs
+# surveyed (tools/programs.mjs): 14 state(s) the runs drew
+depth+instbig+xplain
+depth+xplain
+physical+map+vcol+rep+nmap+shadow+senv+sheen+l2201+s100+xplain
+physical+vcol+nmap+shadow+senv+sheen+l2201+s100+xplain
+physical+vcol+shadow+senv+cc+l2201+s100+xplain
+standard+map+rep+instbig+shadow+senv+l2201+s100+xplain
+standard+map+rep+instbig+shadow+senv+atest+ds+l2201+s100+xplain
+standard+trans+instbig+shadow+senv+l2201+s100+xplain
+physical+map+vcol+rep+nmap+shadow+senv+sheen+l2201+s100
+physical+vcol+nmap+shadow+senv+sheen+l2201+s100
+physical+vcol+shadow+senv+cc+l2201+s100
+standard+map+rep+instbig+shadow+senv+l2201+s100
+standard+map+rep+instbig+shadow+senv+atest+ds+l2201+s100
+standard+trans+instbig+shadow+senv+l2201+s100
+# surveyed (tools/programs.mjs): 14 state(s) the runs drew
+depth+xplain_sparkle
+physical+vcol+nmap+shadow+senv+sheen+l2201+s100+xplain_sparkle
+physical+vcol+shadow+senv+l2201+s100+xplain
+physical+map+vcol+rep+nmap+shadow+senv+cc+l2201+s100+xplain
+physical+vcol+shadow+senv+sheen+l2201+s100+xplain
+physical+map+vcol+rep+nmap+shadow+senv+sheen+l2201+s100+xplain_sparkle
+standard+trans+shadow+senv+l2201+s100+xplain
+depth+xsparkle
+physical+vcol+nmap+shadow+senv+sheen+l2201+s100+xsparkle
+physical+vcol+shadow+senv+l2201+s100
+physical+map+vcol+rep+nmap+shadow+senv+cc+l2201+s100
+physical+vcol+shadow+senv+sheen+l2201+s100
+physical+map+vcol+rep+nmap+shadow+senv+sheen+l2201+s100+xsparkle
+standard+trans+shadow+senv+l2201+s100
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+depth
+depth+instbig
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+map+rep+shadow+senv+atest+ds+l2201+s100
+standard+map+rep+shadow+senv+l2201+s100
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+rep+shadow+senv+atest+ds+l2201+s100+xplain
+standard+map+rep+shadow+senv+l2201+s100+xplain

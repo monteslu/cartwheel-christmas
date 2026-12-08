@@ -1,0 +1,64 @@
+[scene format=1]
+
+; snowball's yard: the camera, a warm afternoon sun, a cool sky fill, the sky and the post stack. The yard itself,
+; its dressing and the snowmen are built in code (src/world.c) under Level.
+[node name="Level" type="Node3D"]
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(0, 11.6, 11.4)
+fov = 45
+near = 0.5
+far = 120
+
+[node name="Sky" parent="." type="ProceduralSky"]
+sun = "../Sun"
+time_of_day = 13.2
+latitude = 45
+declination = -20
+north = 20
+sun_energy = 5.5
+sky_energy = 1
+mie = 0.8
+sun_disk_intensity = 1
+ground_color = color(0.8, 0.86, 0.95, 1)
+env_update_angle = 2
+
+; the key: a warm low sun from the front left, soft shadows over the yard
+[node name="Sun" parent="." type="DirectionalLight3D"]
+color = color(1, 0.86, 0.68, 1)
+energy = 4.6
+shadow = true
+shadow_size = 4096
+shadow_extent = 16
+shadow_far = 80
+shadow_bias = -0.0004
+shadow_normal_bias = 0.03
+
+; the fill: cool blue sky light from the other side, no shadow
+[node name="Fill" parent="." type="DirectionalLight3D"]
+rotation = vec3(-0.9, 2.6, 0)
+color = color(0.55, 0.7, 1, 1)
+energy = 0.9
+
+[node name="Env" parent="." type="WorldEnvironment"]
+background = color(0.45, 0.62, 0.9, 1)
+ambient_color = color(0.75, 0.85, 1, 1)
+ambient_energy = 0.12
+sky_color = color(0.6, 0.75, 1, 1)
+ground_color = color(0.9, 0.92, 1, 1)
+hemi_energy = 0.55
+
+[node name="Post" parent="." type="PostProcess"]
+tonemap = NEUTRAL
+exposure = 1.0
+bloom = true
+bloom_intensity = 0.05
+bloom_threshold = 1.3
+bloom_knee = 0.6
+ssao = true
+ssao_radius = 0.5
+ssao_intensity = 0.8
+aa = SMAA
+vignette = true
+vignette_intensity = 0.2
+vignette_smoothness = 0.6

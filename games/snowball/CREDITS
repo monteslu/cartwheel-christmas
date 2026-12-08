@@ -1,0 +1,24 @@
+Snowpal Scramble (codename snowball): credits
+
+Made for this game, in code committed beside it: the rules, the computer snowmen, every snowman, hat, scarf, mitten,
+carrot, brick, gift, star, fence, lamp, sled and cottage (src/models.c, built with src/mesh.c), the knit texture
+(src/models.c), the yard (src/world.c), the sounds and the music (tools/make-audio.mjs: synthesized; the two tunes are
+original).
+
+From cartwheel-examples (the racer game), each with its licence:
+
+  Fir trees (assets/models/fir.glb): generated with EZ-Tree by Daniel Greenheck, MIT licence; bark ambientCG Bark001
+    and fir sprays from Poly Haven "Fir Tree 01", both CC0 1.0. Full notice: assets/models/fir-LICENSE.txt.
+  Snow and ice textures (assets/textures/snow_*.png, ice_*.png): ambientCG Snow010A, Snow008A, Snow006 and Ice002,
+    CC0 1.0 (https://docs.ambientcg.com/license/).
+
+Fonts (from github.com/google/fonts; each licence ships beside its font in assets/fonts/):
+
+  Titan One (Regular): titles, numbers and banners.
+    Copyright (c) 2011, Rodrigo Fuenzalida, with Reserved Font Name Titan.
+    SIL Open Font License 1.1 (assets/fonts/TitanOne-OFL.txt).
+  Fredoka (SemiBold, Bold): HUD and menu text.
+    Copyright 2016 The Fredoka Project Authors.
+    SIL Open Font License 1.1 (assets/fonts/Fredoka-OFL.txt).
+
+Engine: cartwheel-engine and three.c (MIT).

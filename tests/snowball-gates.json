@@ -1,0 +1,18 @@
+[
+  {
+    "name": "snowball-cpu-round",
+    "app": "snowball_auto",
+    "frames": 2700,
+    "env": { "SNOWBALL_SEATS": "c1,c0,c2,c1", "SNOWBALL_ROUND": "30", "SNOWBALL_SEED": "7" },
+    "controlEnv": { "SNOWBALL_SEATS": "c1,c0,c2,c1", "SNOWBALL_ROUND": "30", "SNOWBALL_SEED": "8" },
+    "maxGt16": 0.03,
+    "fields": ["game.rounds", "game.state", "player.stars", "player.hits", "player.award", "game.hash"],
+    "expect": { "game.rounds": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": { "hosts": ["native", "romdev"] },
+    "note": "A whole 30 second round of four computer snowmen (Normal, Easy, Hard, Normal) to its awards: every host must agree on the stars, the hits, the awards and the round's hash. The control is another seed: another round."
+  },
+  { "name": "snowball-newcomer", "script": "tests/snowball-newcomer.mjs", "note": "a newcomer plays a first round against three Easy snowmen with a pad alone, from the on-screen cues (romdev, GL and WebGPU); the control hides the cues and must score no hit" },
+  { "name": "snowball-flash", "script": "tests/snowball-flash.mjs", "note": "no flash or flicker over a busy round, the storm and the awards (WCAG 2.3.1 / Harding, romdev, GL and WebGPU); the control, an 8 Hz strobe, must fail" },
+  { "name": "snowball-soak", "script": "tests/snowball-soak.mjs", "webgpu": false, "note": "round after round for 12000 frames: rounds end and start again, memory stays flat; the control, rounds too long to end, must show none ending" }
+]
