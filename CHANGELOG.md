@@ -8,6 +8,10 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   street opens and closes on a dressed park (lit bushes, lamps, snowmen, children, carollers, a bench and a sled);
   children stand whole in their yards and wave with a smooth arm; the title logo glows warm gold; a frame-time gate
   for four sleighs over the busiest street.
+- **Snowpal Scramble**: snowmen stay large on screen even when spread out (a closer widest view, a gentle hold that
+  keeps them near each other, edge markers for anyone out of frame); "Time!" and "Snow storm!" on solid ribbons; a
+  lighter storm fog with glowing rings; warm cottage windows; a compact how-to card that leaves the yard clear; packed
+  snow blocks for the forts and the podium.
 
 ## 0.5.0
 
