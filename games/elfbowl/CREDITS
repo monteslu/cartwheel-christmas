@@ -1,0 +1,26 @@
+elfbowl (Jingle Pins): credits and licences
+
+Code: this repository (MIT, see LICENSE). The rules, the throw, the hook, the pin action, the pinsetter and the alley
+are games-for-dad's bowling game (https://github.com/monteslu/games-for-dad, games/bowling, MIT, same author), itself a
+port of the same author's earlier Lua game; src/geo.c is from the pinball example (cartwheel examples, MIT, same
+author). The scoring is extended here to games of 5 frames and to matches of up to four bowlers.
+
+Models (assets/models/): the elf, the tree, the presents and the garland are sculpted from signed distance functions by
+tools/elf/make-elf.mjs and tools/elf/make-props.mjs in this repository; no third-party art is shipped. Those tools
+simplify their meshes with meshoptimizer's simplifier (tools/elf/meshopt_simplifier.module.js, MIT, copyright
+2016-2026 Arseny Kapoulkine, https://github.com/zeux/meshoptimizer, as shipped with three.js), which runs only when
+the models are made. The alley's boards, the ornaments' glass, the candy stripes, the floor, the rug and the night
+scene on the masking panel are painted by code (src/tex.c).
+
+Sounds (assets/sounds/): roll, pinhit, pinclack and gutter were synthesized for the original bowling game (MIT, same
+author). clack is from frozenjs/minigolf (MIT, Iced Development LLC, https://github.com/frozenjs/minigolf), which the
+original game reused. whee, eek, giggle, yay, aww, boing, hop, star, turn, jingle, strike and spare are synthesized by
+tools/make-audio.mjs in this repository.
+
+Music (assets/music/workshop.ogg): "Workshop", an original tune written and synthesized by tools/make-audio.mjs.
+
+Font: Atkinson Hyperlegible Bold (assets/fonts/AtkinsonBold.ttf), copyright 2020 Braille Institute of America, Inc.,
+SIL Open Font License 1.1 (assets/fonts/AtkinsonHyperlegible-OFL.txt). Chosen because it is designed for low-vision
+readers.
+
+The launcher art (art/) is made from the game's own frames through romdev by tools/make-art.sh.

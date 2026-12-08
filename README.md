@@ -34,6 +34,22 @@ Whoever has the most stars when the time is up wins, and every player gets an aw
 
 Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](games/snowball/CREDITS).
 
+### Jingle Pins (`elfbowl`)
+
+![Jingle Pins](docs/screenshots/elfbowl.jpg)
+
+Ten-pin bowling in the elves' workshop, where the pins are ten little elves. Roll a shiny glass ornament at them and
+they brace, tumble, giggle and hop back up while the pinsetter sweeps; knock down the elf in the gold star hat to win a
+star. One to four bowlers take turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats.
+
+- **Little ones**: bumpers (candy-cane rails rise out of the gutters) and an easy roll: aim, press, it rolls. On by
+  default.
+- **Grown-ups**: turn the bumpers off for the real game: step across the approach, draw the ball back for power, aim the
+  line and stop the curve meter to hook it into the pocket. Real pin action, real scoring.
+- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go).
+
+Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/elfbowl/CREDITS).
+
 
 ## License
 

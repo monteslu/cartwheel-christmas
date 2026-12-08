@@ -1,0 +1,12 @@
+; elfbowl's release builds: node <host sdk>/tools/cwexport.mjs --project games/elfbowl --preset <preset>
+name = "elfbowl"
+app = "elfbowl"
+title = "elfbowl"
+app_id = "org.cartwheel.elfbowl"
+export.linux-x64.platform = "linux-x64"
+export.linux-arm64.platform = "linux-arm64"
+export.windows-x64.platform = "windows-x64"
+export.macos-arm64.platform = "macos"
+export.android-arm64.platform = "android-arm64"
+# the manifest's controls: none, so the host draws no on-screen pad (touch plays the lane itself)
+controls = none
