@@ -32,7 +32,7 @@ void hud_toast(int racer, const char *text, uint32_t color) {
 
 static cw_color hexc(uint32_t h, float a) { return (cw_color){ ((h >> 16) & 255) / 255.0f, ((h >> 8) & 255) / 255.0f, (h & 255) / 255.0f, a }; }
 static void text(const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
-  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = { 0.05f, 0.08f, 0.18f, 0.9f } };
+  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = { 0.05f, 0.08f, 0.18f, 0.9f * c.a } }; /* the outline fades with the text */
   cw_text_metrics m = cw_font_measure(F, s, &st);
   float ox = al == CW_ALIGN_CENTER ? -m.width * 0.5f : al == CW_ALIGN_RIGHT ? -m.width : 0;
   cw_r2d_text(F, s, cw_v2(x + ox, y), &st);

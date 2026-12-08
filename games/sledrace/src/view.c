@@ -16,10 +16,12 @@ typedef struct {
   float f0, f1;
 } chase;
 static chase C[CAMS];
+static float d_cam[6];
 
 cw_node view_camera(int i) { return cam[i < 0 || i >= CAMS ? 0 : i]; }
 
 void view_init(void) {
+  cw_debug_f32_array("view.cam0", d_cam, 6);
   cw_node lv = world_level();
   for (int i = 0; i < CAMS; i++) {
     char nm[16];
@@ -108,6 +110,7 @@ void view_tick(const sim_race *R, int views, float dt) {
     float g = world_ground(c->p.x, c->p.z) + 0.8f;
     if (c->p.y < g) c->p.y = g;
     c->p1 = c->p, c->l1 = c->look, c->f1 = c->fov;
+    if (i == 0) d_cam[0] = c->p.x, d_cam[1] = c->p.y, d_cam[2] = c->p.z, d_cam[3] = eye.x, d_cam[4] = eye.y, d_cam[5] = eye.z;
   }
 }
 

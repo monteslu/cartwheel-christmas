@@ -435,40 +435,21 @@ function treeDress() {
 // ── the podium: three blocks of packed snow, gold, silver and bronze bands round their tops ──
 function podium() {
   const glb = glbOf();
-  const snow = new Mesh(), bands = [new Mesh(), new Mesh(), new Mesh()];
-  const B = [[0, 0.9], [-2.2, 0.6], [2.2, 0.4]];
+  const snow = new Mesh(), blocks = [new Mesh(), new Mesh(), new Mesh()], carpet = new Mesh(), stars = new Mesh();
+  const B = [[0, 1.2], [-2.2, 0.85], [2.2, 0.55]];
+  // three painted wooden blocks (gold, silver, bronze), a cap of snow on each, a star on the front of each
   B.forEach(([x, h], k) => {
-    snow.rbox([x, h / 2 - 0.2, 0], [1.05, h / 2 + 0.2, 0.9], 0.08, { seg: 28, rings: 16, us: 2, vs: 1 });
-    bands[k].rbox([x, h - 0.12, 0], [1.08, 0.08, 0.93], 0.04, { seg: 24, rings: 10 });
+    blocks[k].rbox([x, h / 2 - 0.25, 0], [1.05, h / 2 + 0.25, 0.85], 0.06, { seg: 28, rings: 16, us: 2, vs: 1 });
+    snow.rbox([x, h + 0.02, 0], [1.08, 0.06, 0.88], 0.05, { seg: 24, rings: 12 });
+    const pts = [];
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, rr = i % 2 ? 0.12 : 0.28; pts.push([x + Math.sin(a) * rr, h * 0.5 + Math.cos(a) * rr]); }
+    for (let i = 0; i < 10; i++) { const c = stars.vert([x, h * 0.5, 0.87], [0.5, 0.5], [0, 0, 1]), p = stars.vert([pts[i][0], pts[i][1], 0.87], [0, 0], [0, 0, 1]), q = stars.vert([pts[(i + 1) % 10][0], pts[(i + 1) % 10][1], 0.87], [1, 0], [0, 0, 1]); stars.tri(c, q, p); }
   });
-  const metal = (c) => glb.pbr("medal", TEX, "steel", { tint: lin(srgb(c)), rough: 0.35, metal: 1 });
-  write("podium", [[snow, glb.pbr("snow", TEX, "snowball", { rough: 1 })], [bands[0], metal(0xf0c040)], [bands[1], metal(0xc8ccd4)], [bands[2], metal(0xc88a50)]], glb);
-}
-// ── a far fir: tiers of drooping boughs with ragged rims, snow lying on each tier's top, a trunk. Drawn past
-// thirty metres from the course in place of the full fir (fir.glb), about 1/15 of its triangles ──
-function firLo() {
-  const glb = glbOf();
-  const needles = new Mesh(), snow = new Mesh(), trunk = new Mesh();
-  const H = 16.5, tiers = 7;
-  trunk.lathe([[0.35, -0.4], [0.3, 2.5], [0.12, H * 0.8], [0.0, H * 0.85]], 8, { vs: 4 });
-  for (let k = 0; k < tiers; k++) {
-    const t = k / tiers, y0 = 1.8 + t * (H - 3.2), h = (H - 1.8) / tiers * 1.7, r = 4.0 * (1 - t) * (1 - t * 0.25) + 0.5;
-    const rag = (a) => 1 + 0.12 * Math.sin(a * 9 + k) + 0.06 * Math.sin(a * 23 + k * 3);
-    needles.grid((u, v) => { const a = u * TAU, rr = r * rag(a) * (1 - v) + 0.05, droop = v < 0.25 ? -0.35 * (1 - v / 0.25) : 0; return [Math.sin(a) * rr, y0 + v * h + droop, Math.cos(a) * rr]; }, 18, 3, { us: 6, vs: 2, wrapU: true });
-    // the snow on top: the upper part of the tier, a hand above it, thinning to the rim
-    snow.grid((u, v) => { const a = u * TAU, vv = 0.12 + v * 0.8, rr = r * rag(a) * (1 - vv) * 0.98 + 0.05; return [Math.sin(a) * rr, y0 + vv * h + 0.06, Math.cos(a) * rr]; }, 18, 2, { us: 4, vs: 1, wrapU: true });
-  }
-  write('fir_lo', [[needles, glb.pbr('needles', TEX, 'needles', { rough: 1, normal: 1 })], [snow, glb.pbr('snow', TEX, 'snowball', { rough: 1 })], [trunk, glb.pbr('bark', TEX, 'bark', { rough: 1 })]], glb);
-}
-// ── a jump's flag: a slim pole with a pennant streaming from it, planted at each end of a ramp's lip ──
-function rampFlag() {
-  const glb = glbOf();
-  const pole = new Mesh(), cloth = new Mesh();
-  pole.lathe([[0.035, -0.4], [0.03, 2.6], [0.05, 2.62], [0.04, 2.7], [0.0, 2.72]], 10, { vs: 3 });
-  // the pennant: a long triangle with a gentle ripple, both faces
-  cloth.grid((u, v) => { const x = u * 1.1, half = 0.28 * (1 - u), y = 2.55 - 0.28 + v * 2 * half + (0.28 - half); return [x, y - u * 0.12, Math.sin(u * 7 + v) * 0.05 * u]; }, 16, 2, { us: 1, vs: 1 });
-  cloth.grid((u, v) => { const x = u * 1.1, half = 0.28 * (1 - u), y = 2.55 - 0.28 + v * 2 * half + (0.28 - half); return [x, y - u * 0.12, Math.sin(u * 7 + v) * 0.05 * u - 0.004]; }, 16, 2, { us: 1, vs: 1, flip: true });
-  write('ramp_flag', [[pole, glb.pbr('pole', TEX, 'steel', { tint: lin(srgb(0xf4f0e6)), rough: 0.5, metal: 0.2 })], [cloth, glb.pbr('pennant', TEX, 'felt', { tint: lin(srgb(0xe8202c)), rough: 1 })]], glb);
+  // a red carpet in front, a hand above the snow
+  carpet.rbox([0, 0.02, 2.2], [3.6, 0.03, 1.3], 0.02, { seg: 20, rings: 8, us: 4, vs: 2 });
+  const metal = (c, r = 0.35) => glb.pbr("medal", TEX, "steel", { tint: lin(srgb(c)), rough: r, metal: 1 });
+  write("podium", [[blocks[0], metal(0xf0c040)], [blocks[1], metal(0xc8ccd4)], [blocks[2], metal(0xc88a50)], [snow, glb.pbr("snow", TEX, "snowball", { rough: 1 })],
+    [carpet, glb.pbr("carpet", TEX, "felt", { tint: lin(srgb(0xc81828)), rough: 1 })], [stars, glb.pbr("star", TEX, "plastic", { tint: [1, 1, 1], rough: 0.4 })]], glb);
 }
 function L_rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 

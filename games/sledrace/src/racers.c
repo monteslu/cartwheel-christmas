@@ -176,7 +176,7 @@ static float podium_t;
 void racers_podium(bool on) { podium_on = on; podium_t = 0; }
 /* the podium: first on the top block, second and third either side, the rest standing beside them; every kid cheers */
 static void podium_place(const sim_race *R, int i, t3_vec3 *p, t3_quat *q) {
-  static const float SLOT[RACERS][2] = { { 0, 0.9f }, { -2.2f, 0.6f }, { 2.2f, 0.4f }, { -4.3f, 0 }, { 4.3f, 0 }, { -6.1f, 0 } };
+  static const float SLOT[RACERS][2] = { { 0, 1.28f }, { -2.2f, 0.93f }, { 2.2f, 0.63f }, { -4.4f, 0 }, { 4.4f, 0 }, { -6.2f, 0 } };
   const sim_hill *h = R->hill;
   int pl = R->r[i].place < 1 ? 1 : R->r[i].place > RACERS ? RACERS : R->r[i].place;
   float s = h->len + PODIUM_S, d = -SLOT[pl - 1][0], x, z;

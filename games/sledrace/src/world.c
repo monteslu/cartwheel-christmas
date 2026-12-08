@@ -496,8 +496,10 @@ static void build_props(void) {
   }
   /* each jump: a flag at both ends of its lip, and a painted blue line across the snow at the lip */
   for (int r = 0; r < h->ramps; r++) {
-    place_s(P_FLAG, h->ramp[r].s, h->ramp[r].d0 - 0.7f, 0, 1.0f, 0.05f, 0.3f);
-    place_s(P_FLAG, h->ramp[r].s, h->ramp[r].d1 + 0.7f, 3.14159f, 1.0f, 0.05f, 0.3f);
+    float w = sim_width(h, h->ramp[r].s);
+    /* only at the lane's edges: never a pole in the middle of the course where two ramps meet */
+    if (h->ramp[r].d0 < -w + 1) place_s(P_FLAG, h->ramp[r].s, -w - 0.6f, 0, 1.0f, 0.05f, 0.3f);
+    if (h->ramp[r].d1 > w - 1) place_s(P_FLAG, h->ramp[r].s, w + 0.6f, 3.14159f, 1.0f, 0.05f, 0.3f);
   }
   /* the start gate over the start line, the finish arch over the finish line */
   place_s(P_ARCH_START, 0, 0, 0, 1.0f, 0, 0.2f);
@@ -616,7 +618,7 @@ typedef struct {
 static const hill_light LIGHT[HILLS] = {
   { 11.0f, 5.4f, 1.7f, 0.85f, 0.7f, 0.0007f, { 0.42f, 0.6f, 1.0f }, { 0.5f, 0.55f, 0.68f }, { 0.62f, 0.75f, 0.96f } },
   { 13.9f, 5.0f, 1.6f, 0.8f, 0.72f, 0.0008f, { 0.45f, 0.58f, 0.95f }, { 0.55f, 0.52f, 0.6f }, { 0.75f, 0.74f, 0.85f } },
-  { 15.5f, 4.2f, 1.9f, 0.85f, 0.76f, 0.0009f, { 0.55f, 0.5f, 0.85f }, { 0.6f, 0.5f, 0.6f }, { 0.95f, 0.72f, 0.72f } },
+  { 15.85f, 4.4f, 2.1f, 0.9f, 0.8f, 0.0009f, { 0.55f, 0.5f, 0.85f }, { 0.6f, 0.5f, 0.6f }, { 0.95f, 0.72f, 0.72f } },
 };
 void world_light(int hill) {
   const hill_light *L = &LIGHT[hill];
