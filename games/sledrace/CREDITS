@@ -3,8 +3,11 @@ sledrace
 Code, hills, kids, sleds, snowmen, presents, gates, cabins, lanterns, arches, the podium and every sound and piece of
 music: made by this game's own code and tools (games/sledrace/tools/), MIT like the rest of this repository.
 
-Kids: tools/chars/ is the character generator of the even-more-cartwheel-examples skate game (MIT, same author),
-with this game's own kids in tools/chars/make-kids.mjs.
+Kids: sculpted in code by tools/chars/make-kids.mjs with the signed distance modeller of this repository's elfbowl
+game (tools/chars/sdf.mjs, MIT, same author); its glTF writer and texture helpers (gltf-writer.mjs, texlib.mjs) come
+from the even-more-cartwheel-examples skate game (MIT, same author). Meshes are simplified with meshoptimizer's
+simplifier (tools/chars/meshopt_simplifier.module.js, MIT, copyright 2016-2026 Arseny Kapoulkine,
+https://github.com/zeux/meshoptimizer, as shipped with three.js), which runs only when the models are made.
 
 Music and sound synthesis: tools/audio/audiolib.mjs and musiclib.mjs, from the cartwheel-examples racer game (MIT,
 same author). Every piece is composed for this game in tools/make-audio.mjs.
