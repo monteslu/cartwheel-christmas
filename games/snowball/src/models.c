@@ -31,6 +31,16 @@ static struct {
 
 /* ── materials ── */
 
+/* a see-through material (the shield's ice, the rebuild's glow): standard, no vertex colours */
+static t3_material *clear_mat(float r, float g, float b, float rough) {
+  t3_material *m = t3_mesh_standard_material_new(0xffffff);
+  m->color = (t3_color){ r, g, b };
+  m->roughness = rough;
+  m->transparent = true;
+  m->depth_write = false;
+  return m;
+}
+
 static t3_material *phys(float r, float g, float b, float rough) {
   t3_material *m = t3_mesh_physical_material_new(0xffffff);
   m->color = (t3_color){ r, g, b };
@@ -137,13 +147,13 @@ void models_init(void) {
   M.gold->metalness = 1;
   M.gold->emissive = (t3_color){ 0.5f, 0.3f, 0.02f };
   M.gold->emissive_intensity = 0.6f;
-  M.ice_glass = phys(0.6f, 0.85f, 1.0f, 0.05f);
+  M.ice_glass = clear_mat(0.6f, 0.85f, 1.0f, 0.05f);
   M.ice_glass->transparent = true;
   M.ice_glass->opacity = 0.55f;
   M.ice_glass->emissive = (t3_color){ 0.2f, 0.45f, 0.7f };
   M.ice_glass->emissive_intensity = 0.8f;
   M.ice_glass->depth_write = false;
-  M.sparkle = phys(1, 1, 1, 0.3f);
+  M.sparkle = clear_mat(1, 1, 1, 0.3f);
   M.sparkle->transparent = true;
   M.sparkle->opacity = 0.0f;
   M.sparkle->emissive = (t3_color){ 0.8f, 0.9f, 1.0f };
@@ -166,7 +176,8 @@ void models_init(void) {
   M.ground->sheen_roughness = 0.5f;
   M.ground->sheen_color = (t3_color){ 0.8f, 0.88f, 1.0f };
   if (!cw_surface_apply(M.ground, "sparkle")) CW_FATAL("snowball: the sparkle surface did not apply");
-  M.ice = phys(0.6f, 0.84f, 1.0f, 0.1f);
+  M.ice = phys(0.62f, 0.86f, 1.0f, 0.1f);
+  t3_material_set_texture(M.ice, T3_MAP, M.snow_c); /* the snow's own pale grain under the blue */
   t3_material_set_texture(M.ice, T3_NORMAL_MAP, M.ice_n);
   M.ice->clearcoat = 1;
   M.ice->clearcoat_roughness = 0.04f;
@@ -489,7 +500,7 @@ void model_snowman(snowman_model *sm, int seat) {
   mb_init(&b);
   f = mb_lumpy(&b, 0.85f, 0.05f, 3, 9, 32, 0, SNOW_SHADE);
   mb_xform(&b, f, 1, 1.15f, 1, 0, 0, 0, 0, 1.0f, 0);
-  sm->glow = phys(1, 1, 1, 0.4f);
+  sm->glow = clear_mat(1, 1, 1, 0.4f);
   sm->glow->transparent = true;
   sm->glow->opacity = 0;
   sm->glow->emissive = (t3_color){ 0.85f, 0.95f, 1.0f };

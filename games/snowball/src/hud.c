@@ -307,6 +307,7 @@ static void markers(cw_vec2 cs) {
     if (p->flop) continue;
     /* snowballs in hand: three pips over the tag */
     for (int k = 0; k < MAX_AMMO; k++) snowball_icon(h.x + ((float)k - 1) * 24 * u, y0 - 18 * u, 9 * u, 1, k < p->ammo || p->gift == GIFT_CANNON);
+    if (p->gift >= 0) gift_effect_icon(h.x + 72 * u, y0 - 22 * u, 16 * u, p->gift, 1); /* the gift it holds */
     /* charging: a ring filling round the tag, gold once the ball is big */
     if (p->charge > 0) {
       float k = fminf(1, (float)p->charge / (float)sim_charge_ticks_big());
@@ -560,10 +561,9 @@ void hud_draw_menu_backdrop(cw_shell_screen screen, cw_vec2 cs) {
   (void)screen;
   /* the yard plays behind the menus; a soft blue veil at the top and the foot keeps the menu's text readable */
   float H2 = cs.y;
-  for (int k = 0; k < 16; k++) {
-    float t = (float)k / 16.0f;
-    cw_r2d_rect(cw_rect_make(0, t * H2 * 0.3f, cs.x, H2 * 0.3f / 16 + 1), rgba(0.03f, 0.1f, 0.3f, 0.35f * (1 - t)));
-    cw_r2d_rect(cw_rect_make(0, H2 - (t + 1.0f / 16) * H2 * 0.25f, cs.x, H2 * 0.25f / 16 + 1), rgba(0.03f, 0.1f, 0.3f, 0.3f * (1 - t)));
+  for (int k = 0; k < 96; k++) {
+    float t = (float)k / 96.0f;
+    cw_r2d_rect(cw_rect_make(0, t * H2 * 0.4f, cs.x, H2 * 0.4f / 96 + 1), rgba(0.03f, 0.1f, 0.3f, 0.3f * (1 - t) * (1 - t)));
   }
 }
 
