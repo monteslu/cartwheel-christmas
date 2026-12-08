@@ -2,6 +2,13 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.6.0
+
+- **Starlight Sleigh**: sleighs keep a whole sleigh apart and four fly as two neat rows under the house bar; every
+  street opens and closes on a dressed park (lit bushes, lamps, snowmen, children, carollers, a bench and a sled);
+  children stand whole in their yards and wave with a smooth arm; the title logo glows warm gold; a frame-time gate
+  for four sleighs over the busiest street.
+
 ## 0.5.0
 
 - **Jingle Pins**: a strike stays rich and colourful (the warm swell that washed the lane out is now a faint gold, with
