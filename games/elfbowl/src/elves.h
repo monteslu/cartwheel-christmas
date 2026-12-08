@@ -33,6 +33,10 @@ void elves_crowd(int kind);
 void elves_ball(void);
 /* the star elf's index this rack (-1 none) and whether it went down (read after the ball) */
 int elves_star(void);
+/* the star hat hops to elf star (-1: none), which jumps for joy as it lands */
+void elves_set_star(int star);
+/* the results: every elf on the deck and in the crowd jumps and cheers (false: back to normal) */
+void elves_party(bool on);
 /* debug: elf i's mood (0 stand, 1 brace, 2 tumble, 3 down, 4 hop up), the crowd's cheers so far, voices played */
 int elves_mood(int i);
 int elves_cheers(void);

@@ -13,7 +13,8 @@
 
 /* the pinsetter's cycle after a ball, in seconds: the sweep drops, the table lifts what stands, the rake carries the
  * deadwood back into the pit, the table sets the pins down again (or a fresh rack), the sweep rises */
-#define BW_CYCLE_S 2.4f
+#define BW_CYCLE_PACE 1.6f /* the cycle below is timed at 2.4 s; it runs this much faster, so a ball follows the last sooner */
+#define BW_CYCLE_S (2.4f / BW_CYCLE_PACE)
 
 /* bw_sim.hook_control: the hook checks' controls. PUSH_ONLY (ELFBOWL_HOOK=force020) is the hook the port first shipped
  * with, a sideways push alone at 0.20 of the weight; ORIGINAL_LOW (ELFBOWL_HOOK_ORIGINAL_LOW=1) is the original's hook

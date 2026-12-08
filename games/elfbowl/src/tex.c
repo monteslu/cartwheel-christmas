@@ -311,17 +311,32 @@ uint8_t *bw_tex_panel(int style) {
 }
 
 uint8_t *bw_tex_kick(void) {
-  /* the kickbacks' panelling: walnut-stained boards running along the deck (v), a dark seam between boards */
-  const int W = BW_KICK_TEX_W, H = BW_KICK_TEX_H, BOARDS = 6;
+  /* the kickbacks beside the deck, painted for Christmas: forest green boards running along the deck (v), a candy-stripe
+   * band along the top with a gold line under it, little gold stars along the boards; u runs up the panel */
+  const int W = BW_KICK_TEX_W, H = BW_KICK_TEX_H, BOARDS = 5;
   uint8_t *px = malloc((size_t)W * H * 4);
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++) {
-      float u = (float)x / W * BOARDS;
-      int board = (int)u;
-      float across = u - (float)board, r, g, b;
+      float u = (float)x / W, v = (float)y / H, r, g, b;
+      float bu = u / 0.84f * BOARDS;
+      int board = (int)bu;
+      float across = bu - (float)board;
       wood(across, (float)y * 3.0f, 40 + board, 0, &r, &g, &b);
-      float seam = clamp01(1 - fminf(across, 1 - across) * 60);
-      put(&px[((size_t)y * W + x) * 4], lerp(r, 0.1f, seam), lerp(g, 0.06f, seam), lerp(b, 0.04f, seam));
+      float l = (r + g + b) / 3;
+      r = 0.05f + 0.12f * l, g = 0.26f + 0.3f * l, b = 0.12f + 0.12f * l;
+      float seam = clamp01(1 - fminf(across, 1 - across) * 50);
+      r = lerp(r, 0.02f, seam), g = lerp(g, 0.08f, seam), b = lerp(b, 0.04f, seam);
+      /* a gold star in the middle of every other board, every so often along it */
+      float sv = fmodf(v * 9 + (board % 2) * 0.5f, 1) - 0.5f, su = (across - 0.5f) * 0.84f / BOARDS * 9 * ((float)H / W) * 0.25f;
+      float d = sqrtf(su * su + sv * sv), an = atan2f(sv, su), arm = 0.12f + 0.07f * cosf(an * 5);
+      if (board % 2 == 1 && d < arm) r = 0.95f, g = 0.74f, b = 0.28f;
+      if (u > 0.84f) {
+        /* the candy stripe */
+        float s = fmodf((u - 0.84f) * 3 + v * 40, 1);
+        bool red = s < 0.5f;
+        r = red ? 0.82f : 0.96f, g = red ? 0.06f : 0.94f, b = red ? 0.1f : 0.9f;
+      } else if (u > 0.81f) r = 0.95f, g = 0.74f, b = 0.28f;
+      put(&px[((size_t)y * W + x) * 4], r, g, b);
     }
   return px;
 }
@@ -596,6 +611,79 @@ uint8_t *bw_tex_curtain(void) {
       float r = 0.62f * k, g = 0.03f * k, b = 0.07f * k;
       if (v < 0.07f) { float f = 0.75f + 0.25f * sinf(u * 6.2831853f * 60); r = 0.95f * f, g = 0.72f * f, b = 0.28f * f; }
       put(&px[((size_t)y * N + x) * 4], r, g, b);
+    }
+  return px;
+}
+
+uint8_t *bw_tex_ceiling(void) {
+  /* the ceiling: tongue-and-groove boards painted a warm cream, a soft grain showing through; tiles both ways */
+  const int N = BW_CEIL_TEX;
+  uint8_t *px = malloc((size_t)N * N * 4);
+  const int BOARDS = 6;
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      float u = (float)x / N * BOARDS;
+      int board = (int)u;
+      float across = u - (float)board, v = (float)y / N;
+      float grain = fbm3(across * 3 + (float)board * 7, v * 40, 3, 3);
+      float k = 0.93f + 0.07f * grain + 0.03f * rnd3(board, 0, 12);
+      float r = 0.97f * k, g = 0.90f * k, b = 0.76f * k;
+      float e = fminf(across, 1 - across) * N / BOARDS;
+      float gr = clamp01(e / 2.5f);
+      r *= 0.62f + 0.38f * gr, g *= 0.58f + 0.42f * gr, b *= 0.52f + 0.48f * gr;
+      put(&px[((size_t)y * N + x) * 4], r, g, b);
+    }
+  return px;
+}
+
+uint8_t *bw_tex_view(void) {
+  /* the big window's view out of the workshop: a deep blue evening over snowy hills, a big moon, pines, the village's
+   * lit windows, a sleigh's trail of stars, snow falling; u across, v up */
+  const int W = BW_VIEW_TEX_W, H = BW_VIEW_TEX_H;
+  uint8_t *px = malloc((size_t)W * H * 4);
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      float u = (float)x / W, v = 1 - (float)y / H, asp = (float)W / H;
+      float r = lerp(0.16f, 0.04f, v), g = lerp(0.24f, 0.07f, v), b = lerp(0.52f, 0.26f, v);
+      if (rnd3(x, y, 61) > 0.996f && v > 0.45f) r = g = b = 0.9f;
+      /* the moon and its glow */
+      float md = sqrtf((u - 0.76f) * (u - 0.76f) * asp * asp + (v - 0.74f) * (v - 0.74f));
+      if (md < 0.085f) { float c = 0.95f + 0.05f * fbm3(u * 30, v * 30, 1, 2); r = 0.99f * c, g = 0.96f * c, b = 0.84f * c; }
+      else if (md < 0.32f) { float gl = (0.32f - md) / 0.235f; gl *= gl * 0.3f; r += gl, g += gl, b += gl * 0.8f; }
+      /* far hills, then near ones */
+      float far = 0.36f + 0.05f * sinf(u * 7 + 0.4f) + 0.03f * sinf(u * 17);
+      float near = 0.2f + 0.06f * sinf(u * 4 + 2.1f);
+      if (v < far) { r = 0.62f, g = 0.68f, b = 0.86f; }
+      /* pines on the far ridge */
+      for (int k = 0; k < 14; k++) {
+        float tx = rnd3(k, 7, 2), th = 0.08f + 0.06f * rnd3(k, 8, 2);
+        float base = 0.36f + 0.05f * sinf(tx * 7 + 0.4f) + 0.03f * sinf(tx * 17) - 0.01f;
+        float kk = (base + th - v) / th;
+        if (kk > 0 && kk < 1 && fabsf(u - tx) * asp < 0.035f * kk * (0.75f + 0.25f * fabsf(sinf(kk * 16)))) r = 0.07f, g = 0.2f + 0.06f * kk, b = 0.16f;
+      }
+      /* the village: little houses with warm windows along the far ridge */
+      for (int k = 0; k < 6; k++) {
+        float hx = 0.08f + (float)k * 0.15f + 0.03f * rnd3(k, 9, 2), base = 0.36f + 0.05f * sinf(hx * 7 + 0.4f) + 0.03f * sinf(hx * 17);
+        float dx = (u - hx) * asp, dy = v - base;
+        if (fabsf(dx) < 0.03f && dy > -0.01f && dy < 0.035f) r = 0.42f, g = 0.2f, b = 0.16f;
+        if (fabsf(dx) < 0.034f - (dy - 0.035f) && dy >= 0.035f && dy < 0.065f) r = 0.9f, g = 0.92f, b = 0.98f;
+        if (fabsf(dx) < 0.009f && fabsf(dy - 0.015f) < 0.009f) r = 1.0f, g = 0.78f, b = 0.3f;
+      }
+      if (v < near) { float s = 0.8f + 0.2f * v / near; r = 0.86f * s, g = 0.9f * s, b = 1.0f * s; }
+      /* a trail of little gold stars across the sky */
+      for (int k = 0; k < 16; k++) {
+        float t = (float)k / 15, sx = 0.08f + 0.5f * t, sy = 0.62f + 0.18f * sinf(t * 2.6f);
+        float d = sqrtf((u - sx) * (u - sx) * asp * asp + (v - sy) * (v - sy));
+        float sz = 0.004f + 0.006f * t;
+        if (d < sz) r = 1, g = 0.85f, b = 0.4f;
+      }
+      /* falling snow */
+      for (int k = 0; k < 70; k++) {
+        float fx = rnd3(k, 4, 19), fy = 0.08f + rnd3(k, 5, 19) * 0.9f, sz = 0.004f + 0.007f * rnd3(k, 6, 19);
+        float c = snowflake((u - fx) * asp, v - fy, sz * 2.2f);
+        r = lerp(r, 0.97f, c), g = lerp(g, 0.98f, c), b = lerp(b, 1, c);
+      }
+      put(&px[((size_t)y * W + x) * 4], r, g, b);
     }
   return px;
 }

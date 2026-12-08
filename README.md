@@ -38,18 +38,22 @@ Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](game
 
 ![Jingle Pins](docs/screenshots/elfbowl.jpg)
 
-Ten-pin bowling in the elves' workshop, where the pins are ten little elves. Roll a shiny glass ornament at them and
-they brace, tumble, giggle and hop back up while the pinsetter sweeps; knock down the elf in the gold star hat to win a
-star. One to four bowlers take turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats.
+Ten-pin bowling in the elves' workshop, where the pins are ten little elves. Stand behind the bowler and roll a shiny
+glass ornament down the lane at them: they brace, tumble, giggle and hop back up while the pinsetter sweeps. One elf
+wears the gold star hat and hops along the back row while you aim: knock it down to win a star. One to four bowlers take
+turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats; press throw while a computer bowls to
+hurry its ball along.
 
 - **Little ones**: bumpers (candy-cane rails rise out of the gutters) and an easy roll: aim, press, it rolls. On by
   default.
 - **Grown-ups**: turn the bumpers off for the real game: step across the approach, draw the ball back for power, aim the
-  line and stop the curve meter to hook it into the pocket. Real pin action, real scoring.
-- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go).
+  line and stop the curve meter to hook it into the pocket. A line of lights shows where the curve will take it, and
+  even the strongest curve from the middle reaches the elves. Real pin action, real scoring.
+- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go). At the
+  end the elves cheer under the winner's ornament.
 
 ![A strike: the elves tumble and the crowd cheers](docs/screenshots/elfbowl-2.jpg)
-![Setting up: bumpers for each bowler and a short or full game](docs/screenshots/elfbowl-3.jpg)
+![The results: the elves cheer under the winner's ornament](docs/screenshots/elfbowl-3.jpg)
 
 Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/elfbowl/CREDITS).
 

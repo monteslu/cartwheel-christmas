@@ -36,7 +36,7 @@ uint8_t *bw_tex_ball(int style);
 uint8_t *bw_tex_pin(bool control_low);
 uint8_t *bw_tex_carpet(void);
 uint8_t *bw_tex_panel(int style);
-/* the kickbacks' wood panelling (boards along v) */
+/* the kickbacks: green boards along v, a candy-stripe band along the top (u up the panel) */
 #define BW_KICK_TEX_W 256
 #define BW_KICK_TEX_H 1024
 uint8_t *bw_tex_kick(void);
@@ -73,6 +73,12 @@ uint8_t *bw_tex_wall(void);
 #define BW_WINDOW_TEX_W 384
 #define BW_WINDOW_TEX_H 448
 uint8_t *bw_tex_window(void);
+/* the room: the cream board ceiling (tiles), and the view out of the big windows */
+#define BW_CEIL_TEX 512
+uint8_t *bw_tex_ceiling(void);
+#define BW_VIEW_TEX_W 1024
+#define BW_VIEW_TEX_H 640
+uint8_t *bw_tex_view(void);
 #define BW_CURTAIN_TEX 512
 uint8_t *bw_tex_curtain(void);
 
