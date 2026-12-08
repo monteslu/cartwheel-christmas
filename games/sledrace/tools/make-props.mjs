@@ -103,6 +103,15 @@ const textures = {
     const t = (u + v * 3) % 1, red = t < 0.33, thin = Math.abs(t - 0.5) < 0.04;
     o.c = red ? srgb(0xe0202c) : thin ? srgb(0x2fa84a) : [0.98, 0.96, 0.94]; o.r = 0.28; o.h = red ? 0.05 : 0;
   }, 1),
+  // baked gingerbread: warm brown, a crumb of darker freckles, a soft bump
+  ginger: () => bake('ginger', 256, (u, v, o) => {
+    const n = fbm(u, v, 16, 4, 41), fr = hash2(Math.floor(u * 96), Math.floor(v * 96), 5) > 0.93 ? 1 : 0;
+    o.c = mix(srgb(0xb4692c), srgb(0x8a4a1e), n * 0.6 + fr * 0.35); o.h = n * 0.6 - fr * 0.3; o.r = 0.8;
+  }, 3),
+  // royal icing: bright white, a little lumpy
+  icing: () => bake('icing', 128, (u, v, o) => { const n = fbm(u, v, 8, 3, 13); o.c = [0.99, 0.98, 0.96]; o.h = n * 0.4; o.r = 0.55; }, 2),
+  // paper of a lantern: ribs round it, a warm glow through it
+  paper: () => bake('paper', 128, (u, v, o) => { const rib = Math.abs(Math.sin(v * Math.PI * 7)); o.c = mix([1, 1, 1], [0.8, 0.8, 0.8], Math.pow(1 - rib, 6)); o.h = rib * 0.3; o.r = 0.7; }, 1),
 };
 for (const k of Object.keys(textures)) textures[k]();
 
@@ -451,6 +460,193 @@ function podium() {
   write("podium", [[blocks[0], metal(0xd08800, "gold")], [blocks[1], metal(0x6f82a6, "silver")], [blocks[2], metal(0x9a3c10, "bronze")], [snow, glb.pbr("snow", TEX, "snowball", { rough: 1 })],
     [carpet, glb.pbr("carpet", TEX, "felt", { tint: lin(srgb(0xc81828)), rough: 1 })], [stars, glb.pbr("star", TEX, "plastic", { tint: [1, 1, 1], rough: 0.4 })]], glb);
 }
+
+// ── a dress for a small fir by the course (fir.glb at scale 1, drawn at about a third): glass balls, a spiral of
+// coloured bulbs, a gold star. Light: the game instances it on every dressed fir ──
+function firDress() {
+  const glb = glbOf();
+  const star = new Mesh(), balls = [new Mesh(), new Mesh(), new Mesh(), new Mesh()], lights = [new Mesh(), new Mesh(), new Mesh(), new Mesh()];
+  const top = 17.2, base = 2.2, rBase = 4.3;
+  const rAt = (y) => Math.max(0.25, rBase * (1 - (y - base) / (top - base)));
+  const r = L_rng(11);
+  for (let k = 0; k < 34; k++) { const y = base + 0.8 + r() * (top - base - 3.2), a = r() * TAU, rr = rAt(y) * (0.9 + r() * 0.1); balls[k % 4].ellipsoid([Math.sin(a) * rr, y - 0.3, Math.cos(a) * rr], [0.42, 0.42, 0.42], { seg: 10, rings: 6 }); }
+  for (let k = 0; k < 110; k++) { const t = k / 110, y = base + 0.5 + t * (top - base - 1.5), a = t * TAU * 6, rr = rAt(y) * 0.98; lights[k % 4].ellipsoid([Math.sin(a) * rr, y, Math.cos(a) * rr], [0.17, 0.24, 0.17], { seg: 5, rings: 3 }); }
+  const pts = [];
+  for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, rr = k % 2 ? 0.55 : 1.4; pts.push([Math.sin(a) * rr, Math.cos(a) * rr]); }
+  for (let k = 0; k < 10; k++) {
+    const a = pts[k], b = pts[(k + 1) % 10];
+    for (const sz of [-1, 1]) { const c = star.vert([0, top + 1.3, sz * 0.3], [0.5, 0.5], [0, 0, sz]), p = star.vert([a[0], top + 1.3 + a[1], 0], [0, 0], [0, 0, sz]), q = star.vert([b[0], top + 1.3 + b[1], 0], [1, 0], [0, 0, sz]); sz > 0 ? star.tri(c, p, q) : star.tri(c, q, p); }
+  }
+  const ball = (c) => glb.pbr('ornament', TEX, 'plastic', { tint: lin(srgb(c)), rough: 0.2, metal: 0.5 });
+  const em = (c, k) => glb.pbr('bulb', TEX, null, { tint: lin(srgb(c)), rough: 0.4, metal: 0, emissive: lin(srgb(c)).map((x) => x * k) });
+  write('fir_dress', [[star, glb.pbr('star', TEX, null, { tint: lin(srgb(0xffd040)), rough: 0.3, metal: 0.6, emissive: lin(srgb(0xffc030)).map((x) => x * 5) })],
+    [balls[0], ball(0xe0182e)], [balls[1], ball(0xf2b62a)], [balls[2], ball(0x2a6ae8)], [balls[3], ball(0xd02aa8)],
+    [lights[0], em(0xff3a3a, 9)], [lights[1], em(0x3ae070, 9)], [lights[2], em(0xffd040, 9)], [lights[3], em(0x40a0ff, 9)]], glb);
+}
+
+// ── an arch of lights over the course: candy-striped posts 20 m apart (the game stretches it across the lane), a
+// garland arc hung with coloured bulbs, a gold star in the middle, red bows on the posts ──
+function archLights() {
+  const glb = glbOf();
+  const posts = new Mesh(), green = new Mesh(), bulbs = [new Mesh(), new Mesh(), new Mesh(), new Mesh()], gold = new Mesh(), bow = new Mesh();
+  const HW = 10, H = 5.6, RISE = 1.4;
+  for (const sx of [-1, 1]) posts.sweep([[sx * HW, -0.5, 0], [sx * HW, H + 0.1, 0]], 0.2, { seg: 14, vs: 10 });
+  const arc = (t) => { const x = (t - 0.5) * 2 * HW; return [x, H + RISE * (1 - (x / HW) ** 2), 0]; };
+  const P = [];
+  for (let i = 0; i <= 80; i++) P.push(arc(i / 80));
+  green.sweep(P, 0.2, { seg: 8, vs: 40 });
+  for (let i = 1; i < 44; i++) { const p = arc(i / 44); bulbs[i % 4].ellipsoid([p[0], p[1] - 0.3, 0.05], [0.1, 0.15, 0.1], { seg: 6, rings: 4 }); }
+  // the star
+  const top = arc(0.5), pts = [];
+  for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, rr = k % 2 ? 0.28 : 0.7; pts.push([Math.sin(a) * rr, Math.cos(a) * rr]); }
+  for (let k = 0; k < 10; k++) {
+    const a = pts[k], b = pts[(k + 1) % 10];
+    for (const sz of [-1, 1]) { const c = gold.vert([0, top[1] + 0.75, sz * 0.18], [0.5, 0.5], [0, 0, sz]), p = gold.vert([a[0], top[1] + 0.75 + a[1], 0], [0, 0], [0, 0, sz]), q = gold.vert([b[0], top[1] + 0.75 + b[1], 0], [1, 0], [0, 0, sz]); sz > 0 ? gold.tri(c, p, q) : gold.tri(c, q, p); }
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { bow.ellipsoid([sx * HW + sz * 0.28, H - 0.5, 0.2], [0.28, 0.18, 0.08], { seg: 10, rings: 6 }); }
+  for (const sx of [-1, 1]) bow.sweep([[sx * HW, H - 0.55, 0.22], [sx * HW + 0.12, H - 1.2, 0.24]], 0.05, { seg: 5 });
+  const em = (c, k) => glb.pbr('bulb', TEX, null, { tint: lin(srgb(c)), rough: 0.4, metal: 0, emissive: lin(srgb(c)).map((x) => x * k) });
+  write('arch_lights', [[posts, glb.pbr('candy', TEX, 'candy', { rough: 1 })], [green, glb.pbr('pine', TEX, 'knit', { tint: lin(srgb(0x1f7a3a)), rough: 1, normal: 1 })],
+    [bulbs[0], em(0xff3040, 10)], [bulbs[1], em(0x30e060, 10)], [bulbs[2], em(0xffc830, 10)], [bulbs[3], em(0x40a0ff, 10)],
+    [gold, glb.pbr('star', TEX, null, { tint: lin(srgb(0xffd040)), rough: 0.3, metal: 0.6, emissive: lin(srgb(0xffc030)).map((x) => x * 6) })],
+    [bow, glb.pbr('bow', TEX, 'ribbon', { tint: lin(srgb(0xd8182a)), rough: 1 })]], glb);
+}
+
+// ── a lantern arch (Lantern Ridge): two dark posts, a rope sagging between them, round paper lanterns glowing pink,
+// gold and peach, warm little bulbs along the rope ──
+function archLanterns() {
+  const glb = glbOf();
+  const posts = new Mesh(), rope = new Mesh(), lans = [new Mesh(), new Mesh(), new Mesh()], caps = new Mesh(), bulbs = new Mesh();
+  const HW = 10, H = 6.6, SAG = 0.9;
+  for (const sx of [-1, 1]) { posts.lathe([[0.18, -0.5], [0.17, H], [0.22, H + 0.1], [0.0, H + 0.2]], 12, { at: [sx * HW, 0, 0], vs: 3 }); }
+  const at = (t) => { const x = (t - 0.5) * 2 * HW; return [x, H - 0.1 - SAG * (1 - (x / HW) ** 2), 0]; };
+  const P = [];
+  for (let i = 0; i <= 60; i++) P.push(at(i / 60));
+  rope.sweep(P, 0.035, { seg: 6, vs: 30 });
+  for (let k = 0; k < 7; k++) {
+    const p = at((k + 1) / 8), y = p[1] - 0.6 - (k % 2) * 0.25;
+    rope.sweep([[p[0], p[1], 0], [p[0], y + 0.42, 0]], 0.015, { seg: 4 });
+    lans[k % 3].lathe([[0.0, -0.4], [0.2, -0.36], [0.33, -0.22], [0.37, 0], [0.33, 0.22], [0.2, 0.36], [0.0, 0.4]], 14, { at: [p[0], y, 0] });
+    caps.lathe([[0.0, 0.36], [0.14, 0.36], [0.13, 0.45], [0.0, 0.46]], 10, { at: [p[0], y, 0] });
+    caps.lathe([[0.0, -0.46], [0.13, -0.45], [0.14, -0.36], [0.0, -0.36]], 10, { at: [p[0], y, 0] });
+  }
+  for (let i = 1; i < 40; i++) { const p = at(i / 40); bulbs.ellipsoid([p[0], p[1] - 0.12, 0], [0.07, 0.1, 0.07], { seg: 5, rings: 3 }); }
+  const lan = (c, k) => glb.pbr('lantern', TEX, 'paper', { tint: lin(srgb(c)), rough: 0.7, metal: 0, emissive: lin(srgb(c)).map((x) => x * k) });
+  write('arch_lanterns', [[posts, glb.pbr('logs', TEX, 'logs', { rough: 1 })], [rope, glb.pbr('rope', TEX, 'rope', { rough: 1 })],
+    [lans[0], lan(0xff5a9a, 7)], [lans[1], lan(0xffc040, 7)], [lans[2], lan(0xff8a50, 7)], [caps, glb.pbr('iron', TEX, null, { tint: lin(srgb(0x2a2228)), rough: 0.6, metal: 0.5 })],
+    [bulbs, glb.pbr('bulb', TEX, null, { tint: lin(srgb(0xfff0c0)), rough: 0.4, metal: 0, emissive: lin(srgb(0xffe0a0)).map((x) => x * 9) })]], glb);
+}
+
+// ── a gingerbread house: baked walls, a roof thick with icing and drips, gumdrops along the ridge and the eaves,
+// peppermint windows glowing warm, a door between two candy canes ──
+function gingerbread() {
+  const glb = glbOf();
+  const walls = new Mesh(), icing = new Mesh(), gum = [new Mesh(), new Mesh(), new Mesh(), new Mesh()], win = new Mesh(), mint = new Mesh(), door = new Mesh(), cane = new Mesh();
+  const W = 5, D = 4, H = 2.4, RIDGE = 4.4;
+  walls.rbox([0, H / 2, 0], [W / 2, H / 2, D / 2], 0.05, { us: 3, vs: 2 });
+  // the gables: a prism of gingerbread
+  for (const sx of [-1, 1]) {
+    const x = sx * W / 2 * 0.999, a = walls.vert([x, H, -D / 2], [0, 0], [sx, 0, 0]), b = walls.vert([x, H, D / 2], [1, 0], [sx, 0, 0]), c = walls.vert([x, RIDGE, 0], [0.5, 1], [sx, 0, 0]);
+    sx > 0 ? walls.tri(a, c, b) : walls.tri(a, b, c);
+  }
+  const slope = Math.atan2(RIDGE - H, D / 2), len = Math.hypot(RIDGE - H, D / 2);
+  for (const sz of [-1, 1]) {
+    const f = icing.nv;
+    icing.rbox([0, 0, 0], [W / 2 + 0.45, 0.16, len / 2 + 0.3], 0.08, { seg: 24, rings: 12, us: 3, vs: 2 });
+    icing.xform(f, { rx: sz * slope, t: [0, (RIDGE + H) / 2 + 0.12, sz * D / 4] });
+    // drips along the eave
+    for (let k = 0; k < 18; k++) { const x = (k / 17 - 0.5) * (W + 0.7), l = 0.15 + ((k * 7) % 5) * 0.05; icing.ellipsoid([x, H - 0.02 - l * 0.4, sz * (D / 2 + 0.45)], [0.11, l, 0.08], { seg: 8, rings: 6 }); }
+    for (let k = 0; k < 9; k++) { const x = (k / 8 - 0.5) * (W + 0.4); gum[k % 4].ellipsoid([x, H + 0.2, sz * (D / 2 + 0.38)], [0.17, 0.15, 0.17], { seg: 10, rings: 6 }); }
+  }
+  for (let k = 0; k < 7; k++) { const x = (k / 6 - 0.5) * W; gum[(k + 1) % 4].ellipsoid([x, RIDGE + 0.32, 0], [0.22, 0.2, 0.22], { seg: 10, rings: 6 }); }
+  // icing piped along the corners and round the walls
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) icing.sweep([[sx * W / 2, 0.05, sz * D / 2], [sx * W / 2, H, sz * D / 2]], 0.07, { seg: 8, vs: 6 });
+  for (const sz of [-1, 1]) { const P = []; for (let i = 0; i <= 40; i++) { const x = (i / 40 - 0.5) * W; P.push([x, 0.9 + 0.08 * Math.sin(i * 1.2), sz * (D / 2 + 0.03)]); } icing.sweep(P, 0.05, { seg: 6 }); }
+  // the windows (front, either side of the door) with an icing frame, a peppermint above each
+  for (const x of [-1.55, 1.55]) {
+    win.rbox([x, 1.45, D / 2 + 0.02], [0.42, 0.42, 0.04], 0.03);
+    icing.sweep([[x - 0.48, 1.0, D / 2 + 0.06], [x - 0.48, 1.9, D / 2 + 0.06], [x + 0.48, 1.9, D / 2 + 0.06], [x + 0.48, 1.0, D / 2 + 0.06], [x - 0.48, 1.0, D / 2 + 0.06]], 0.05, { seg: 6 });
+    icing.sweep([[x, 1.05, D / 2 + 0.07], [x, 1.85, D / 2 + 0.07]], 0.03, { seg: 5 }); icing.sweep([[x - 0.42, 1.45, D / 2 + 0.07], [x + 0.42, 1.45, D / 2 + 0.07]], 0.03, { seg: 5 });
+  }
+  for (const x of [-1.55, 1.55, 0]) { const f = mint.nv; mint.lathe([[0.0, -0.05], [0.24, -0.04], [0.27, 0], [0.24, 0.04], [0.0, 0.05]], 24, { us: 3 }); mint.xform(f, { rx: Math.PI / 2, t: [x, x === 0 ? 3.25 : 2.2, D / 2 + 0.1] }); }
+  door.rbox([0, 0.85, D / 2 + 0.03], [0.48, 0.85, 0.05], 0.03, { vs: 2 });
+  icing.sweep([[-0.55, 0.02, D / 2 + 0.08], [-0.55, 1.75, D / 2 + 0.08], [0.55, 1.75, D / 2 + 0.08], [0.55, 0.02, D / 2 + 0.08]], 0.05, { seg: 6 });
+  // candy canes either side of the door
+  for (const sx of [-1, 1]) {
+    const p = [], R = 0.18, top = 1.7;
+    for (let i = 0; i <= 12; i++) p.push([sx * 0.85, -0.3 + i / 12 * (top + 0.3), D / 2 + 0.3]);
+    for (let i = 1; i <= 14; i++) { const a = i / 14 * Math.PI * 1.15; p.push([sx * 0.85 - sx * (R - Math.cos(a) * R), top + Math.sin(a) * R, D / 2 + 0.3]); }
+    cane.sweep(p, 0.06, { seg: 10, vs: 8 });
+  }
+  const gumM = (c) => glb.pbr('gumdrop', TEX, 'plastic', { tint: lin(srgb(c)), rough: 0.35, metal: 0 });
+  write('gingerbread', [[walls, glb.pbr('ginger', TEX, 'ginger', { rough: 1 })], [icing, glb.pbr('icing', TEX, 'icing', { rough: 1 })],
+    [gum[0], gumM(0xe8202c)], [gum[1], gumM(0x28b84a)], [gum[2], gumM(0xf5c21b)], [gum[3], gumM(0xd040c0)],
+    [win, glb.pbr('window', TEX, null, { tint: lin(srgb(0xffc870)), rough: 0.3, metal: 0, emissive: lin(srgb(0xffb050)).map((x) => x * 4) })],
+    [mint, glb.pbr('candy', TEX, 'candy', { rough: 1 })], [door, glb.pbr('door', TEX, 'wood', { tint: lin(srgb(0xc03028)), rough: 1 })], [cane, glb.pbr('candy', TEX, 'candy', { rough: 1 })]], glb);
+}
+
+// ── a cheering kid for the crowd at the finish (light: the game instances many): a puffy coat ("paint", coloured
+// per kid), a knit hat and mittens ("hat"), skin ("skin"), arms up, a round face with big eyes, rosy cheeks and an open
+// smile, facing +z ──
+function crowdKid() {
+  const glb = glbOf();
+  const coat = new Mesh(), hat = new Mesh(), skin = new Mesh(), dark = new Mesh(), white = new Mesh(), pink = new Mesh(), pants = new Mesh(), mouth = new Mesh();
+  for (const sx of [-1, 1]) { dark.ellipsoid([sx * 0.09, 0.07, 0.03], [0.075, 0.07, 0.12], { seg: 10, rings: 6 }); pants.sweep([[sx * 0.09, 0.1, 0], [sx * 0.09, 0.45, 0]], 0.075, { seg: 8 }); }
+  coat.lathe([[0.0, 0.38], [0.2, 0.4], [0.25, 0.5], [0.26, 0.62], [0.25, 0.74], [0.22, 0.84], [0.12, 0.9], [0.0, 0.91]], 16);
+  // puffy channels
+  for (const y of [0.52, 0.66, 0.79]) { const f = coat.nv; coat.lathe([[0.0, -0.02], [0.262 - Math.abs(y - 0.64) * 0.15, -0.015], [0.27 - Math.abs(y - 0.64) * 0.15, 0], [0.262 - Math.abs(y - 0.64) * 0.15, 0.015], [0.0, 0.02]], 16); coat.xform(f, { t: [0, y, 0] }); }
+  for (const sx of [-1, 1]) {
+    coat.sweep([[sx * 0.2, 0.8, 0], [sx * 0.33, 1.02, 0.02], [sx * 0.4, 1.25, 0.04]], (t) => 0.08 - t * 0.015, { seg: 8 });
+    hat.ellipsoid([sx * 0.41, 1.32, 0.05], [0.07, 0.085, 0.06], { seg: 8, rings: 6 });
+  }
+  // the scarf
+  hat.grid((u, v) => { const a = u * TAU, rr = 0.15 + 0.035 * Math.cos(v * TAU); return [Math.sin(a) * rr, 0.92 + Math.sin(v * TAU) * 0.035, Math.cos(a) * rr]; }, 16, 6, { wrapU: true });
+  { const f = hat.nv; hat.rbox([0, 0, 0], [0.05, 0.13, 0.02], 0.01); hat.xform(f, { rz: 0.15, t: [0.07, 0.8, 0.2] }); }
+  // the head: big and round
+  skin.ellipsoid([0, 1.13, 0], [0.2, 0.2, 0.19], { seg: 18, rings: 12 });
+  // the hat and its bobble
+  hat.lathe([[0.205, 0], [0.21, 0.06], [0.19, 0.14], [0.13, 0.21], [0.0, 0.24]], 16, { at: [0, 1.17, -0.01] });
+  white.ellipsoid([0, 1.43, -0.01], [0.06, 0.06, 0.06], { seg: 8, rings: 6 });
+  white.lathe([[0.215, -0.04], [0.22, 0.0], [0.215, 0.05], [0.0, 0.05]].map(([r, y]) => [r, y]), 16, { at: [0, 1.19, -0.01] });
+  // the face: big eyes with a shine, rosy cheeks, an open smile
+  for (const sx of [-1, 1]) {
+    dark.ellipsoid([sx * 0.068, 1.135, 0.168], [0.034, 0.045, 0.02], { seg: 8, rings: 6 });
+    white.ellipsoid([sx * 0.068 + 0.012, 1.152, 0.184], [0.011, 0.011, 0.006], { seg: 5, rings: 3 });
+    pink.ellipsoid([sx * 0.115, 1.075, 0.145], [0.045, 0.03, 0.02], { seg: 8, rings: 5 });
+  }
+  { const P = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.15 + 0.7 * i / 10); P.push([Math.cos(a) * 0.065, 1.06 - Math.sin(a) * 0.04, 0.183 - Math.abs(Math.cos(a)) * 0.012]); } mouth.sweep(P, 0.014, { seg: 6 }); }
+  write('crowd_kid', [[coat, glb.pbr('paint', TEX, 'felt', { rough: 1 })], [hat, glb.pbr('hat', TEX, 'knit', { rough: 1, normal: 0.5 })], [skin, glb.pbr('skin', TEX, null, { rough: 0.7, metal: 0 })],
+    [dark, glb.pbr('dark', TEX, null, { tint: [0.02, 0.018, 0.02], rough: 0.4, metal: 0 })], [white, glb.pbr('white', TEX, null, { tint: [0.95, 0.95, 0.95], rough: 0.8, metal: 0 })],
+    [pink, glb.pbr('blush', TEX, null, { tint: lin(srgb(0xf07890)), rough: 0.8, metal: 0 })], [pants, glb.pbr('pants', TEX, 'felt', { tint: lin(srgb(0x283a6a)), rough: 1 })],
+    [mouth, glb.pbr('mouth', TEX, null, { tint: lin(srgb(0x7a1820)), rough: 0.6, metal: 0 })]], glb);
+}
+
+// ── the winner's trophy: a gold cup with two handles on a dark wooden plinth ──
+function trophy() {
+  const glb = glbOf();
+  const cup = new Mesh(), wood = new Mesh();
+  wood.rbox([0, 0.12, 0], [0.22, 0.12, 0.22], 0.02);
+  cup.lathe([[0.0, 0.24], [0.12, 0.25], [0.1, 0.29], [0.04, 0.34], [0.035, 0.46], [0.08, 0.5], [0.16, 0.56], [0.22, 0.7], [0.24, 0.84], [0.22, 0.86], [0.0, 0.8]], 28);
+  for (const sx of [-1, 1]) cup.sweep([[sx * 0.2, 0.8, 0], [sx * 0.34, 0.8, 0], [sx * 0.34, 0.66, 0], [sx * 0.18, 0.6, 0]], 0.022, { seg: 8 });
+  write('trophy', [[cup, glb.pbr('gold', TEX, null, { tint: lin(srgb(0xffc838)), rough: 0.38, metal: 1, emissive: lin(srgb(0xa06808)) })], [wood, glb.pbr('wood', TEX, 'wood', { tint: lin(srgb(0x5a3018)), rough: 1 })]], glb);
+}
+
+// ── bunting: a sagging line of triangle flags in red, green, gold and white, 12 m between its ends ──
+function bunting() {
+  const glb = glbOf();
+  const line = new Mesh(), flags = [new Mesh(), new Mesh(), new Mesh(), new Mesh()];
+  const L = 12, SAG = 0.8, at = (t) => [(t - 0.5) * L, -SAG * 4 * t * (1 - t), 0];
+  const P = [];
+  for (let i = 0; i <= 40; i++) P.push(at(i / 40));
+  line.sweep(P, 0.02, { seg: 5 });
+  for (let k = 0; k < 18; k++) {
+    const a = at((k + 0.5) / 18), b = at((k + 1.3) / 18), m = flags[k % 4];
+    const tip = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.55, 0];
+    for (const sz of [-1, 1]) { const i0 = m.vert([a[0], a[1], sz * 0.005], [0, 0], [0, 0, sz]), i1 = m.vert([b[0], b[1], sz * 0.005], [1, 0], [0, 0, sz]), i2 = m.vert(tip.map((v, i) => (i === 2 ? sz * 0.005 : v)), [0.5, 1], [0, 0, sz]); sz > 0 ? m.tri(i0, i2, i1) : m.tri(i0, i1, i2); }
+  }
+  const fl = (c) => glb.pbr('flag', TEX, 'felt', { tint: lin(srgb(c)), rough: 1, doubleSided: true });
+  write('bunting', [[line, glb.pbr('rope', TEX, 'rope', { rough: 1 })], [flags[0], fl(0xe0202c)], [flags[1], fl(0x22a84a)], [flags[2], fl(0xf5c21b)], [flags[3], fl(0xf6f2ea)]], glb);
+}
 function L_rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 if (want('sled_toboggan')) toboggan();
@@ -469,3 +665,10 @@ if (want('tree_dress')) treeDress();
 if (want('podium')) podium();
 if (want('fir_lo')) firLo();
 if (want('ramp_flag')) rampFlag();
+if (want('fir_dress')) firDress();
+if (want('arch_lights')) archLights();
+if (want('arch_lanterns')) archLanterns();
+if (want('gingerbread')) gingerbread();
+if (want('crowd_kid')) crowdKid();
+if (want('trophy')) trophy();
+if (want('bunting')) bunting();

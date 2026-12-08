@@ -3,13 +3,13 @@
 # screenshot, all from the game's own frames through romdev (scripts/romdev-shot.mjs: the release cart as a player's
 # host runs it): play frames with the HUD at 1920x1080, clean key frames (SLED_NO_HUD=1, a staged camera from the
 # game's `camr` / `cam` requests) at 3840x2160, then cropped and composed with ImageMagick. The logo is the title set
-# in the engine's sans, snow white with a red and gold rim.
+# in Titan One, snow white with a red rim.
 #   games/sledrace/tools/make-art.sh [--compose-only]   (--compose-only: the frames already in out/sledrace-art)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/sledrace-art"; ART="$ROOT/games/sledrace/art"; TEXD="$ROOT/games/sledrace/assets/textures"
 CART="$ROOT/build/cart-wgpu/carts/sledrace_auto.wasc"
-FONT="$ROOT/deps/cartwheel-engine/src/ui/fonts/FiraSans-Regular.ttf"
+FONT="$ROOT/games/sledrace/assets/fonts/TitanOne-Regular.ttf"
 TITLE="SLED DASH"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 shot() { # <frames> <out> <size> [args...]

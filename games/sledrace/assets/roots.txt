@@ -56,3 +56,12 @@ textures/hill_0.jpg
 textures/hill_1.jpg
 textures/hill_2.jpg
 textures/hill_cup.jpg
+models/props/fir_dress.glb
+models/props/arch_lights.glb
+models/props/arch_lanterns.glb
+models/props/gingerbread.glb
+models/props/crowd_kid.glb
+models/props/trophy.glb
+models/props/bunting.glb
+fonts/Fredoka-Bold.ttf
+fonts/TitanOne-Regular.ttf

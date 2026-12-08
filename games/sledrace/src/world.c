@@ -13,6 +13,7 @@ float g_podium_y; /* the podium's base (racers.c stands the winners on it) */
 static const sim_hill *H;
 
 cw_node world_level(void) { return level_n; }
+static float foot_ground(float x, float z, float r);
 float world_ground(float x, float z) { return sim_ground_height(H, x, z); }
 
 static t3_texture *tex(const char *path, bool srgb) {
@@ -144,8 +145,8 @@ static void snow_tint(float shade, float *r, float *g, float *b) {
 
 /* the firs by distance: each chunk of instanced firs is drawn only in the views whose camera is near enough (a full
  * fir within 300 m, 230 with three or four views; a light fir within 700 m) */
-#define LOD_MAX 400
-static struct { t3_object *o; float x, y, z; int far; } lod[LOD_MAX]; /* far: 0 a full fir, 1 a light fir, 2 the land */
+#define LOD_MAX 900
+static struct { t3_object *o; float x, y, z; int far; } lod[LOD_MAX]; /* far: 0 a full fir (and small props), 1 a light fir, 2 the land, 3 buildings and arches */
 static int nlod;
 static void lod_add(t3_object *o, float x, float y, float z, int far) {
   if (nlod < LOD_MAX) lod[nlod].o = o, lod[nlod].x = x, lod[nlod].y = y, lod[nlod].z = z, lod[nlod].far = far, nlod++;
@@ -155,7 +156,7 @@ void world_lod(int views) {
   int n = views < 1 ? 1 : views > 4 ? 4 : views;
   for (int v = 0; v < n; v++) cam[v] = cw_node3d_global_position(view_camera(v));
   for (int k = 0; k < nlod; k++) {
-    static const float LIM[3][2] = { { 260, 130 }, { 650, 420 }, { 1200, 650 } }; /* one or two views; three or four */
+    static const float LIM[4][2] = { { 260, 130 }, { 650, 420 }, { 1200, 650 }, { 520, 300 } }; /* one or two views; three or four */
     float lim = LIM[lod[k].far][n > 2], l2 = lim * lim;
     uint32_t mask = 0;
     for (int v = 0; v < n; v++) {
@@ -220,7 +221,7 @@ static void build_course(void) {
           sim_world(h, s, d, &x, &z);
           y = fabsf(d) <= w + BERM ? sim_surface(h, s, d) : sim_ground_height(h, x, z);
           float shade = 1.0f;
-          if (part == 0) shade = 0.75f + 0.25f * (1 - fabsf(d) / (w + 0.01f)); /* the lane's edges a little bluer (worn grooves) */
+          if (part == 0) shade = (0.8f + 0.2f * (1 - fabsf(d) / (w + 0.01f))) * (c % 2 ? 0.88f : 1.0f); /* groomed corduroy down the lane; its edges a little bluer */
           else shade = fabsf(d) < w + BERM + 1 ? 0.8f : 0.95f;
           float r, g, bl;
           snow_tint(shade, &r, &g, &bl);
@@ -324,6 +325,10 @@ static int gltf_parts(cw_res res, part *out, int cap) {
   return n;
 }
 
+/* the firs' needles a deeper blue-green (the grade's saturation turned the olive of the textures yellow) */
+static void fir_tint(t3_material *m) {
+  if (m && m->name && (!strcmp(m->name, "leaves") || !strcmp(m->name, "needles"))) m->color = (t3_color){ 0.72f, 0.92f, 0.84f };
+}
 static void build_trees(void) {
   const sim_hill *h = H;
   part parts[4];
@@ -332,12 +337,14 @@ static void build_trees(void) {
   for (int p = 0; p < np; p++) {
     cw_surface_apply(parts[p].m, "snowcap");
     if (parts[p].m->name && !strcmp(parts[p].m->name, "bark")) cw_surface_set_float(parts[p].m, "snowcap", "amount", 0.5f);
+    fir_tint(parts[p].m);
   }
   cw_rng rng;
   cw_rng_seed(&rng, 991 + (uint64_t)h->id * 31);
   /* far away: the light fir (models/props/fir_lo.glb) */
   part lo[4];
   int nlo = gltf_parts(cw_res_load("models/props/fir_lo.glb", CW_RES_GLTF), lo, 4);
+  for (int p = 0; p < nlo; p++) fir_tint(lo[p].m);
   enum { CH = 80, MAXT = 900 };
   static t3_mat4 mats[MAXT], far[MAXT];
   /* scatter in chunks of the course, both sides; density by hill (Pinewood is a forest) */
@@ -372,7 +379,7 @@ static void build_trees(void) {
     for (int p = 0; p < np && n; p++) {
       t3_instanced_mesh *im = t3_instanced_mesh_new(parts[p].g, parts[p].m, n);
       for (int i = 0; i < n; i++) t3_instanced_mesh_set_matrix_at(im, i, &mats[i]);
-      im->mesh.base.cast_shadow = true;
+      { const char *fs_ = cw_test_env("SLED_FIRSHADOW"); im->mesh.base.cast_shadow = !(fs_ && atoi(fs_) == 0); }
       im->mesh.base.receive_shadow = true;
       add_obj((t3_object *)im);
       { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); lod_add((t3_object *)im, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz, 0); }
@@ -391,10 +398,17 @@ static void build_trees(void) {
 }
 
 /* ── props: glb models placed on the snow (by sim_ground_height at their footprint, so none floats) ── */
-enum { P_SNOWMAN, P_PRESENT_A, P_PRESENT_B, P_PRESENT_C, P_CANE, P_ARCH_START, P_ARCH_FINISH, P_CABIN, P_LANTERN, P_FENCE, P_TREE_DRESS, P_PODIUM, P_FLAG, P_COUNT };
+enum { P_SNOWMAN, P_PRESENT_A, P_PRESENT_B, P_PRESENT_C, P_CANE, P_ARCH_START, P_ARCH_FINISH, P_CABIN, P_LANTERN, P_FENCE, P_TREE_DRESS, P_PODIUM, P_FLAG,
+  P_FIR, P_FIR_DRESS, P_ARCH_LIGHTS, P_ARCH_LANTERNS, P_GINGER, P_CROWD, P_TROPHY, P_BUNTING, P_COUNT };
 static const char *const PROP_FILE[P_COUNT] = { "models/props/snowman.glb", "models/props/present_a.glb", "models/props/present_b.glb", "models/props/present_c.glb",
   "models/props/candycane.glb", "models/props/arch_start.glb", "models/props/arch_finish.glb", "models/props/cabin.glb", "models/props/lantern.glb",
-  "models/props/fence.glb", "models/props/tree_dress.glb", "models/props/podium.glb", "models/props/ramp_flag.glb" };
+  "models/props/fence.glb", "models/props/tree_dress.glb", "models/props/podium.glb", "models/props/ramp_flag.glb",
+  "models/trees/fir.glb", "models/props/fir_dress.glb", "models/props/arch_lights.glb", "models/props/arch_lanterns.glb", "models/props/gingerbread.glb",
+  "models/props/crowd_kid.glb", "models/props/trophy.glb", "models/props/bunting.glb" };
+/* instanced props: whether each casts a shadow (small ones do not: their shadow is a few pixels for a whole draw of the
+ * shadow map), and how far each is drawn (the lod table's class) */
+static const bool PROP_CAST[P_COUNT] = { [P_CABIN] = true, [P_FIR] = true, [P_ARCH_LIGHTS] = true, [P_ARCH_LANTERNS] = true, [P_GINGER] = true, [P_CROWD] = true };
+static const uint8_t PROP_FAR[P_COUNT] = { [P_CABIN] = 3, [P_ARCH_LIGHTS] = 3, [P_ARCH_LANTERNS] = 3, [P_GINGER] = 3, [P_FIR] = 0, [P_FIR_DRESS] = 0 };
 static cw_res prop_res[P_COUNT];
 static t3_object *present_o[PRESENT_MAX], *snowman_o[SNOWMAN_MAX];
 static float present_y[PRESENT_MAX];
@@ -453,19 +467,19 @@ static void place_s(int p, float s, float d, float yaw_off, float scale, float r
 
 /* strings of coloured bulbs hung between the lantern posts, sagging between them (Lantern Ridge) */
 static t3_material *m_bulb[4];
-static void build_light_strings(void) {
+static void build_light_strings(float off, float step, float high) {
   const sim_hill *h = H;
   static const uint32_t COL[4] = { 0xff3a40, 0x40d060, 0xffc830, 0x4a90ff };
   mb b[4] = { 0 };
   int k = 0;
-  for (float s = 10; s + 22 < h->len; s += 22)
+  for (float s = 10; s + step < h->len; s += step)
     for (int side = -1; side <= 1; side += 2) {
       float x0, z0, x1, z1;
-      float d0 = (float)side * (sim_width(h, s) + 1.6f), d1 = (float)side * (sim_width(h, s + 22) + 1.6f);
-      sim_world(h, s, d0, &x0, &z0), sim_world(h, s + 22, d1, &x1, &z1);
-      float y0 = world_ground(x0, z0) - 0.35f + 2.3f, y1 = world_ground(x1, z1) - 0.35f + 2.3f;
+      float d0 = (float)side * (sim_width(h, s) + off), d1 = (float)side * (sim_width(h, s + step) + off);
+      sim_world(h, s, d0, &x0, &z0), sim_world(h, s + step, d1, &x1, &z1);
+      float y0 = foot_ground(x0, z0, 0.08f) - 0.25f + high, y1 = foot_ground(x1, z1, 0.08f) - 0.25f + high;
       for (int n = 1; n < 16; n++, k++) {
-        float t = (float)n / 16, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = y0 + (y1 - y0) * t - 0.9f * 4 * t * (1 - t);
+        float t = (float)n / 16, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = y0 + (y1 - y0) * t - step * 0.04f * 4 * t * (1 - t);
         mb *m = &b[k % 4];
         /* a small bulb: an octahedron stretched down */
         int c0 = mb_vert(m, x, y + 0.06f, z, 0, 0, 1, 1, 1), c1 = mb_vert(m, x, y - 0.1f, z, 0, 0, 1, 1, 1);
@@ -491,19 +505,145 @@ static void build_light_strings(void) {
   }
 }
 
-static const uint32_t PAPER[] = { 0xd8202c, 0x1f9a48, 0x2b6fe8, 0xe8b020, 0x9a40d0, 0xf06a9a };
+/* ── instanced props: every repeated prop (firs by the course, their dress, arches, lanterns, fences, cabins, the crowd)
+ * goes into a list, then into one instanced mesh per part per stretch of the course, drawn only in the views near
+ * it: a few hundred draws become a few dozen ── */
+typedef struct { int16_t prop; float s, x, y, z, yaw, sx, sy, sz; uint32_t col[3]; } binst;
+#define BINST_MAX 4000
+static binst *BL;
+static int nbl;
+#define BATCH_CH 120.0f
+static float foot_ground(float x, float z, float r) {
+  float y = world_ground(x, z);
+  for (int k = 0; k < 8 && r > 0; k++) {
+    float a = (float)k * 0.785398f, gy = world_ground(x + r * cw_cos(a), z + r * cw_sin(a));
+    if (gy < y) y = gy;
+  }
+  return y;
+}
+static binst *batch_push(int p, float s, float x, float y, float z, float yaw, float sx, float sy, float sz) {
+  if (!BL) BL = cw_alloc(sizeof(binst) * BINST_MAX, CW_MEM_GAME);
+  if (nbl >= BINST_MAX) { cw_error("sledrace: more than %d instanced props", BINST_MAX); return NULL; }
+  binst *b = &BL[nbl++];
+  *b = (binst){ .prop = (int16_t)p, .s = s, .x = x, .y = y, .z = z, .yaw = yaw, .sx = sx, .sy = sy, .sz = sz };
+  g_props_placed++;
+  return b;
+}
+/* a prop at (x, z): its base at the lowest snow under a footprint of radius r, sunk by sink (as place) */
+static binst *batch_at(int p, float s, float x, float z, float yaw, float sc, float r, float sink) {
+  float y = foot_ground(x, z, r) - sink;
+  if (lift_ctl) y += 0.6f;
+  if (y > world_ground(x, z) + 0.05f) g_props_floating++;
+  return batch_push(p, s, x, y, z, yaw, sc, sc, sc);
+}
+static binst *batch_s(int p, float s, float d, float yaw_off, float sc, float r, float sink) {
+  float x, z;
+  sim_world(H, s, d, &x, &z);
+  return batch_at(p, s, x, z, heading_at(s) + yaw_off, sc, r, sink);
+}
+/* an arch over the course at s: its two posts on the berms either side (the model is 20 m between posts, stretched
+ * across), its base at the lower post's snow */
+static void arch_over(int p, float s) {
+  float w = sim_width(H, s), half = w + BERM * 0.55f, xl, zl, xr, zr, x, z;
+  sim_world(H, s, -half, &xl, &zl), sim_world(H, s, half, &xr, &zr), sim_world(H, s, 0, &x, &z);
+  float gl = foot_ground(xl, zl, 0.25f), gr = foot_ground(xr, zr, 0.25f), y = fminf(gl, gr) - 0.35f;
+  if (lift_ctl) y += 0.6f;
+  if (y > fminf(world_ground(xl, zl), world_ground(xr, zr)) + 0.05f) g_props_floating++;
+  float k = half / 10.0f;
+  batch_push(p, s, x, y, z, heading_at(s), k, 1.0f + 0.15f * (k - 1), 1.0f);
+}
+static int gltf_parts(cw_res res, part *out, int cap);
+static void batch_flush(void) {
+  float smin = 1e9f, smax = -1e9f;
+  for (int i = 0; i < nbl; i++) smin = fminf(smin, BL[i].s), smax = fmaxf(smax, BL[i].s);
+  static t3_mat4 mats[BINST_MAX];
+  static int idx[BINST_MAX];
+  for (int p = 0; p < P_COUNT; p++) {
+    part parts[16];
+    int np = -1;
+    for (float c0 = smin; c0 <= smax; c0 += BATCH_CH) {
+      int n = 0;
+      float cs = 0;
+      for (int i = 0; i < nbl; i++)
+        if (BL[i].prop == p && BL[i].s >= c0 && BL[i].s < c0 + BATCH_CH) idx[n++] = i, cs += BL[i].s;
+      if (!n) continue;
+      if (np < 0) {
+        if (!prop_res[p].id) prop_res[p] = cw_res_load(PROP_FILE[p], CW_RES_GLTF);
+        np = gltf_parts(prop_res[p], parts, 16);
+        if (!np) { cw_error("sledrace: %s has no meshes", PROP_FILE[p]); break; }
+        if (p == P_FIR)
+          for (int q = 0; q < np; q++) {
+            cw_surface_apply(parts[q].m, "snowcap");
+            if (parts[q].m->name && !strcmp(parts[q].m->name, "bark")) cw_surface_set_float(parts[q].m, "snowcap", "amount", 0.5f);
+            fir_tint(parts[q].m);
+          }
+      }
+      for (int k = 0; k < n; k++) {
+        const binst *b = &BL[idx[k]];
+        float c = cw_cos(b->yaw), sn = cw_sin(b->yaw);
+        t3_mat4 *m = &mats[k];
+        memset(m, 0, sizeof *m);
+        m->e[0] = c * b->sx, m->e[2] = -sn * b->sx, m->e[5] = b->sy, m->e[8] = sn * b->sz, m->e[10] = c * b->sz;
+        m->e[12] = b->x, m->e[13] = b->y, m->e[14] = b->z, m->e[15] = 1;
+      }
+      for (int q = 0; q < np; q++) {
+        t3_instanced_mesh *im = t3_instanced_mesh_new(parts[q].g, parts[q].m, n);
+        const char *mn = parts[q].m->name ? parts[q].m->name : "";
+        int ci = !strcmp(mn, "paint") ? 0 : !strcmp(mn, "hat") ? 1 : !strcmp(mn, "skin") ? 2 : -1;
+        for (int k = 0; k < n; k++) {
+          t3_instanced_mesh_set_matrix_at(im, k, &mats[k]);
+          if (ci >= 0) {
+            uint32_t col = BL[idx[k]].col[ci];
+            t3_instanced_mesh_set_color_at(im, k, col ? t3_color_hex(col) : (t3_color){ 1, 1, 1 });
+          }
+        }
+        im->mesh.base.cast_shadow = PROP_CAST[p];
+        im->mesh.base.receive_shadow = true;
+        add_obj((t3_object *)im);
+        float sm = cs / (float)n, cx, cz;
+        sim_world(H, sm, 0, &cx, &cz);
+        lod_add((t3_object *)im, cx, sim_lerp_at(H, H->y, sm), cz, PROP_FAR[p]);
+      }
+    }
+    for (int q = 0; q < (np > 0 ? np : 0); q++) t3_release(parts[q].g), t3_release(parts[q].m);
+  }
+  nbl = 0;
+}
+
+/* is s clear of the jumps (the run in, the lip and the landing)? */
+static bool clear_of_ramps(float s, float before, float after) {
+  for (int r = 0; r < H->ramps; r++) {
+    float u = s - H->ramp[r].s;
+    if (u > -H->ramp[r].len - before && u < after) return false;
+  }
+  return true;
+}
+
+/* the colours of each hill: Cocoa Bend red, white and green; Pinewood Run red, gold and green; Lantern Ridge pink,
+ * gold and violet */
+static const uint32_t PAPER[HILLS][6] = {
+  { 0xe0202c, 0xf4f0ea, 0x1f9a48, 0x2b6fe8, 0xe0202c, 0x1f9a48 },
+  { 0xd8202c, 0xf0b020, 0x1f8a40, 0xe86a20, 0xb01828, 0xf0b020 },
+  { 0xf05a9a, 0xf5c21b, 0x9a40d0, 0x40c8d8, 0xf05a9a, 0xff8a50 },
+};
+static const uint32_t COATS[] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b, 0x8a4ad0, 0xf08c1e, 0xf05a9a, 0x30c0d0 };
+static const uint32_t HATS[] = { 0xf4f0ea, 0xe0202c, 0x1f9a48, 0xf5c21b, 0x2b6fe8, 0xf05a9a };
+static const uint32_t SKINS[] = { 0xf3c9a6, 0xe0a882, 0xb87a52, 0x8a5636, 0x6a4028, 0xf6d6bc };
+
 static void build_props(void) {
   const sim_hill *h = H;
   const char *lc = cw_test_env("SLED_LIFT");
   lift_ctl = lc && atoi(lc) != 0;
+  nbl = 0;
   cw_rng rng;
   cw_rng_seed(&rng, 4242 + (uint64_t)h->id);
+  const uint32_t *paper = PAPER[h->id];
   /* presents on the course, spinning slowly (world_tick) */
   for (int p = 0; p < h->presents; p++) {
     float x, z;
     sim_world(h, h->present[p].s, h->present[p].d, &x, &z);
-    t3_object *o = place(P_PRESENT_A + p % 3, x, z, cw_rng_range(&rng, 0, 6.28f), 1.15f, 0.25f, 0.0f);
-    if (o) { tint(o, PAPER[(p * 7 + h->id) % 6]); present_o[p] = o; present_y[p] = o->position.y; }
+    t3_object *o = place(P_PRESENT_A + p % 3, x, z, cw_rng_range(&rng, 0, 6.28f), 1.35f, 0.25f, 0.0f);
+    if (o) { tint(o, paper[(p / 3 + p) % 6]); present_o[p] = o; present_y[p] = o->position.y; }
   }
   /* candy-cane gates: two posts, the hooks turned in */
   for (int g = 0; g < h->gates; g++) {
@@ -519,58 +659,147 @@ static void build_props(void) {
   /* each jump: a flag at both ends of its lip, and a painted blue line across the snow at the lip */
   for (int r = 0; r < h->ramps; r++) {
     float w = sim_width(h, h->ramp[r].s);
-    /* only at the lane's edges: never a pole in the middle of the course where two ramps meet */
     if (h->ramp[r].d0 < -w + 1) place_s(P_FLAG, h->ramp[r].s, -w - 0.6f, 0, 1.0f, 0.05f, 0.3f);
     if (h->ramp[r].d1 > w - 1) place_s(P_FLAG, h->ramp[r].s, w + 0.6f, 3.14159f, 1.0f, 0.05f, 0.3f);
   }
   /* the start gate over the start line, the finish arch over the finish line */
   place_s(P_ARCH_START, 0, 0, 0, 1.0f, 0, 0.2f);
   place_s(P_ARCH_FINISH, h->len, 0, 0, 1.0f, 0, 0.2f);
+  /* piles of big presents either side of the start pad and the finish */
+  for (int side = -1; side <= 1; side += 2)
+    for (int k = 0; k < 7; k++) {
+      float s = (k < 4 ? -8.0f + (float)k * 2.2f : h->len - 14 + (float)(k - 4) * 3.0f), w = sim_width(h, s);
+      binst *b = batch_s(P_PRESENT_A + k % 3, s, (float)side * (w + 0.8f + (float)(k % 2) * 1.1f), cw_rng_range(&rng, 0, 6.28f), cw_rng_range(&rng, 2.4f, 3.6f), 0.5f, 0.05f);
+      if (b) b->col[0] = paper[(k + (side > 0)) % 6];
+    }
+  /* the podium, and round it: a trophy, bunting on two candy-cane poles, a big lit tree behind */
   {
-    float x, z;
-    sim_world(h, h->len + PODIUM_S, 0, &x, &z);
-    t3_object *pod = place(P_PODIUM, x, z, heading_at(h->len + PODIUM_S), 1.0f, 0.9f, 0.05f);
-    g_podium_y = pod ? pod->position.y : sim_surface(h, h->len + PODIUM_S, 0);
-  }
-  /* the village at the foot of the hill: cabins round the runout, the big tree */
-  for (int k = 0; k < 6; k++) {
-    float s = h->len + 18 + (float)(k / 2) * 22, side = k % 2 ? 1.0f : -1.0f, w = sim_width(h, s);
-    place_s(P_CABIN, s, side * (w + BERM + 9 + (float)(k % 3) * 2), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
-  }
-  {
-    float s = h->len + 75, w = sim_width(h, s), x, z;
-    sim_world(h, s, -(w + BERM + 4), &x, &z);
+    float x, z, s = h->len + PODIUM_S;
+    sim_world(h, s, 0, &x, &z);
+    t3_object *pod = place(P_PODIUM, x, z, heading_at(s), 1.0f, 0.9f, 0.05f);
+    g_podium_y = pod ? pod->position.y : sim_surface(h, s, 0);
+    place_s(P_TROPHY, s + 1.3f, -2.1f, 0.4f, 1.0f, 0.25f, 0.02f);
+    /* a crowd of kids cheering behind the podium, facing down the hill (the results camera) */
+    for (int k = 0; k < 12; k++) {
+      float d = (float)(k - 6) * 1.25f + 0.6f + cw_rng_range(&rng, -0.25f, 0.25f), ss = s - 3.6f - (float)(k % 2) * 1.1f - fabsf(d) * 0.15f;
+      binst *b = batch_s(P_CROWD, ss, d, cw_rng_range(&rng, -0.3f, 0.3f), cw_rng_range(&rng, 0.95f, 1.15f), 0.2f, 0.04f);
+      if (b) b->col[0] = COATS[(k * 3 + 1) % 8], b->col[1] = HATS[(k * 5 + 2) % 6], b->col[2] = SKINS[(k * 7) % 6];
+    }
+    for (int side = -1; side <= 1; side += 2) place_s(P_CANE, s - 1.2f, (float)side * 7.6f, side > 0 ? 3.14159f : 0, 1.35f, 0.1f, 0.4f);
+    float bx, bz;
+    sim_world(h, s - 1.2f, 0, &bx, &bz);
+    t3_object *bt = place(P_BUNTING, bx, bz, heading_at(s), 1.0f, 0, 0);
+    if (bt) bt->position.y = world_ground(bx, bz) + 4.1f, bt->scale = (t3_vec3){ 1.25f, 1, 1 };
+    /* the big tree, lit and dressed, behind the podium where the results camera looks */
+    float w = sim_width(h, s - 16), tx, tz;
+    sim_world(h, s - 16, -(w + BERM + 3), &tx, &tz);
     if (fir_res.id) {
       part parts[4];
       int np = gltf_parts(fir_res, parts, 4);
-      float y = world_ground(x, z) - 0.3f;
+      float y = world_ground(tx, tz) - 0.3f;
       for (int p = 0; p < np; p++) {
         t3_mesh *m = t3_mesh_new(parts[p].g, parts[p].m);
-        t3_object_set_position(m, x, y, z);
+        t3_object_set_position(m, tx, y, tz);
         m->base.scale = (t3_vec3){ 1.6f, 1.6f, 1.6f };
         shadow_all(&m->base, true);
         add_obj(&m->base);
         t3_release(parts[p].g), t3_release(parts[p].m);
       }
-      t3_object *dress = place(P_TREE_DRESS, x, z, 0, 1.0f, 0, 0.3f);
-      (void)dress;
+      place(P_TREE_DRESS, tx, tz, 0, 1.0f, 0, 0.3f);
+    }
+    /* a gingerbread house across from it */
+    sim_world(h, s - 10, w + BERM + 6, &tx, &tz);
+    place(P_GINGER, tx, tz, heading_at(s) - 1.5708f - 0.5f, 1.0f, 2.6f, 0.15f);
+  }
+  /* the crowd: kids cheering either side of the finish, behind the fences */
+  for (int side = -1; side <= 1; side += 2)
+    for (int k = 0; k < (h->id == 2 ? 14 : 11); k++) {
+      float s = h->len - 30 + (float)k * 3.2f + cw_rng_range(&rng, -0.8f, 0.8f), w = sim_width(h, s);
+      float d = (float)side * (w + BERM + 1.6f + (float)(k % 3) * 0.9f + cw_rng_range(&rng, 0, 0.4f));
+      binst *b = batch_s(P_CROWD, s, d, (side > 0 ? -1.5708f : 1.5708f) + cw_rng_range(&rng, -0.35f, 0.35f), cw_rng_range(&rng, 0.9f, 1.15f), 0.2f, 0.04f);
+      if (b) b->col[0] = COATS[cw_rng_int(&rng, 0, 7)], b->col[1] = HATS[cw_rng_int(&rng, 0, 5)], b->col[2] = SKINS[cw_rng_int(&rng, 0, 5)];
+    }
+  /* the village at the foot of the hill: cabins round the runout */
+  for (int k = 0; k < 6; k++) {
+    float s = h->len + 18 + (float)(k / 2) * 22, side = k % 2 ? 1.0f : -1.0f, w = sim_width(h, s);
+    batch_s(P_CABIN, s, side * (w + BERM + 9 + (float)(k % 3) * 2), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
+  }
+  /* light arches over the course: candy-striped with coloured bulbs, or paper lanterns on Lantern Ridge */
+  {
+    int want = h->id == 0 ? 9 : h->id == 1 ? 11 : 13;
+    float step = (h->len - 80) / (float)want;
+    for (int k = 0; k < want; k++) {
+      float s = 50 + step * ((float)k + 0.5f);
+      for (int t = 0; t < 12 && !clear_of_ramps(s, 6, 32); t++) s += 6;
+      if (!clear_of_ramps(s, 6, 32)) continue;
+      arch_over(h->id == 2 && k % 4 != 3 ? P_ARCH_LANTERNS : P_ARCH_LIGHTS, s);
     }
   }
-  /* a few cabins up the hill on Cocoa Bend, lanterns lining Lantern Ridge, fences along the berms */
-  if (h->id == 0)
+  /* small decorated firs by the course, dressed with balls, bulbs and a star */
+  {
+    float every = h->id == 0 ? 20 : h->id == 1 ? 13 : 24;
+    int side = 1;
+    for (float s = 30; s < h->len - 10; s += every * cw_rng_range(&rng, 0.8f, 1.2f), side = -side) {
+      float w = sim_width(h, s), d = (float)side * (w + BERM + cw_rng_range(&rng, -0.2f, 1.8f)), x, z; /* on the berm's crest, in sight of the lane */
+      sim_world(h, s, d, &x, &z);
+      float ns, nd;
+      sim_nearest(h, x, z, &ns, &nd);
+      if (fabsf(nd) < sim_width(h, ns) + BERM - 0.5f) continue;
+      float sc = cw_rng_range(&rng, 0.3f, 0.46f), yaw = cw_rng_range(&rng, 0, 6.28f);
+      binst *b = batch_at(P_FIR, s, x, z, yaw, sc, 0.2f, 0.2f);
+      if (b) {
+        batch_push(P_FIR_DRESS, s, x, b->y, z, yaw, sc, sc, sc);
+        /* presents under some of them */
+        if (cw_rng_float(&rng) < 0.45f)
+          for (int q = 0; q < 3; q++) {
+            float a = yaw + (float)q * 2.1f, rr = 1.1f + 0.3f * (float)q, px = x + rr * cw_cos(a), pz = z + rr * cw_sin(a);
+            binst *pb = batch_at(P_PRESENT_A + q, s, px, pz, a * 1.7f, cw_rng_range(&rng, 1.8f, 2.6f), 0.4f, 0.04f);
+            if (pb) pb->col[0] = paper[(q + (int)s) % 6];
+          }
+      }
+    }
+  }
+  /* each hill its own dressing */
+  if (h->id == 0) {
+    /* Cocoa Bend: a few cabins up the hill, gingerbread houses, candy-cane posts along the berms */
     for (float s = 160; s < h->len - 100; s += 260) {
       float side = ((int)s / 260) % 2 ? 1.0f : -1.0f;
-      place_s(P_CABIN, s, side * (sim_width(h, s) + BERM + 14), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
+      batch_s(P_CABIN, s, side * (sim_width(h, s) + BERM + 14), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
+      batch_s(P_GINGER, s + 30, -side * (sim_width(h, s + 30) + BERM + 9), side > 0 ? 1.5708f : -1.5708f, 1.0f, 2.6f, 0.15f);
     }
-  if (h->id == 2) build_light_strings();
-  if (h->id == 2)
+    for (float s = 10; s < h->len; s += 17)
+      for (int side = -1; side <= 1; side += 2) batch_s(P_CANE, s, (float)side * (sim_width(h, s) + BERM - 0.4f), side > 0 ? 3.14159f : 0, 0.8f, 0.08f, 0.25f);
+    build_light_strings(BERM - 0.4f, 17, 2.2f);
+  }
+  if (h->id == 1) {
+    /* Pinewood Run: cabins in clearings, a gingerbread house half way */
+    batch_s(P_CABIN, h->len * 0.33f, sim_width(h, h->len * 0.33f) + BERM + 12, -1.5708f, 1.0f, 3.6f, 0.15f);
+    batch_s(P_CABIN, h->len * 0.66f, -(sim_width(h, h->len * 0.66f) + BERM + 12), 1.5708f, 1.0f, 3.6f, 0.15f);
+    batch_s(P_GINGER, h->len * 0.5f, sim_width(h, h->len * 0.5f) + BERM + 9, -1.5708f, 1.0f, 2.6f, 0.15f);
+  }
+  if (h->id == 2) {
+    /* Lantern Ridge: lanterns all the way down with strings of bulbs between them, gingerbread houses */
+    build_light_strings(1.6f, 22, 2.3f);
     for (float s = 10; s < h->len; s += 22)
-      for (int side = -1; side <= 1; side += 2) place_s(P_LANTERN, s, (float)side * (sim_width(h, s) + 1.6f), side > 0 ? 3.14159f : 0, 1.0f, 0.1f, 0.35f);
+      for (int side = -1; side <= 1; side += 2) batch_s(P_LANTERN, s, (float)side * (sim_width(h, s) + 1.6f), side > 0 ? 3.14159f : 0, 1.0f, 0.1f, 0.35f);
+    for (float s = 240; s < h->len - 100; s += 330) {
+      float side = ((int)s / 330) % 2 ? 1.0f : -1.0f;
+      batch_s(P_GINGER, s, side * (sim_width(h, s) + BERM + 9), side > 0 ? -1.5708f : 1.5708f, 1.0f, 2.6f, 0.15f);
+    }
+  }
+  /* little candy-cane stakes lining the lane on Cocoa Bend and Pinewood Run (Lantern Ridge has its lanterns) */
+  if (h->id != 2)
+    for (float s = 14; s < h->len - 6; s += 12) {
+      if (!clear_of_ramps(s, 2, 4)) continue;
+      for (int side = -1; side <= 1; side += 2) batch_s(P_CANE, s, (float)side * (sim_width(h, s) + 0.7f), side > 0 ? 3.14159f : 0, 0.38f, 0.05f, 0.12f);
+    }
+  /* fences along the berms on some stretches */
   for (float s = 30; s < h->len - 20; s += 4.0f) {
     int seg = (int)(s / 90);
     if (seg % 3 != 1) continue;
-    for (int side = -1; side <= 1; side += 2) place_s(P_FENCE, s, (float)side * (sim_width(h, s) + BERM + 1.2f), 1.5708f, 1.0f, 2.0f, 0.3f);
+    for (int side = -1; side <= 1; side += 2) batch_s(P_FENCE, s, (float)side * (sim_width(h, s) + BERM + 1.2f), 1.5708f, 1.0f, 2.0f, 0.3f);
   }
+  batch_flush();
 }
 
 /* ── the mountains all round: a ring of snowy peaks a kilometre and more out, rock showing on the steep faces,
@@ -637,17 +866,48 @@ void world_build(const sim_hill *h) {
   world_light(h->id);
 }
 
-/* the sky and the sun: a bright blue morning, a golden afternoon, a pink and gold sunset. Sunny snow with contrast: a
- * blue sky fills the shade (the hemisphere light) so shaded slopes go blue while the sunlit faces stay warm white. */
+/* the sky and the sun: a bright blue morning, a golden afternoon, a pink and gold sunset. Sunny snow with colour: a
+ * saturated blue sky fills the shade (the hemisphere light) so shaded snow goes a clear soft blue while sunlit snow
+ * stays a warm white, and a grade of our own before the tone curve keeps the colours rich (the tone curve alone
+ * washes them out) and lifts the shade toward blue rather than grey. */
 typedef struct {
-  float tod, sun, sky, hemi, exposure, fog;
+  float tod, sun, sky, hemi, exposure, fog, mie;
   float sky_col[3], ground_col[3], fog_col[3];
+  float sat, shade_l, shade_k, warm; /* the grade: saturation, the brightness under which shade is tinted, its share, highlight warmth */
+  float shade_col[3];
 } hill_light;
 static const hill_light LIGHT[HILLS] = {
-  { 11.0f, 5.4f, 1.7f, 0.85f, 0.7f, 0.0007f, { 0.42f, 0.6f, 1.0f }, { 0.5f, 0.55f, 0.68f }, { 0.62f, 0.75f, 0.96f } },
-  { 13.9f, 5.0f, 1.6f, 0.8f, 0.72f, 0.0008f, { 0.45f, 0.58f, 0.95f }, { 0.55f, 0.52f, 0.6f }, { 0.75f, 0.74f, 0.85f } },
-  { 15.85f, 4.4f, 2.1f, 0.9f, 0.8f, 0.0009f, { 0.55f, 0.5f, 0.85f }, { 0.6f, 0.5f, 0.6f }, { 0.95f, 0.72f, 0.72f } },
+  /* Cocoa Bend: a crisp blue morning */
+  { 10.8f, 5.6f, 1.5f, 1.25f, 0.78f, 0.0006f, 0.22f, { 0.32f, 0.55f, 1.0f }, { 0.75f, 0.8f, 0.95f }, { 0.66f, 0.8f, 1.0f },
+    1.32f, 0.55f, 0.55f, 0.06f, { 0.78f, 0.9f, 1.25f } },
+  /* Pinewood Run: a golden afternoon */
+  { 15.0f, 5.4f, 1.5f, 1.15f, 0.8f, 0.0007f, 0.35f, { 0.36f, 0.52f, 1.0f }, { 0.8f, 0.74f, 0.7f }, { 0.95f, 0.85f, 0.75f },
+    1.35f, 0.5f, 0.5f, 0.12f, { 0.8f, 0.88f, 1.25f } },
+  /* Lantern Ridge: a pink and gold sunset, the course kept bright (the lanterns and the strings light it) */
+  { 16.55f, 7.5f, 2.6f, 1.5f, 1.1f, 0.0008f, 0.8f, { 0.62f, 0.5f, 1.0f }, { 0.95f, 0.7f, 0.8f }, { 1.0f, 0.72f, 0.75f },
+    1.38f, 0.5f, 0.5f, 0.14f, { 0.88f, 0.84f, 1.25f } },
 };
+static const char *GRADE_GLSL =
+  "vec3 cw_scene_grade(vec3 c, vec2 uv) {\n"
+  "  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));\n"
+  "  c = max(mix(vec3(l), c, u_sg0.x), vec3(0.0));\n"
+  "  float sh = (1.0 - smoothstep(0.0, u_sg0.y, l)) * u_sg0.z;\n"
+  "  c *= mix(vec3(1.0), u_sg1.rgb, sh);\n"
+  "  float hi = smoothstep(0.6, 2.0, l) * u_sg0.w;\n"
+  "  c *= vec3(1.0 + hi * 0.5, 1.0 + hi * 0.2, 1.0 - hi * 0.3);\n"
+  "  return c;\n"
+  "}\n";
+static const char *GRADE_WGSL =
+  "fn cw_scene_grade(c0: vec3f, uv: vec2f) -> vec3f {\n"
+  "  var c = c0;\n"
+  "  let l = dot(c, vec3f(0.2126, 0.7152, 0.0722));\n"
+  "  c = max(mix(vec3f(l), c, u.u_sg0.x), vec3f(0.0));\n"
+  "  let sh = (1.0 - smoothstep(0.0, u.u_sg0.y, l)) * u.u_sg0.z;\n"
+  "  c = c * mix(vec3f(1.0), u.u_sg1.xyz, sh);\n"
+  "  let hi = smoothstep(0.6, 2.0, l) * u.u_sg0.w;\n"
+  "  c = c * vec3f(1.0 + hi * 0.5, 1.0 + hi * 0.2, 1.0 - hi * 0.3);\n"
+  "  return c;\n"
+  "}\n";
 void world_light(int hill) {
   const hill_light *L = &LIGHT[hill];
   cw_node sky = cw_node_get(level_n, "Sky"), sun = cw_node_get(level_n, "Sun"), env = cw_node_get(level_n, "Env"), fog = cw_node_get(level_n, "Fog"), post = cw_node_get(level_n, "Post");
@@ -655,11 +915,11 @@ void world_light(int hill) {
   cw_node_set(sky, "north", cw_val_float(20)); /* the sun behind and to the side of a racer looking down the hill */
   cw_node_set(sky, "sun_energy", cw_val_float(L->sun));
   cw_node_set(sky, "sky_energy", cw_val_float(L->sky));
-  cw_node_set(sky, "mie", cw_val_float(hill == 2 ? 0.7f : 0.25f));
-  cw_node_set(sky, "rayleigh", cw_val_float(1.15f));
+  cw_node_set(sky, "mie", cw_val_float(L->mie));
+  cw_node_set(sky, "rayleigh", cw_val_float(1.25f));
   cw_node_set(sky, "ground_color", cw_val_color(0.86f, 0.9f, 0.97f, 1));
   cw_node_set(sky, "sun_disk_intensity", cw_val_float(0.04f));
-  cw_node_set(env, "ambient_energy", cw_val_float(0.05f));
+  cw_node_set(env, "ambient_energy", cw_val_float(0.04f));
   cw_node_set(env, "hemi_energy", cw_val_float(L->hemi));
   cw_node_set(env, "sky_color", cw_val_color(L->sky_col[0], L->sky_col[1], L->sky_col[2], 1));
   cw_node_set(env, "ground_color", cw_val_color(L->ground_col[0], L->ground_col[1], L->ground_col[2], 1));
@@ -668,10 +928,14 @@ void world_light(int hill) {
   cw_node_set(fog, "base_height", cw_val_float(-600));
   cw_node_set(fog, "use_sky_color", cw_val_bool(false));
   cw_node_set(fog, "color", cw_val_color(L->fog_col[0], L->fog_col[1], L->fog_col[2], 1));
-  cw_node_set(fog, "max_opacity", cw_val_float(0.55f));
-  cw_node_set(fog, "start_distance", cw_val_float(90));
+  cw_node_set(fog, "max_opacity", cw_val_float(0.5f));
+  cw_node_set(fog, "start_distance", cw_val_float(110));
   cw_node_set(fog, "sky_distance", cw_val_float(0));
   cw_node_set(post, "exposure", cw_val_float(L->exposure));
+  cw_pipeline *pl = cw_pipeline_of(cw_scene_app_tree());
+  cw_pipeline_set_scene_grade(pl, GRADE_GLSL, GRADE_WGSL);
+  const float g0[4] = { L->sat, L->shade_l, L->shade_k, L->warm }, g1[4] = { L->shade_col[0], L->shade_col[1], L->shade_col[2], 0 };
+  cw_pipeline_set_scene_grade_params(pl, g0, g1);
   (void)sun;
 }
 

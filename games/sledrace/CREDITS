@@ -17,4 +17,12 @@ Snow textures (assets/textures/snow_*, drift_*, packed_*): ambientCG Snow010A, S
 snow_02, CC0 1.0 (https://docs.ambientcg.com/license/, https://polyhaven.com/license), as graded for the
 cartwheel-examples racer game.
 
-Fonts and button prompts: cartwheel-engine's own.
+Fonts (assets/fonts/):
+  Titan One (Regular): the place, the countdown and the words that pop up.
+    Copyright (c) 2011, Rodrigo Fuenzalida, with Reserved Font Name Titan.
+    SIL Open Font License 1.1 (assets/fonts/TitanOne-OFL.txt).
+  Fredoka (Bold): the HUD, prompts and menus.
+    Copyright 2016 The Fredoka Project Authors.
+    SIL Open Font License 1.1 (assets/fonts/Fredoka-OFL.txt).
+
+Button prompts: cartwheel-engine's own.

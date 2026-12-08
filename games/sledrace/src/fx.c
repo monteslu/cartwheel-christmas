@@ -15,6 +15,7 @@ static cw_node particles(const char *name, int amount, float life) {
   cw_node_set(n, "lifetime", cw_val_float(life));
   return n;
 }
+static cw_node podium_cf[4];
 static void setf(cw_node n, const char *p, float v) { cw_node_set(n, p, cw_val_float(v)); }
 static void sets(cw_node n, const char *p, const char *v) { cw_node_set(n, p, cw_val_string(v)); }
 
@@ -77,6 +78,23 @@ void fx_init(void) {
         setf(n, "size", 0.12f), setf(n, "spin", 6), sets(n, "color_ramp", "0 1 0.25 0.25 1, 0.25 0.3 0.6 1 1, 0.5 1 0.85 0.2 1, 0.75 0.3 0.8 0.4 1, 1 1 0.4 0.8 0");
         break;
     }
+  }
+  /* confetti falling over the podium the whole time the results show: four papers of colour drifting down slowly,
+   * turning as they go (coloured paper in the light, never a light of its own) */
+  static const float CF[4][3] = { { 1, 0.2f, 0.25f }, { 1, 0.8f, 0.15f }, { 0.25f, 0.8f, 0.35f }, { 0.3f, 0.55f, 1 } };
+  for (int k = 0; k < 4; k++) {
+    char nm[20];
+    snprintf(nm, sizeof nm, "PodiumConfetti%d", k + 1);
+    cw_node n = podium_cf[k] = particles(nm, 160, 6.5f);
+    cw_node_set(n, "emission_shape", cw_val_enum("BOX")), cw_node_set(n, "emission_extents", cw_val_vec3(9, 0.5f, 5));
+    cw_node_set(n, "direction", cw_val_vec3(0, -1, 0)), setf(n, "spread", 30), setf(n, "speed_min", 0.4f), setf(n, "speed_max", 1.2f);
+    cw_node_set(n, "gravity", cw_val_vec3(0, -1.1f, 0)), setf(n, "damping", 0.4f), setf(n, "turbulence", 0.9f), setf(n, "turbulence_scale", 0.3f);
+    setf(n, "size", 0.14f), setf(n, "size_random", 0.4f), setf(n, "spin", 5), setf(n, "preprocess", 3);
+    cw_node_set(n, "color", cw_val_color(CF[k][0], CF[k][1], CF[k][2], 1));
+    sets(n, "color_ramp", "0 1 1 1 0, 0.06 1 1 1 1, 0.85 1 1 1 1, 1 1 1 1 0");
+    cw_node_set(n, "blend", cw_val_enum("ALPHA")), setf(n, "camera_fade", 1.0f);
+    cw_node_set(n, "seed", cw_val_int(301 + k));
+    cw_node_set(n, "emitting", cw_val_bool(false));
   }
   for (int i = 0; i < MAX_PLAYERS; i++) {
     char nm[16];
@@ -236,6 +254,20 @@ void fx_tick(const sim_race *R, float dt) {
       float x, z;
       sim_world(R->hill, R->hill->len + 6, 0, &x, &z);
       fx_burst(FXB_CONFETTI, (t3_vec3){ x, sim_surface(R->hill, R->hill->len + 6, 0) + 5.0f, z }, 0);
+    }
+  }
+  /* confetti over the podium while the results show */
+  {
+    static bool cf_on;
+    bool on = GS.ph == PH_RESULTS;
+    if (on != cf_on) {
+      cf_on = on;
+      float x, z, s = R->hill->len + PODIUM_S;
+      sim_world(R->hill, s, 0, &x, &z);
+      for (int k = 0; k < 4; k++) {
+        cw_node3d_set_position(podium_cf[k], (t3_vec3){ x, sim_surface(R->hill, s, 0) + 9.5f, z });
+        cw_node_set(podium_cf[k], "emitting", cw_val_bool(on));
+      }
     }
   }
   /* snow falling round each person's view, ahead of their sled (fewer flakes each when four views share the frame) */

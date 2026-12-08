@@ -69,23 +69,27 @@ static void set_cam(int i, t3_vec3 p, t3_vec3 look, float fov) {
   cw_node_set(cam[i], "fov", cw_val_float(fov));
 }
 
-/* the chase: behind the sled along the course's heading (not the sled's, which swings in a carve or spins in a trick) */
-static void chase_target(const sim_race *R, int i, t3_vec3 *eye, t3_vec3 *look, float *fov) {
+/* the chase: close and low behind the sled along the course's heading (not the sled's, which swings in a carve or
+ * spins in a trick), so the kid and the sled fill the lower third of the view and the snow rushes past. A split view
+ * (narrower) sits a little further back to keep the sled whole. The field of view swells gently with speed and a
+ * little more on a boost (eased, never a jolt). */
+static void chase_target(const sim_race *R, int i, int views, t3_vec3 *eye, t3_vec3 *look, float *fov) {
   const sim_hill *h = R->hill;
   const sim_racer *r = &R->r[i];
-  float s = r->s, d = r->d * 0.85f;
+  float back = views > 1 ? 3.9f : 3.4f, rise = views > 1 ? 1.55f : 1.35f;
+  float s = r->s, d = r->d * 0.92f;
   float bx, bz, ax, az;
-  sim_world(h, s - 6.2f, d, &bx, &bz);
-  sim_world(h, s + 9.0f, r->d * 0.9f, &ax, &az);
-  float ground_b = sim_surface(h, s - 6.2f, d);
+  sim_world(h, s - back, d, &bx, &bz);
+  sim_world(h, s + 7.0f, r->d * 0.95f, &ax, &az);
+  float ground_b = sim_surface(h, s - back, d);
   float ground_here = sim_surface(h, s, r->d);
   float above = r->y - ground_here;
-  float ey = fmaxf(ground_b + 2.7f, r->y + 2.1f + above * 0.15f);
-  if (R->state == RACE_COUNT) ey += 2.2f; /* on the grid: over the heads of the row behind */
+  float ey = fmaxf(ground_b + rise + 0.2f, r->y + rise + above * 0.25f);
+  if (R->state == RACE_COUNT) ey += 1.2f, back += 1.0f; /* on the grid: over the heads of the row behind */
   *eye = v3(bx, ey, bz);
-  float ly = r->y + 0.6f - (r->air ? above * 0.4f : 0);
-  *look = v3(ax, fminf(ly, sim_surface(h, s + 9, r->d) + 1.2f + (r->air ? above * 0.5f : 0)), az);
-  *fov = 60 + clampf_v(r->v - 10, 0, 14) * 0.7f;
+  float ly = r->y + 0.75f - (r->air ? above * 0.35f : 0);
+  *look = v3(ax, fminf(ly, sim_surface(h, s + 7, r->d) + 1.1f + (r->air ? above * 0.5f : 0)), az);
+  *fov = 62 + clampf_v(r->v - 10, 0, 16) * 0.55f + (r->boost_t > 0 || r->start_boost_t > 0 ? 5.0f : 0) + r->tuck_k * 2.0f;
 }
 
 void view_tick(const sim_race *R, int views, float dt) {
@@ -93,7 +97,7 @@ void view_tick(const sim_race *R, int views, float dt) {
     chase *c = &C[i];
     t3_vec3 eye, look;
     float fov;
-    chase_target(R, i, &eye, &look, &fov);
+    chase_target(R, i, views, &eye, &look, &fov);
     c->p0 = c->p, c->l0 = c->look, c->f0 = c->fov;
     if (c->cut) {
       c->p = eye, c->look = look, c->fov = fov, c->vel = v3(0, 0, 0), c->last_target = eye;
@@ -102,9 +106,9 @@ void view_tick(const sim_race *R, int views, float dt) {
     } else {
       t3_vec3 tv = vmul(vsub(eye, c->last_target), 1.0f / dt);
       c->last_target = eye;
-      spring(&c->p, &c->vel, eye, tv, 6.0f, dt);
+      spring(&c->p, &c->vel, eye, tv, 7.0f, dt);
       c->look = vadd(c->look, vmul(vsub(look, c->look), 1 - cw_exp(-dt * 14)));
-      c->fov += (fov - c->fov) * (1 - cw_exp(-dt * 2.5f));
+      c->fov += (fov - c->fov) * (1 - cw_exp(-dt * 1.8f));
     }
     /* never under the snow */
     float g = world_ground(c->p.x, c->p.z) + 0.8f;
@@ -157,10 +161,10 @@ void view_results(const sim_race *R, float t) {
   /* from down the runout, looking back up at the podium with the finish arch and the hill behind it */
   float s = h->len + PODIUM_S, x, z, cx, cz;
   sim_world(h, s, 0, &cx, &cz);
-  float a = 0.25f * cw_sin(t * 0.18f), dist = 11.5f - 1.5f * fminf(t / 4, 1);
+  float a = 0.22f * cw_sin(t * 0.18f), dist = 10.0f - 1.4f * fminf(t / 4, 1);
   sim_world(h, s + dist * cw_cos(a), dist * cw_sin(a), &x, &z);
   float g = sim_surface(h, s, 0);
-  set_cam(0, v3(x, g + 2.4f, z), v3(cx, g + 1.5f, cz), 50);
+  set_cam(0, v3(x, g + 1.9f, z), v3(cx, g + 1.75f, cz), 52);
   for (int i = 0; i < CAMS; i++) C[i].cut = true;
 }
 

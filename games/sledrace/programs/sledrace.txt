@@ -60,3 +60,10 @@ depth+xcsm_snowcap
 depth+xcsm_plain_snowcap
 standard+senv+l0001+xcsm
 standard+senv+l0001+xcsm_plain
+# surveyed (tools/programs.mjs): 6 state(s) the runs drew
+standard+map+rep+instbig+nmap+ao+rmap+mmap+senv+icol+l0001+xcsm_plain
+standard+instbig+senv+l0001+xcsm_plain
+standard+map+rep+nmap+ao+rmap+mmap+senv+ds+l0001+xcsm_plain
+standard+map+rep+instbig+nmap+ao+rmap+mmap+senv+icol+l0001+xcsm
+standard+instbig+senv+l0001+xcsm
+standard+map+rep+nmap+ao+rmap+mmap+senv+ds+l0001+xcsm

@@ -28,21 +28,21 @@ static const hill_def HILL[HILLS] = {
              { -30, 950 }, { -4, 1060 }, { 0, 1180 } },
     .ngrade = 7, .grade = { { 0, 0.12f }, { 0.15f, 0.2f }, { 0.35f, 0.15f }, { 0.5f, 0.22f }, { 0.7f, 0.14f }, { 0.85f, 0.19f }, { 1, 0.12f } },
     .w = 9.0f, .nramps = 2, .ramps = { { 0.30f, 8, 0.9f, -9, 9 }, { 0.72f, 9, 1.2f, -9, 9 } },
-    .present_every = 52, .snowmen = 10, .gates = 4 },
+    .present_every = 96, .snowmen = 10, .gates = 4 },
   { /* Pinewood Run: through the firs, tighter, golden afternoon */
     .name = "Pinewood Run", .npts = 14,
     .pts = { { 0, -20 }, { 0, 50 }, { 40, 140 }, { 70, 240 }, { 20, 330 }, { -50, 400 }, { -70, 500 }, { -20, 590 }, { 50, 660 },
              { 60, 780 }, { 0, 880 }, { -40, 990 }, { -10, 1110 }, { -6, 1230 } },
     .ngrade = 8, .grade = { { 0, 0.14f }, { 0.12f, 0.22f }, { 0.3f, 0.16f }, { 0.45f, 0.24f }, { 0.6f, 0.17f }, { 0.75f, 0.26f }, { 0.9f, 0.18f }, { 1, 0.13f } },
     .w = 7.5f, .nramps = 3, .ramps = { { 0.22f, 8, 0.9f, -7.5f, 0.5f }, { 0.22f, 10, 1.6f, 1.5f, 7.5f }, { 0.64f, 10, 1.4f, -7.5f, 7.5f } },
-    .present_every = 48, .snowmen = 12, .gates = 6 },
+    .present_every = 92, .snowmen = 12, .gates = 6 },
   { /* Lantern Ridge: the longest, sunset, string lights and the giant jump */
     .name = "Lantern Ridge", .npts = 15,
     .pts = { { 0, -20 }, { 0, 50 }, { -30, 150 }, { -80, 240 }, { -60, 350 }, { 10, 420 }, { 70, 500 }, { 60, 610 }, { 0, 700 },
              { -40, 800 }, { -20, 900 }, { 40, 990 }, { 50, 1100 }, { 10, 1200 }, { 6, 1320 } },
     .ngrade = 9, .grade = { { 0, 0.13f }, { 0.1f, 0.2f }, { 0.25f, 0.17f }, { 0.4f, 0.24f }, { 0.52f, 0.15f }, { 0.65f, 0.22f }, { 0.78f, 0.16f }, { 0.9f, 0.25f }, { 1, 0.13f } },
     .w = 8.0f, .nramps = 4, .ramps = { { 0.18f, 8, 1.0f, -8, 8 }, { 0.42f, 10, 1.5f, -8, -0.5f }, { 0.42f, 8, 0.9f, 0.5f, 8 }, { 0.80f, 12, 2.0f, -8, 8 } },
-    .present_every = 48, .snowmen = 12, .gates = 6 },
+    .present_every = 100, .snowmen = 12, .gates = 6 },
 };
 
 const char *sim_hill_name(int id) { return HILL[id < 0 || id >= HILLS ? 0 : id].name; }
@@ -308,21 +308,22 @@ void sim_build_hill(sim_hill *h, int id) {
     float side = h->k[i] > 0 ? -1.0f : 1.0f; /* the inside */
     h->gate[h->gates++] = (sim_spot){ bs, side * (h->w[i] - GATE_HALF - 1.0f) };
   }
-  /* presents: rows of three along the course, on and off the racing line */
-  for (float s = 40; s < h->len - 30 && h->presents + 3 <= PRESENT_MAX; s += def->present_every) {
-    if (NEAR_RAMP(s, 8, 18)) continue;
+  /* presents: a few tempting lines of three, a gentle curve off the racing line (steer out for them, or keep the
+   * line): spaced well apart so each one is a choice, never a carpet */
+  for (float s = 60; s < h->len - 40 && h->presents + 3 <= PRESENT_MAX; s += def->present_every) {
+    if (NEAR_RAMP(s, 10, 22)) { s += 16 - def->present_every; continue; }
     bool by_gate = false;
     for (int q = 0; q < h->gates; q++)
-      if (fabsf(h->gate[q].s - s) < 14) by_gate = true;
-    if (by_gate) continue;
+      if (fabsf(h->gate[q].s - s) < 18) by_gate = true;
+    if (by_gate) { s += 20 - def->present_every; continue; }
     int i = sim_sample(h, s);
-    float w = h->w[i], c = h->line[i] + cw_rng_range(&rng, -2.0f, 2.0f);
-    int pattern = cw_rng_int(&rng, 0, 2);
+    float w = h->w[i], side = cw_rng_int(&rng, 0, 1) ? 1.0f : -1.0f;
+    float c = h->line[i] + side * cw_rng_range(&rng, 1.5f, 3.5f);
+    int pattern = cw_rng_int(&rng, 0, 1);
     for (int k = 0; k < 3; k++) {
-      float d, ss = s;
-      if (pattern == 0) d = c + (float)(k - 1) * 3.2f;               /* across */
-      else if (pattern == 1) d = c, ss = s + (float)k * 5.0f;         /* along the line */
-      else d = c + (float)(k - 1) * 2.0f, ss = s + (float)k * 4.0f; /* a diagonal */
+      float ss = s + (float)k * 4.5f, d;
+      if (pattern == 0) d = c + side * (float)k * 1.2f;   /* drifting out: a curve to follow */
+      else d = c + side * 1.0f * cw_sin((float)k * 1.2f); /* an arc */
       d = clampf_(d, -w + 1.2f, w - 1.2f);
       h->present[h->presents++] = (sim_spot){ ss, d };
     }
