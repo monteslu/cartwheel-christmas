@@ -10,7 +10,7 @@
 //   node tests/sledrace-programs.mjs --control
 //       the control: builds sledrace_progctl, the same game from a copy of the program table with one line taken out
 //       (out/progctl/programs/sledrace_progctl.txt, regenerated), and runs the same play on GL; it must fail.
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { call, cartPath, gpusArg, ROOT } from './lib/romdev.mjs';
@@ -109,12 +109,13 @@ for (const gpu of control ? ['gl'] : gpusArg(process.argv)) {
     if (lines.length) problems.push(`the log: ${lines.slice(0, 4).join(' | ')}`);
     if (bannerShots.length) problems.push(`the banner in ${bannerShots.length} frame(s): ${bannerShots[0]}`);
     if (!control && !(res.hill >= 3)) problems.push(`only ${res.hill} of 3 hills raced to the podium (${r.framesRun} frames, saw ${visited})`);
-    if (problems.length) { failed++; console.log(`${control ? 'ok  ' : 'FAIL'} sledrace programs ${app} ${gpu}: ${problems.join('; ')}`); }
+    if (problems.length) { failed++; console.log(`${control ? 'ok   control (a table line taken out) fails as it must:' : 'FAIL sledrace programs'} ${app} ${gpu}: ${problems.join('; ')}`); }
     else console.log(`${control ? 'FAIL control:' : 'ok  '} sledrace programs ${app} ${gpu}: ${r.framesRun} frames, no missing program (saw ${visited})`);
   } finally {
     await call('host', { op: 'shutdown' }, session).catch(() => {});
   }
 }
-// the control passes when its play fails
+// the control passes when its play fails; its cart is taken away (no survey or smoke run should find it)
+if (control) rmSync(cartPath('sledrace_progctl'), { force: true });
 if (control) process.exit(failed ? 0 : 1);
 process.exit(failed ? 1 : 0);
