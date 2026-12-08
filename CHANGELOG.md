@@ -2,6 +2,16 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.4.0
+
+- **Sled Dash**: cartoon kids with big eyes, rosy cheeks, knit hats, scarves and puffy coats; a closer chase camera that
+  swells with speed; Christmas on every hill (decorated firs, light and lantern arches, gingerbread houses, candy-cane
+  stakes, a cheering crowd); brighter light; presents in tempting lines; a bigger, friendlier HUD; a dressed podium with
+  falling confetti; four players in split screen on High within the frame.
+- **Starlight Sleigh**: new launcher art and screenshots from its new look: waving kids and carollers in dressed yards,
+  an aurora, frost from snow clouds, an open harbour, medals with pictures and a title with sleighs over the town.
+- CI gives every push to main its own run, so a later push no longer cancels the run a release waits for.
+
 ## 0.3.0
 
 - **Snowpal Scramble**: a camera that follows the snowmen close and low, a snug yard with packed paths, little
