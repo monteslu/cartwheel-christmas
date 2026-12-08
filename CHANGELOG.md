@@ -2,6 +2,15 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.8.0
+
+- **Snowpal Scramble**: a child playing alone gets three computer snowmen (CPU Easy seats on the join screen, which
+  a person takes over or changes); a round never starts with fewer than three snowmen. The throw winds up and follows
+  through, lobs a bigger ball with a shadow and a powder trail onto the snowman it was thrown at, and splats with
+  lumps; with nobody ahead it turns to the nearest snowman; a lob clears your own wall. A hit rocks the snowman away
+  and knocks snow off; a big ball sends it sliding. Every HUD word reads on snow. New gates for solo play, the throw,
+  missing programs on every preset and text contrast.
+
 ## 0.7.0
 
 - **Starlight Sleigh**: dropping a present feels like delivering one: presents twice the size, wrapped in the sleigh's
