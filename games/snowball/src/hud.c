@@ -210,11 +210,15 @@ static void gift_effect_icon(float x, float y, float s, int kind, float a) {
     for (int k = -1; k <= 1; k++) snowball_icon(x + (float)k * s * 0.75f, y - (k == 0 ? s * 0.35f : 0), s * 0.38f, a, true);
     break;
   case GIFT_GIANT: snowball_icon(x, y, s * 0.95f, a, true); break;
-  case GIFT_BOOTS:
-    cw_r2d_round_rect(cw_rect_make(x - s * 0.35f, y - s * 0.8f, s * 0.6f, s * 1.1f), s * 0.18f, 6, rgba(0.85f, 0.2f, 0.15f, a));
-    cw_r2d_round_rect(cw_rect_make(x - s * 0.35f, y + s * 0.1f, s * 1.1f, s * 0.5f), s * 0.22f, 6, rgba(0.85f, 0.2f, 0.15f, a));
+  case GIFT_BOOTS: { /* a red winter boot with a white fur cuff and a dark sole, speed lines behind */
+    cw_color red = rgba(0.88f, 0.16f, 0.12f, a);
+    cw_r2d_round_rect(cw_rect_make(x - s * 0.4f, y - s * 0.6f, s * 0.7f, s * 1.1f), s * 0.2f, 6, red);
+    cw_r2d_round_rect(cw_rect_make(x - s * 0.4f, y + s * 0.05f, s * 1.25f, s * 0.55f), s * 0.27f, 8, red);
+    cw_r2d_round_rect(cw_rect_make(x - s * 0.45f, y + s * 0.5f, s * 1.32f, s * 0.2f), s * 0.1f, 4, rgba(0.15f, 0.1f, 0.12f, a));
+    cw_r2d_round_rect(cw_rect_make(x - s * 0.52f, y - s * 0.85f, s * 0.94f, s * 0.36f), s * 0.18f, 6, rgba(1, 1, 1, a));
     for (int k = 0; k < 3; k++) cw_r2d_line(cw_v2(x - s * 1.25f, y - s * 0.5f + (float)k * s * 0.4f), cw_v2(x - s * 0.55f, y - s * 0.5f + (float)k * s * 0.4f), s * 0.12f, rgba(1, 1, 1, 0.8f * a));
     break;
+  }
   case GIFT_SHIELD:
     cw_r2d_circle_lines(cw_v2(x, y), s * 0.85f, s * 0.22f, 24, ice);
     for (int k = 0; k < 6; k++) {
@@ -270,7 +274,7 @@ static void player_cards(cw_vec2 cs, float a) {
       cw_r2d_polygon(pts, 7, rgba(1, 0.78f, 0.12f, a));
       cw_r2d_polygon_lines(pts, 7, 3 * u, rgba(0.6f, 0.38f, 0.02f, a));
     }
-    if (s->p[i].gift >= 0) gift_effect_icon(x + cw - 42 * u, y + ch - 30 * u, 20 * u, s->p[i].gift, a);
+    if (s->p[i].gift >= 0) gift_effect_icon(x + cw - 44 * u, y + ch * 0.66f, 21 * u, s->p[i].gift, a);
   }
 }
 

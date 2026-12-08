@@ -89,9 +89,9 @@ static const char *const SNOWFALL[] = { "amount", "900", "lifetime", "7", "emiss
   "direction", "vec3(0, -1, 0)", "spread", "10", "speed_min", "0.9", "speed_max", "1.5", "gravity", "vec3(0.1, -0.15, 0)", "damping", "0",
   "turbulence", "0.6", "turbulence_scale", "0.4", "size", "0.075", "size_random", "0.5", "color_ramp", "\"0 1 1 1 0, 0.08 1 1 1 0.9, 0.9 1 1 1 0.9, 1 1 1 1 0\"",
   "blend", "ALPHA", "preprocess", "7", NULL };
-static const char *const STORM[] = { "amount", "2200", "lifetime", "4", "emission_shape", "BOX", "emission_extents", "vec3(18, 0.5, 11)",
+static const char *const STORM[] = { "amount", "4000", "lifetime", "4", "emission_shape", "BOX", "emission_extents", "vec3(18, 0.5, 11)",
   "direction", "vec3(0.6, -1, 0)", "spread", "12", "speed_min", "2.5", "speed_max", "4", "gravity", "vec3(1.2, -0.4, 0)", "damping", "0",
-  "turbulence", "1.4", "turbulence_scale", "0.3", "size", "0.1", "size_random", "0.5", "color_ramp", "\"0 1 1 1 0, 0.1 1 1 1 0.85, 0.9 1 1 1 0.85, 1 1 1 1 0\"",
+  "turbulence", "1.4", "turbulence_scale", "0.3", "size", "0.13", "size_random", "0.5", "color_ramp", "\"0 1 1 1 0, 0.1 1 1 1 0.85, 0.9 1 1 1 0.85, 1 1 1 1 0\"",
   "blend", "ALPHA", NULL };
 
 static cw_sound snd(const char *name) {
