@@ -12,7 +12,8 @@ the host; playable solo (computer players fill empty seats).
 
 - Our own names, art, text and characters. No commercial game names anywhere (code, docs, commits, file names, art,
   in-game text).
-- Art is made by scripts committed next to their output (JavaScript, no Python).
+- Art is made by scripts committed next to their output. Models may be built in Blender (headless, its build scripts
+  committed under the game's tools/); game code and the test tools are C and JavaScript.
 - Kind to kids: no gore, nothing mean-spirited, no reading needed to play (pictures and the engine's button prompts
   say what to do), short words where there is text.
 - No strobe effects (flashes swell and fade) and no screen shake (rumble the pad instead).
