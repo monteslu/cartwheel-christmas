@@ -478,6 +478,18 @@ def porch(x, front_y, wall_h_hint=2.6):
     return objs
 
 
+def icicles(x0, x1, z, y, step=0.22, prefix="ice"):
+    """Icicles hanging along an eave, each its own length (deterministic)."""
+    objs = []
+    ice = mat("Ice", srgb(0xDDEBFF), 0.15, 0.0)
+    n = max(2, int((x1 - x0) / step))
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n + (h01(i, x0) - 0.5) * 0.08
+        L = 0.12 + 0.38 * h01(i, z, 7) ** 2
+        objs.append(cyl(prefix, (x, y, z - L / 2), 0.035 + 0.02 * h01(i, 3), L, ice, 6, r2=0.004))
+    return objs
+
+
 def bulbs_line(x0, x1, z, y, sag=0.12, step=0.34, prefix="bulb"):
     objs = []
     n = max(2, int((x1 - x0) / step))
@@ -488,7 +500,7 @@ def bulbs_line(x0, x1, z, y, sag=0.12, step=0.34, prefix="bulb"):
         zz = z - sag * math.sin(math.pi * (t * 4 % 1))
         wire.append((x, y, zz))
         if 0 < i < n or True:
-            objs.append(sphere(prefix, (x, y - 0.03, zz - 0.07), 0.055, M_bulb(i), scale=(1, 1, 1.4), seg=8, rings=6))
+            objs.append(sphere(prefix, (x, y - 0.04, zz - 0.09), 0.085, M_bulb(i), scale=(1, 1, 1.35), seg=10, rings=8))
     objs.append(tube("wire", wire, 0.012, M_dark(), seg=4))
     return objs
 
@@ -587,6 +599,7 @@ def house(name, w=6.0, d=5.0, wall_h=3.2, rise=2.4, floors=1, chim_x=1.4, wall=0
         objs += porch(door_x, fy)
     # string lights along the front eave
     objs += bulbs_line(-hw + 0.2, hw - 0.2, wall_h - 0.16, -hd - 0.06)
+    objs += icicles(-hw + 0.1, hw - 0.1, wall_h - 0.22, -hd - 0.02)
     # chimney rises through the back slope, its top well above the ridge
     top = wall_h + rise + 1.0
     base = wall_h + rise * 0.2
@@ -622,6 +635,7 @@ def townhouse(name, w=5.0, d=5.0, h=8.0, wall=0xC95B4B, chim_x=1.3):
     for k in range(3):
         objs.append(box("stoop", (w * 0.27, fy - 0.3 - k * 0.3, 0.1 + k * 0.0), (1.4, 0.3, 0.2 + (2 - k) * 0.18), mat("Stone", srgb(0x8A8F99), 0.9), bevel=0.02))
     objs += bulbs_line(-w / 2, w / 2, h - 0.45, fy - 0.33, sag=0.15)
+    objs += icicles(-w / 2 - 0.2, w / 2 + 0.2, h - 0.04, fy - 0.38)
     objs += chimney(chim_x, 0.6, h, h + 1.3, 0.8)
     objs += ground_drift(-w / 2 - 0.2, w / 2 + 0.2, fy - 0.5, fy + 0.05, 0.22)
     empty("Doorstep", (w * 0.27, fy - 1.3, 0.4))
@@ -1136,6 +1150,125 @@ def street_bits(name):
     export(name)
 
 
+# ── people and things in the yards and the street ──
+
+
+def figure(px, py, h=1.0, coat=0x2E4F8A, hat=0xC8202C, scarf=0xF2C14E, skin=0xE6B494, hair=0x5A3A22, wave=False, book=False,
+           prefix="f", coat_name="Coat", hat_name="Paint"):
+    """A child (h 1.0, about 1.25 m) or a grown-up (h 1.35) bundled up for snow, facing the street (-Y). wave: the right
+    arm is its own object, ArmWave, hinged at the shoulder so the game can wave it. book: both hands hold an open
+    songbook at the chest. Returns the objects made (the waving arm not among them)."""
+    s = h
+    cm = mat(coat_name, srgb(coat), 0.95)
+    hm = mat(hat_name, srgb(hat), 0.9)
+    sm = mat("Scarf%06X" % scarf, srgb(scarf), 0.95)
+    km = mat("Skin%06X" % skin, srgb(skin), 0.6)
+    pants = mat("Pants", srgb(0x3A3F4B), 0.95)
+    objs = []
+    for k in (-1, 1):
+        objs.append(tube(prefix + "leg", [(px + k * 0.11 * s, py, 0.12 * s), (px + k * 0.12 * s, py, 0.55 * s)], 0.1 * s, pants, seg=8))
+        objs.append(sphere(prefix + "boot", (px + k * 0.12 * s, py - 0.05 * s, 0.09 * s), 0.11 * s, M_dark(), scale=(0.9, 1.4, 0.75), seg=10, rings=6))
+    objs.append(metaballs(prefix + "coat", [((px, py, 0.74 * s), 0.46 * s, (1.0, 0.85, 1.25)), ((px, py, 1.0 * s), 0.4 * s, (1.1, 0.95, 0.85))], cm, res=0.035 * s))
+    for k in range(5):  # toggles down the front
+        objs.append(box(prefix + "toggle", (px, py - 0.3 * s, (0.62 + k * 0.1) * s), (0.08 * s, 0.03 * s, 0.025 * s), M_wood()))
+    # the left arm hangs (or holds the book); the right waves or holds the book too
+    if book:
+        for k in (-1, 1):
+            objs.append(tube(prefix + "arm", [(px + k * 0.28 * s, py, 1.05 * s), (px + k * 0.3 * s, py - 0.15 * s, 0.85 * s), (px + k * 0.12 * s, py - 0.32 * s, 0.9 * s)], 0.085 * s, cm, seg=8))
+            objs.append(sphere(prefix + "mitt", (px + k * 0.1 * s, py - 0.36 * s, 0.92 * s), 0.07 * s, hm, seg=8, rings=6))
+        objs.append(box(prefix + "book", (px, py - 0.42 * s, 1.0 * s), (0.42 * s, 0.04 * s, 0.3 * s), mat("BookRed", srgb(0xA0242E), 0.7), rot=(-0.5, 0, 0)))
+        objs.append(box(prefix + "pages", (px, py - 0.45 * s, 1.01 * s), (0.38 * s, 0.02 * s, 0.26 * s), mat("Paper", srgb(0xF6EEDC), 0.9), rot=(-0.5, 0, 0)))
+    else:
+        objs.append(tube(prefix + "arm", [(px - 0.28 * s, py, 1.05 * s), (px - 0.36 * s, py, 0.82 * s), (px - 0.38 * s, py - 0.05 * s, 0.62 * s)], 0.085 * s, cm, seg=8))
+        objs.append(sphere(prefix + "mitt", (px - 0.38 * s, py - 0.05 * s, 0.58 * s), 0.07 * s, hm, seg=8, rings=6))
+        if wave:
+            a = tube("ArmWave", [(px + 0.27 * s, py, 1.05 * s), (px + 0.45 * s, py - 0.05 * s, 1.3 * s), (px + 0.5 * s, py - 0.08 * s, 1.58 * s)], 0.085 * s, cm, seg=8)
+            m2 = sphere("ArmWaveMitt", (px + 0.5 * s, py - 0.08 * s, 1.66 * s), 0.08 * s, hm, seg=8, rings=6)
+            sh = sphere("ArmWaveShoulder", (px + 0.27 * s, py, 1.05 * s), 0.11 * s, cm, seg=10, rings=8)
+            bpy.ops.object.select_all(action="DESELECT")
+            a.select_set(True)
+            m2.select_set(True)
+            sh.select_set(True)
+            bpy.context.view_layer.objects.active = a
+            bpy.ops.object.join()
+            a.name = "ArmWave"
+            bpy.context.scene.cursor.location = (px + 0.27 * s, py, 1.05 * s)
+            bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+        else:
+            objs.append(tube(prefix + "arm", [(px + 0.28 * s, py, 1.05 * s), (px + 0.36 * s, py, 0.82 * s), (px + 0.38 * s, py - 0.05 * s, 0.62 * s)], 0.085 * s, cm, seg=8))
+            objs.append(sphere(prefix + "mitt", (px + 0.38 * s, py - 0.05 * s, 0.58 * s), 0.07 * s, hm, seg=8, rings=6))
+    hz = 1.33 * s
+    objs.append(sphere(prefix + "head", (px, py, hz), 0.21 * s, km, scale=(1.0, 0.95, 1.05), seg=18, rings=12))
+    for k in (-1, 1):
+        objs.append(sphere(prefix + "eye", (px + k * 0.075 * s, py - 0.19 * s, hz + 0.03 * s), 0.026 * s, M_dark(), seg=8, rings=6))
+        objs.append(sphere(prefix + "cheek", (px + k * 0.12 * s, py - 0.16 * s, hz - 0.05 * s), 0.045 * s, mat("Cheek", srgb(0xF08C8C), 0.7), scale=(1, 0.6, 0.7), seg=8, rings=6))
+    # a mouth: a little open "o" when singing, a small smile otherwise
+    objs.append(sphere(prefix + "mouth", (px, py - 0.195 * s, hz - 0.08 * s), 0.03 * s, mat("Mouth", srgb(0x6A2A2A), 0.7), scale=((0.9, 0.5, 1.1) if book else (1.6, 0.5, 0.55)), seg=10, rings=6))
+    objs.append(sphere(prefix + "nose", (px, py - 0.21 * s, hz - 0.01 * s), 0.03 * s, km, seg=8, rings=6))
+    objs.append(metaballs(prefix + "hair", [((px, py + 0.05 * s, hz + 0.02 * s), 0.2 * s, (1.15, 1.0, 0.9))], mat("Hair%06X" % hair, srgb(hair), 0.9), res=0.035 * s))
+    objs.append(metaballs(prefix + "hat", [((px, py, hz + 0.12 * s), 0.24 * s, (1.0, 1.0, 0.75)), ((px, py + 0.02 * s, hz + 0.27 * s), 0.14 * s, (1, 1, 1))], hm, res=0.035 * s))
+    objs.append(torus(prefix + "hatcuff", (px, py, hz + 0.07 * s), 0.21 * s, 0.05 * s, mat("Fur", srgb(0xF8F6F0), 1.0), seg=18, rseg=6))
+    objs.append(sphere(prefix + "pompom", (px, py + 0.02 * s, hz + 0.42 * s), 0.08 * s, mat("Fur", srgb(0xF8F6F0), 1.0), seg=10, rings=8))
+    objs.append(torus(prefix + "scarf", (px, py, 1.12 * s), 0.17 * s, 0.06 * s, sm, seg=16, rseg=6))
+    objs.append(tube(prefix + "scarft", [(px + 0.1 * s, py - 0.15 * s, 1.1 * s), (px + 0.14 * s, py - 0.2 * s, 0.85 * s)], 0.05 * s, sm, seg=6))
+    return objs
+
+
+def kid(name, coat, hat, scarf, skin, hair, h=1.0):
+    reset()
+    figure(0, 0, h, coat, hat, scarf, skin, hair, wave=True)
+    export(name, keep=("ArmWave",))
+
+
+def carolers(name):
+    """Three carollers in a row with open songbooks and a lantern on a pole."""
+    reset()
+    figure(-0.75, 0.1, 1.35, 0x7A2E3A, 0x2E6B57, 0xF2EEE4, 0xC68E6A, 0x2A1E18, book=True, prefix="a", coat_name="CoatA", hat_name="HatA")
+    figure(0.0, -0.05, 1.0, 0x2E6B8A, 0xE0A93B, 0xC8303A, 0xF0C8A8, 0xC88A3A, book=True, prefix="b", coat_name="CoatB", hat_name="HatB")
+    figure(0.72, 0.1, 1.28, 0x4A3B6E, 0xC8303A, 0x6FBF8E, 0x8E5A3E, 0x1A1410, book=True, prefix="c", coat_name="CoatC", hat_name="HatC")
+    # the lantern on a pole, held up behind them
+    cyl("pole", (1.15, 0.2, 1.1), 0.025, 2.2, M_wood(), 6)
+    box("lframe", (1.15, 0.2, 2.25), (0.22, 0.22, 0.3), M_dark(), bevel=0.01)
+    box("lglass", (1.15, 0.2, 2.25), (0.24, 0.18, 0.24), mat("Lamp", srgb(0xFFE2A0), 0.4, 0, srgb(0xFFC36B), 5.0))
+    cyl("lcap", (1.15, 0.2, 2.45), 0.16, 0.12, M_dark(), 4, r2=0.02, rot=(0, 0, math.pi / 4))
+    export(name)
+
+
+def sled(name):
+    """A wooden sled with red runners curling up at the front and a towing rope."""
+    reset()
+    run = mat("Paint", srgb(0xC8202C), 0.5, 0.2)
+    for s in (-1, 1):
+        tube("runner", [(-0.6, s * 0.22, 0.04), (0.5, s * 0.22, 0.04), (0.68, s * 0.22, 0.12), (0.66, s * 0.22, 0.26), (0.56, s * 0.22, 0.24)], 0.025, run, seg=6)
+        for x in (-0.4, 0.0, 0.4):
+            cyl("strut", (x, s * 0.22, 0.12), 0.02, 0.16, run, 6)
+    for k in range(5):
+        box("slat", (-0.5 + k * 0.24, 0, 0.22), (0.18, 0.56, 0.04), M_wood(), bevel=0.01)
+    box("rail", (0, 0, 0.23), (1.2, 0.08, 0.05), M_wood())
+    snow_slab("sledsnow", -0.5, 0.2, -0.22, 0.2, 0.24, 0.05, drip=0.02)
+    tube("rope", [(0.6, 0.0, 0.2), (0.85, -0.15, 0.05), (1.1, -0.35, 0.02), (1.25, -0.2, 0.02)], 0.015, mat("Rope", srgb(0xD9C9A8), 0.9), seg=4)
+    export(name)
+
+
+def bush_lights(name):
+    """A round snowy shrub wound with coloured lights (always lit: a garden's lights)."""
+    reset()
+    g = mat("Shrub", srgb(0x24603E), 0.95)
+    body = metaballs("bush", [((0, 0, 0.5), 0.85, (1.25, 0.95, 0.9)), ((-0.45, 0.0, 0.38), 0.6, (1, 1, 1)), ((0.45, 0.0, 0.38), 0.6, (1, 1, 1))], g, res=0.05)
+    metaballs("bushsnow", [((0, 0, 0.86), 0.6, (1.3, 1.0, 0.38)), ((-0.42, 0.05, 0.68), 0.38, (1.2, 1.0, 0.42))], M_snow(), res=0.04)
+    i = 0
+    for ring in range(3):
+        z = 0.3 + ring * 0.28
+        rr = 1.02 - ring * 0.16
+        for k in range(9):
+            a = math.pi * (0.1 + 0.8 * k / 8) + ring * 0.2
+            d = Vector((math.cos(a), -math.sin(a) * 0.8, 0.0))
+            p = surf(body, tuple(Vector((0, 0, z + 0.05 * math.sin(k * 2.0))) + d * 3), tuple(-d), 0.02)
+            sphere("gbulb", tuple(p), 0.06, M_bulb(i), scale=(1, 1, 1.3), seg=8, rings=6)
+            i += 1
+    export(name)
+
+
 JOBS = {
     "house_cottage": lambda: house("house_cottage", 6.0, 5.0, 3.0, 2.4, 1, 1.5, 0x2F8F9D, 0x50608A),
     "house_twostory": lambda: house("house_twostory", 7.0, 5.5, 5.4, 2.6, 2, -1.8, 0xE0A93B, 0x6A3B3B, door_x=0.0, dormer=False),
@@ -1162,6 +1295,12 @@ JOBS = {
     "reindeer": lambda: reindeer("reindeer"),
     "bench": lambda: street_bits("bench"),
     "fence": lambda: (reset(), fence(-2.0, 2.0, 0.0), export("fence")),
+    "kid_a": lambda: kid("kid_a", 0x2E6B8A, 0xC8202C, 0xF2C14E, 0xF0C8A8, 0xC88A3A),
+    "kid_b": lambda: kid("kid_b", 0xC8303A, 0x2E8B57, 0xF2EEE4, 0x8E5A3E, 0x1A1410, 0.9),
+    "kid_c": lambda: kid("kid_c", 0x6E4AA8, 0xF2C14E, 0x2E8B57, 0xC68E6A, 0x2A1E18, 1.1),
+    "carolers": lambda: carolers("carolers"),
+    "sled": lambda: sled("sled"),
+    "bush_lights": lambda: bush_lights("bush_lights"),
 }
 
 for k, fn in JOBS.items():

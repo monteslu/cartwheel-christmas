@@ -14,3 +14,8 @@ points
 # closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
 basic
 basic+vcol+fog+bs
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+points+vcol
+basic+vcol+trans+ds
+# closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
+basic+vcol+fog+trans+ds

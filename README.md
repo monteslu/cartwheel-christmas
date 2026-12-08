@@ -99,14 +99,15 @@ a lit street: five neighbourhoods across one night (Maple Lane, Pine Hill, Harbo
 each adding something new: tall trees and stocking lines, wind off the water, geese and the big town tree whose star
 lights it up when you fly through it, snow clouds over the farm.
 
-- One to four players on one screen; computer helpers (Easy, Normal, Hard) fill any seat, and leave the houses a
-  child is lined up on to the child.
+- One to four players on one screen; computer helpers (Easy, Normal, Hard) fill any seat. Beside a person a helper
+  waits at the back of the sky and only takes a house that went by with no present, so the houses are the child's.
 - Together (the default): one team score and streak. Friendly: each sleigh counts its own and everyone ends with a
-  medal (Chimney Champ, Stocking Star, Super Streak, Star Catcher, Busy Elf, Doorstep Hero).
+  medal with a picture on it (Chimney Champ, Stocking Star, Super Streak, Star Catcher, Busy Elf, Doorstep Hero).
 - Nothing fails: a present on a roof slides down to the doorstep, a bump only spins the sleigh, and every street ends
   in a celebration with one to three stars. Aim help (Big, Small, Off) curves a near miss into the chimney.
 - Each sleigh shows where its present will land, a star, heart, tree or bell in its colour, turning gold over a
   chimney or a stocking.
+- Sleighs never crash into each other; two that meet ease apart. A snow cloud frosts a sleigh white for a moment.
 - Controls: stick or d-pad to fly, any face button to drop a present.
 
 Tests: `node tests/sleigh-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file sleigh-gates.json`

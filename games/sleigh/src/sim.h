@@ -27,10 +27,21 @@
 #define SL_DT (1.0f / 60.0f)
 
 /* flight band (the sleigh's runners), the screen band of the sleigh's offset from the scroll */
-#define SL_Y_MIN 10.0f
-#define SL_Y_MAX 18.0f
-#define SL_X_MIN -12.0f
-#define SL_X_MAX 9.0f
+#define SL_Y_MIN 9.6f
+#define SL_Y_MAX 13.6f
+#define SL_X_MIN -13.0f
+#define SL_X_MAX 7.0f
+/* the sleigh and its reindeer as drawn (src/world.c scales the models by it) and as they bump: big enough to read
+ * across a room */
+#define SL_SLEIGH_K 1.6f
+/* where a present leaves the sleigh (the sack), from the sleigh's origin */
+#define SL_DROP_DX (-0.4f * SL_SLEIGH_K)
+#define SL_DROP_DY (0.3f * SL_SLEIGH_K)
+/* the sleigh and reindeer's box, from the origin: x from SL_BOX_X0 to SL_BOX_X1, y from SL_BOX_Y0 to SL_BOX_Y1 */
+#define SL_BOX_X0 (-1.2f * SL_SLEIGH_K)
+#define SL_BOX_X1 (4.0f * SL_SLEIGH_K)
+#define SL_BOX_Y0 (0.2f * SL_SLEIGH_K)
+#define SL_BOX_Y1 (2.4f * SL_SLEIGH_K)
 #define SL_GRAVITY 14.0f
 #define SL_GROUND 0.3f
 

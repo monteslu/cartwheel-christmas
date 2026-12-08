@@ -13,6 +13,11 @@
 #include "cartwheel/scene_file.h"
 
 #define PI 3.14159265f
+/* the side view: close enough that a sleigh and the house under it read across a room, the whole flight band and the
+ * doorsteps in frame */
+#define CAM_Y 10.25f
+#define CAM_Z 27.0f
+#define CAM_AT_Y 9.0f
 
 const uint32_t PLAYER_COLOR[SL_MAXP] = { 0xF0403C, 0x3F7BFF, 0x2FC25A, 0xB05CF0 };
 const char *const PLAYER_SHAPE[SL_MAXP] = { "star", "heart", "tree", "bell" };
@@ -20,7 +25,8 @@ const char *const PLAYER_SHAPE[SL_MAXP] = { "star", "heart", "tree", "bell" };
 enum {
   M_COTTAGE, M_TWOSTORY, M_AFRAME, M_SHOP, M_DORMER, M_TOWN, M_BARN, /* the order of sl_house_kind */
   M_PINE, M_PINE_TALL, M_BIG_TREE, M_PRESENT, M_LAMP, M_SNOWMAN, M_STOCKING, M_LINE_POST, M_CLOUD, M_STAR, M_GOOSE,
-  M_BOAT, M_LIGHTHOUSE, M_DOCK, M_SLEIGH, M_REINDEER, M_BENCH, M_FENCE, M_COUNT
+  M_BOAT, M_LIGHTHOUSE, M_DOCK, M_SLEIGH, M_REINDEER, M_BENCH, M_FENCE, M_KID_A, M_KID_B, M_KID_C, M_CAROLERS, M_SLED, M_BUSH,
+  M_COUNT
 };
 static const char *const MODEL_FILE[M_COUNT] = {
   "models/house_cottage.glb", "models/house_twostory.glb", "models/house_aframe.glb", "models/house_shop.glb",
@@ -28,7 +34,8 @@ static const char *const MODEL_FILE[M_COUNT] = {
   "models/big_tree.glb", "models/present.glb", "models/lamp_post.glb", "models/snowman.glb", "models/stocking.glb",
   "models/line_post.glb", "models/cloud.glb", "models/star.glb", "models/goose.glb", "models/boat.glb",
   "models/lighthouse.glb", "models/dock.glb", "models/sleigh.glb", "models/reindeer.glb", "models/bench.glb",
-  "models/fence.glb",
+  "models/fence.glb", "models/kid_a.glb", "models/kid_b.glb", "models/kid_c.glb", "models/carolers.glb", "models/sled.glb",
+  "models/bush_lights.glb",
 };
 static cw_res RES[M_COUNT];
 
@@ -174,12 +181,16 @@ typedef struct house_vis {
   t3_color bulb_base[4];
   t3_object *door_pile[8];
   int ndoor;
-  cw_node porch; /* a warm light at the door, on once the house has a present */
+  cw_node porch, window; /* warm lights at the door and the front windows, on once the house has a present */
+  t3_material *pool;      /* the warm light those throw on the snow in front (its colour follows lit) */
 } house_vis;
 
 typedef struct sleigh_vis {
   t3_object *root, *body, *deer, *legs[4], *marker, *ring, *arc[12];
   t3_material *ring_mat;
+  t3_material *paint, *coat; /* its own paint and the driver's coat, frosted white-blue in a snow cloud */
+  t3_color paint_base, coat_base;
+  float frost;
   float phase, spin;
 } sleigh_vis;
 
@@ -198,10 +209,13 @@ static struct {
   t3_object *stars[SL_MAX_STARS];
   t3_object *presents[SL_MAX_PRESENTS];
   t3_object *boats[8]; int nboats;
+  t3_object *glitter;     /* the moon's path on the harbour water */
   t3_material *wrap[SL_MAXP], *wrap_glow;
   sleigh_vis sl[SL_MAXP];
-  cw_node lights[SL_MAX_LAMPS + 4]; int nlights;
+  cw_node lights[SL_MAX_HOUSES * 2 + SL_MAX_LAMPS + 8]; int nlights;
   cw_node wind[SL_MAX_WIND]; int nwind;
+  cw_node smoke[SL_MAX_HOUSES]; int nsmoke;
+  t3_object *kid_arm[64]; int kid_house[64]; float kid_phase[64]; int nkids;
   int built_street, built_seed;
   float glow_level, tree_level;
   float lift;
@@ -243,23 +257,182 @@ static t3_geometry *ridge_geometry(float x0, float x1, float z0, float z1, float
   return g;
 }
 
+/* an additive mesh lit by its own vertex colours (black adds nothing): the sky's glows, the aurora, light on the snow */
+static t3_material *glow_add_mat(void) {
+  t3_material *m = t3_mesh_basic_material_new(0xffffff);
+  m->vertex_colors = true, m->transparent = true, m->depth_write = false, m->fog = false;
+  m->blending = T3_ADDITIVE_BLENDING, m->side = T3_DOUBLE_SIDE;
+  return m;
+}
+
+static uint32_t sky_rng = 12345;
+static float sky_rand(void) {
+  sky_rng ^= sky_rng << 13, sky_rng ^= sky_rng >> 17, sky_rng ^= sky_rng << 5;
+  return (float)(sky_rng & 0xffffff) / 16777216.0f;
+}
+
+/* a point on the dome (radius r) at an azimuth (0 straight behind the town, + to the right) and an elevation */
+static t3_vec3 dome_at(float r, float az, float el) { return (t3_vec3){ r * cosf(el) * sinf(az), r * sinf(el), -r * cosf(el) * cosf(az) }; }
+
+/* a layer of stars: n points, each its own brightness and tint, size px; band: crowd them into the Milky Way */
+static void star_layer(int n, float size, float lo, float hi, bool band) {
+  float *sp = malloc(sizeof(float) * 3 * (size_t)n), *sc = malloc(sizeof(float) * 3 * (size_t)n);
+  for (int i = 0; i < n; i++) {
+    float az, el;
+    if (band) { /* along a great circle tilted across the sky, thick in the middle */
+      float t = sky_rand() * 2 - 1, off = (sky_rand() + sky_rand() + sky_rand() - 1.5f) * 0.16f;
+      az = t * 1.6f, el = 0.95f - 0.5f * t + off;
+    } else {
+      az = (sky_rand() * 2 - 1) * 1.75f;
+      el = 0.06f + 1.4f * sqrtf(sky_rand());
+    }
+    t3_vec3 p = dome_at(850, az, el);
+    sp[i * 3] = p.x, sp[i * 3 + 1] = p.y, sp[i * 3 + 2] = p.z;
+    float b = lo + (hi - lo) * sky_rand() * sky_rand(), tint = sky_rand();
+    /* most stars white, some blue-white, a few warm */
+    t3_color c = tint < 0.6f ? (t3_color){ 1, 1, 1 } : tint < 0.88f ? (t3_color){ 0.75f, 0.85f, 1.2f } : (t3_color){ 1.2f, 0.95f, 0.7f };
+    sc[i * 3] = c.r * b, sc[i * 3 + 1] = c.g * b, sc[i * 3 + 2] = c.b * b;
+  }
+  t3_geometry *sg = t3_geometry_new();
+  t3_geometry_set_attribute(sg, T3_ATTR_POSITION, t3_attribute_new(T3_FLOAT32, sp, n, 3));
+  t3_geometry_set_attribute(sg, T3_ATTR_COLOR, t3_attribute_new(T3_FLOAT32, sc, n, 3));
+  free(sp), free(sc);
+  t3_material *pm = t3_points_material_new(0xffffff);
+  pm->vertex_colors = true, pm->size = size, pm->size_attenuation = false, pm->fog = false;
+  t3_mesh *pts = t3_points_new(sg, pm);
+  ((t3_object *)pts)->render_order = -8;
+  ((t3_object *)pts)->frustum_culled = false;
+  t3_object_add(V.sky, pts);
+  t3_release(pts), t3_release(sg), t3_release(pm);
+}
+
+/* a strip over the dome between two paths, coloured per vertex: the Milky Way's glow, the aurora's curtain */
+typedef t3_color (*strip_col)(float u, float v);
+static t3_object *sky_strip(int nu, int nv, t3_vec3 (*at)(float u, float v), strip_col col, int order) {
+  t3_geometry *g = t3_plane_geometry_new(1, 1, nu, nv);
+  t3_attribute *pos = g->attributes[T3_ATTR_POSITION];
+  float *p = t3_attribute_f32(pos);
+  float *c = malloc(sizeof(float) * 3 * (size_t)pos->count);
+  for (int i = 0; i < pos->count; i++) {
+    float u = p[i * 3] + 0.5f, v = p[i * 3 + 1] + 0.5f;
+    t3_vec3 q = at(u, v);
+    p[i * 3] = q.x, p[i * 3 + 1] = q.y, p[i * 3 + 2] = q.z;
+    t3_color k = col(u, v);
+    c[i * 3] = k.r, c[i * 3 + 1] = k.g, c[i * 3 + 2] = k.b;
+  }
+  pos->version++;
+  t3_geometry_set_attribute(g, T3_ATTR_COLOR, t3_attribute_new(T3_FLOAT32, c, pos->count, 3));
+  free(c);
+  t3_material *m = glow_add_mat();
+  t3_object *o = add_mesh(V.sky, g, m, 0, 0, 0);
+  t3_release(m);
+  o->render_order = order, o->frustum_culled = false, o->cast_shadow = o->receive_shadow = false;
+  return o;
+}
+static t3_vec3 milky_at(float u, float v) { float t = u * 2 - 1; return dome_at(870, t * 1.6f, 0.95f - 0.5f * t + (v - 0.5f) * 0.42f); }
+static t3_color milky_col(float u, float v) {
+  float across = 1 - fabsf(v - 0.5f) * 2, along = sinf(u * PI);
+  float k = across * across * along * (0.75f + 0.25f * sinf(u * 23.0f + v * 7.0f) * sinf(u * 9.0f));
+  return (t3_color){ 0.05f * k, 0.055f * k, 0.09f * k };
+}
+/* the aurora: a wavy curtain low over the hills behind the town, green at its foot fading up into violet */
+static float aurora_t;
+static t3_vec3 aurora_at(float u, float v) {
+  float az = -1.25f + 2.5f * u, wave = 0.05f * sinf(u * 9.0f + aurora_t * 0.35f) + 0.03f * sinf(u * 23.0f - aurora_t * 0.5f);
+  return dome_at(860 - 40 * sinf(u * 7.0f + aurora_t * 0.2f), az + wave * (0.3f + v), 0.16f + 0.36f * v + 0.04f * sinf(u * 5.0f + 1.0f));
+}
+static t3_color aurora_col(float u, float v) {
+  float edge = sinf(u * PI), fold = 0.65f + 0.35f * sinf(u * 17.0f) * sinf(u * 5.0f + 2.0f);
+  float foot = v < 0.12f ? v / 0.12f : 1.0f, fade = (1 - v) * (1 - v);
+  float k = edge * fold * foot;
+  t3_color green = { 0.03f, 0.22f, 0.12f }, violet = { 0.12f, 0.03f, 0.2f };
+  float m = v;
+  return (t3_color){ (green.r + (violet.r - green.r) * m) * k * (0.3f + fade), (green.g + (violet.g - green.g) * m) * k * (0.3f + fade) * fade,
+                     (green.b + (violet.b - green.b) * m) * k * (0.3f + fade) };
+}
+static t3_object *aurora_obj;
+
+/* a round glow on the moon's face side, brightest at the middle */
+static t3_object *radial_glow(t3_object *parent, float r, t3_color c, float x, float y, float z, int segs) {
+  t3_geometry *g = t3_circle_geometry_new(r, segs);
+  t3_attribute *pos = g->attributes[T3_ATTR_POSITION];
+  const float *p = t3_attribute_f32(pos);
+  float *col = malloc(sizeof(float) * 3 * (size_t)pos->count);
+  for (int i = 0; i < pos->count; i++) {
+    float d = sqrtf(p[i * 3] * p[i * 3] + p[i * 3 + 1] * p[i * 3 + 1]) / r, k = (1 - d) * (1 - d);
+    col[i * 3] = c.r * k, col[i * 3 + 1] = c.g * k, col[i * 3 + 2] = c.b * k;
+  }
+  t3_geometry_set_attribute(g, T3_ATTR_COLOR, t3_attribute_new(T3_FLOAT32, col, pos->count, 3));
+  free(col);
+  t3_material *m = glow_add_mat();
+  t3_object *o = add_mesh(parent, g, m, x, y, z);
+  t3_release(m);
+  o->cast_shadow = o->receive_shadow = false;
+  return o;
+}
+
+/* the moon's path on the harbour water: broken streaks of light in a band that runs from the quay out toward the moon
+ * (world_view leans it under the moon each frame) */
+#define GLITTER_NU 6
+#define GLITTER_NV 90
+static float glitter_u[(GLITTER_NU + 1) * (GLITTER_NV + 1)], glitter_z[(GLITTER_NU + 1) * (GLITTER_NV + 1)];
+static t3_object *moon_glitter(t3_object *S) {
+  t3_geometry *g = t3_plane_geometry_new(1, 1, GLITTER_NU, GLITTER_NV);
+  t3_attribute *pos = g->attributes[T3_ATTR_POSITION];
+  float *p = t3_attribute_f32(pos);
+  float *c = malloc(sizeof(float) * 3 * (size_t)pos->count);
+  uint32_t r = 99;
+  for (int i = 0; i < pos->count; i++) {
+    float u = p[i * 3], v = p[i * 3 + 1] + 0.5f; /* v 0 at the quay, 1 far out */
+    float z = -5.0f - 180.0f * v * v;
+    glitter_u[i] = u, glitter_z[i] = z;
+    p[i * 3] = 0, p[i * 3 + 1] = 0.07f, p[i * 3 + 2] = z;
+    r ^= r << 13, r ^= r >> 17, r ^= r << 5;
+    float across = 1 - fabsf(u) * 2, streak = (float)(r & 0xff) / 255.0f;
+    float k = across * across * streak * streak * streak * (0.1f + 0.9f * v);
+    c[i * 3] = 0.7f * k, c[i * 3 + 1] = 0.78f * k, c[i * 3 + 2] = 1.0f * k;
+  }
+  t3_geometry_set_attribute(g, T3_ATTR_COLOR, t3_attribute_new(T3_FLOAT32, c, pos->count, 3));
+  free(c);
+  pos->version++;
+  t3_material *m = glow_add_mat();
+  t3_object *o = add_mesh(S, g, m, 0, 0, 0);
+  t3_release(m);
+  o->cast_shadow = o->receive_shadow = false, o->frustum_culled = false, o->render_order = 4;
+  return o;
+}
+static void glitter_view(float cx, float moon_x) {
+  if (!V.glitter) return;
+  t3_attribute *pos = ((t3_mesh *)V.glitter)->geometry->attributes[T3_ATTR_POSITION];
+  float *p = t3_attribute_f32(pos);
+  for (int i = 0; i < pos->count; i++) {
+    float z = glitter_z[i], t = (CAM_Z - z) / (CAM_Z + 700.0f);
+    float width = 1.5f + 0.09f * (CAM_Z - z);
+    p[i * 3] = cx + moon_x * t + glitter_u[i] * width;
+  }
+  pos->version++;
+}
+
 static void build_sky(void) {
   V.sky = t3_group_new();
   t3_object_add(cw_node3d_object(level_node()), V.sky);
   t3_release(V.sky);
-  /* the dome: deep blue overhead, violet and rose at the horizon */
+  /* the dome: deep blue overhead, a rich royal blue, then violet and a little rose down at the horizon */
   t3_geometry *g = t3_sphere_geometry_new(900, 48, 24);
   t3_attribute *pos = g->attributes[T3_ATTR_POSITION];
   float *p = t3_attribute_f32(pos);
   float *col = malloc(sizeof(float) * 3 * (size_t)pos->count);
+  static const float STOP[5] = { 0.0f, 0.06f, 0.2f, 0.45f, 1.0f };
+  static const t3_color SKY[5] = { { 0.24f, 0.10f, 0.30f }, { 0.15f, 0.07f, 0.30f }, { 0.04f, 0.06f, 0.26f }, { 0.012f, 0.025f, 0.12f }, { 0.004f, 0.008f, 0.05f } };
   for (int i = 0; i < pos->count; i++) {
-    float y = p[i * 3 + 1] / 900.0f;
-    float t = y < 0 ? 0 : y;
-    t3_color lo = { 0.22f, 0.12f, 0.34f }, mid = { 0.05f, 0.07f, 0.26f }, hi = { 0.008f, 0.014f, 0.07f };
-    t3_color c;
-    if (t < 0.22f) { float k = t / 0.22f; c = (t3_color){ lo.r + (mid.r - lo.r) * k, lo.g + (mid.g - lo.g) * k, lo.b + (mid.b - lo.b) * k }; }
-    else { float k = fminf(1, (t - 0.22f) / 0.6f); c = (t3_color){ mid.r + (hi.r - mid.r) * k, mid.g + (hi.g - mid.g) * k, mid.b + (hi.b - mid.b) * k }; }
-    col[i * 3] = c.r, col[i * 3 + 1] = c.g, col[i * 3 + 2] = c.b;
+    float t = fmaxf(0, p[i * 3 + 1] / 900.0f);
+    int k = 0;
+    while (k < 3 && t > STOP[k + 1]) k++;
+    float f = fminf(1, (t - STOP[k]) / (STOP[k + 1] - STOP[k]));
+    f = f * f * (3 - 2 * f);
+    col[i * 3] = SKY[k].r + (SKY[k + 1].r - SKY[k].r) * f;
+    col[i * 3 + 1] = SKY[k].g + (SKY[k + 1].g - SKY[k].g) * f;
+    col[i * 3 + 2] = SKY[k].b + (SKY[k + 1].b - SKY[k].b) * f;
   }
   t3_geometry_set_attribute(g, T3_ATTR_COLOR, t3_attribute_new(T3_FLOAT32, col, pos->count, 3));
   free(col);
@@ -269,41 +442,39 @@ static void build_sky(void) {
   dome->render_order = -10;
   dome->cast_shadow = dome->receive_shadow = false;
   t3_release(m);
-  /* stars: points over the upper sky */
-  int n = 900;
-  float *sp = malloc(sizeof(float) * 3 * (size_t)n);
-  uint32_t r = 12345;
-  for (int i = 0; i < n; i++) {
-    r ^= r << 13, r ^= r >> 17, r ^= r << 5;
-    float a = (float)(r & 0xffff) / 65536.0f * 2 * PI;
-    r ^= r << 13, r ^= r >> 17, r ^= r << 5;
-    float e = 0.12f + 0.85f * sqrtf((float)(r & 0xffff) / 65536.0f);
-    float rr = 850;
-    sp[i * 3] = rr * cosf(e) * cosf(a), sp[i * 3 + 1] = rr * sinf(e), sp[i * 3 + 2] = -fabsf(rr * cosf(e) * sinf(a)) - 50;
-  }
-  t3_geometry *sg = t3_geometry_new();
-  t3_geometry_set_attribute(sg, T3_ATTR_POSITION, t3_attribute_new(T3_FLOAT32, sp, n, 3));
-  free(sp);
-  t3_material *pm = t3_points_material_new(0xffffff);
-  pm->color = (t3_color){ 2.2f, 2.2f, 2.6f };
-  pm->size = 2.2f, pm->size_attenuation = false, pm->fog = false;
-  t3_mesh *pts = t3_points_new(sg, pm);
-  ((t3_object *)pts)->render_order = -9;
-  ((t3_object *)pts)->frustum_culled = false;
-  t3_object_add(V.sky, pts);
-  t3_release(pts), t3_release(sg), t3_release(pm);
-  /* the moon: bright enough to bloom, with a soft halo ring of pale light */
+  /* the Milky Way's glow, then the stars: many faint, some bright, a few that bloom, and a crowd along the band */
+  sky_strip(96, 8, milky_at, milky_col, -9);
+  aurora_obj = sky_strip(160, 10, aurora_at, aurora_col, -9);
+  sky_rng = 12345;
+  star_layer(2600, 1.8f, 0.35f, 1.4f, false);
+  star_layer(2200, 1.5f, 0.25f, 0.9f, true);
+  star_layer(420, 2.8f, 0.8f, 2.0f, false);
+  star_layer(50, 4.2f, 2.5f, 4.0f, false);
+  /* the moon: bright enough to bloom, wrapped in a soft glow that fades out to nothing */
   t3_material *mm = t3_mesh_basic_material_new(0xffffff);
-  mm->color = (t3_color){ 3.4f, 3.2f, 2.6f };
+  mm->color = (t3_color){ 3.6f, 3.4f, 2.9f };
   mm->fog = false;
   V.moon = add_mesh(V.sky, t3_sphere_geometry_new(26, 32, 16), mm, -120, 230, -700);
   t3_release(mm);
-  t3_material *hm = t3_mesh_basic_material_new(0xffffff);
-  hm->color = (t3_color){ 0.35f, 0.4f, 0.75f };
-  hm->transparent = true, hm->opacity = 0.18f, hm->depth_write = false, hm->fog = false, hm->blending = 2;
-  t3_object *halo = add_mesh(V.moon, t3_circle_geometry_new(70, 48), hm, 0, 0, -30);
-  (void)halo;
-  t3_release(hm);
+  radial_glow(V.moon, 120, (t3_color){ 0.16f, 0.18f, 0.32f }, 0, 0, -30, 64)->render_order = -9;
+  radial_glow(V.moon, 48, (t3_color){ 0.35f, 0.36f, 0.42f }, 0, 0, -28, 48)->render_order = -9;
+}
+
+/* the aurora sways, slowly (no flash: its light never changes, only where the curtain hangs) */
+static void sky_tick(void) {
+  if (!aurora_obj) return;
+  aurora_t += 1.0f / 60.0f;
+  t3_geometry *g = ((t3_mesh *)aurora_obj)->geometry;
+  t3_attribute *pos = g->attributes[T3_ATTR_POSITION];
+  float *p = t3_attribute_f32(pos);
+  int nu = 160, nv = 10;
+  for (int j = 0; j <= nv; j++)
+    for (int i = 0; i <= nu; i++) {
+      int k = j * (nu + 1) + i;
+      t3_vec3 q = aurora_at((float)i / nu, 1.0f - (float)j / nv);
+      p[k * 3] = q.x, p[k * 3 + 1] = q.y, p[k * 3 + 2] = q.z;
+    }
+  pos->version++;
 }
 
 /* the glow of each emissive material the models share (Blender's emission strength does not travel): lamps,
@@ -386,7 +557,10 @@ static void free_street(void) {
   V.street = NULL;
   for (int i = 0; i < V.nlights; i++) cw_node_free(V.lights[i]);
   for (int i = 0; i < V.nwind; i++) cw_node_free(V.wind[i]);
+  for (int i = 0; i < V.nsmoke; i++) cw_node_free(V.smoke[i]);
+  V.nsmoke = V.nkids = 0;
   V.nlights = V.nwind = 0;
+  V.glitter = NULL;
   V.ngrounded = 0;
   V.nboats = 0;
   memset(V.houses, 0, sizeof V.houses);
@@ -407,6 +581,14 @@ static cw_node add_light(float x, float y, float z, float r, float g, float b, f
   cw_node3d_set_position(n, (t3_vec3){ x, y, z });
   if (V.nlights < (int)(sizeof V.lights / sizeof V.lights[0])) V.lights[V.nlights++] = n;
   return n;
+}
+
+/* light on the snow: a warm round glow lying on the ground, brightest at its middle (under a lamp, before a lit door) */
+static t3_object *ground_glow(t3_object *parent, float x, float z, float r, t3_color c) {
+  t3_object *o = radial_glow(parent, r, c, x, 0.04f, z, 40);
+  t3_object_set_rotation(o, -PI / 2, 0, 0);
+  t3_object_set_scale(o, 1.25f, 1, 1); /* wider along the street than deep */
+  return o;
 }
 
 static void house_at(t3_object *parent, int kind, int palette, float x, float z, float s, house_vis *hv, bool front) {
@@ -432,7 +614,11 @@ static void house_at(t3_object *parent, int kind, int palette, float x, float z,
     }
     t3_release(m);
   }
-  hv->porch = add_light(x + SL_DIMS[kind].door_dx, 2.4f, z + SL_DIMS[kind].door_z - 1.2f, 1.0f, 0.7f, 0.38f, 0.0f, 9.0f);
+  hv->porch = add_light(x + SL_DIMS[kind].door_dx, 2.4f, z + SL_DIMS[kind].door_z - 1.2f,  1.0f, 0.66f, 0.32f, 0.0f, 12.0f);
+  hv->window = add_light(x, 2.2f, z + SL_DIMS[kind].door_z - 0.6f, 1.0f, 0.72f, 0.4f, 0.0f, 10.0f);
+  t3_object *pool = ground_glow(parent, x + SL_DIMS[kind].door_dx * 0.5f, z + SL_DIMS[kind].door_z + 1.6f, 5.5f, (t3_color){ 0.55f, 0.32f, 0.12f });
+  hv->pool = ((t3_mesh *)pool)->materials[0];
+  hv->pool->color = (t3_color){ 0, 0, 0 };
   /* a shovelled path from the door to the street */
   const sl_house_dims *d = &SL_DIMS[kind];
   t3_material *pm = std_mat(0xC9D3EA, 0.9);
@@ -541,6 +727,26 @@ static t3_geometry *marker_geometry(int shape) {
   return g;
 }
 
+/* give one instance its own copy of a named material (to tint it alone: a frosted sleigh) */
+typedef struct own_ctx { const char *name; t3_material *mine; } own_ctx;
+static void own_visit(t3_object *o, void *u) {
+  own_ctx *c = u;
+  if (o->type != T3_MESH) return;
+  t3_mesh *mesh = (t3_mesh *)o;
+  for (int k = 0; k < mesh->material_count; k++)
+    if (name_is(mesh->materials[k], c->name)) {
+      if (!c->mine) c->mine = t3_material_clone(mesh->materials[k]);
+      else t3_retain(c->mine);
+      t3_release(mesh->materials[k]);
+      mesh->materials[k] = c->mine;
+    }
+}
+static t3_material *own_material(t3_object *root, const char *name) {
+  own_ctx c = { name, NULL };
+  if (root) t3_object_traverse(root, own_visit, &c);
+  return c.mine;
+}
+
 static void build_sleighs(t3_object *parent, const sl_world *w) {
   for (int p = 0; p < SL_MAXP; p++) {
     sleigh_vis *v = &V.sl[p];
@@ -552,6 +758,9 @@ static void build_sleighs(t3_object *parent, const sl_world *w) {
     static const uint32_t PAINT[SL_MAXP] = { 0xC8141E, 0x1F4FD6, 0x15963E, 0x8130C8 }, COAT[SL_MAXP] = { 0x24406E, 0x8E2F3C, 0xC98A1E, 0x1E7A78 };
     swap sw[2] = { { "Paint", PAINT[p] }, { "Coat", COAT[p] } };
     v->body = place(v->root, M_SLEIGH, 0, 0, 0, 0, 1, sw, 2, NULL);
+    v->paint = own_material(v->body, "Paint"), v->coat = own_material(v->body, "Coat");
+    if (v->paint) v->paint_base = v->paint->color;
+    if (v->coat) v->coat_base = v->coat->color;
     v->deer = place(v->root, M_REINDEER, 2.85f, 0.25f, 0, 0, 0.92f, sw, 1, NULL);
     static const char *const LEGS[4] = { "LegFL", "LegFR", "LegBL", "LegBR" };
     for (int k = 0; k < 4 && v->deer; k++) v->legs[k] = t3_object_get_by_name(v->deer, LEGS[k]);
@@ -582,6 +791,155 @@ static void build_sleighs(t3_object *parent, const sl_world *w) {
   }
 }
 
+/* ── the street dressed: what a child looks at between deliveries ──── */
+
+static uint32_t dress_rng;
+static float dress_rand(void) {
+  dress_rng ^= dress_rng << 13, dress_rng ^= dress_rng >> 17, dress_rng ^= dress_rng << 5;
+  return (float)(dress_rng & 0xffffff) / 16777216.0f;
+}
+static float dress_range(float a, float b) { return a + (b - a) * dress_rand(); }
+
+/* a waving child: the arm is hinged at the shoulder (models.py figure) */
+static void add_kid(t3_object *S, float x, float z, float ry, int house) {
+  static const int KIDS[3] = { M_KID_A, M_KID_B, M_KID_C };
+  t3_object *o = place(S, KIDS[dress_rng % 3], x, 0, z, ry, 1.0f, NULL, 0, NULL);
+  ground_note(o);
+  if (o && V.nkids < (int)(sizeof V.kid_arm / sizeof V.kid_arm[0])) {
+    V.kid_arm[V.nkids] = t3_object_get_by_name(o, "ArmWave");
+    V.kid_house[V.nkids] = house;
+    V.kid_phase[V.nkids] = dress_rand() * 6.28f;
+    V.nkids++;
+  }
+}
+
+/* footprints in the snow: pairs of little hollows along a wandering line from (x, z) */
+static void footprints(t3_object *S, float x, float z, float dir, int n) {
+  static t3_material *fm;
+  if (!fm) fm = std_mat(0xAEBEDF, 0.95);
+  float a = dir;
+  for (int i = 0; i < n; i++) {
+    a += dress_range(-0.25f, 0.25f);
+    x += cosf(a) * 0.42f, z += sinf(a) * 0.42f;
+    float side = i & 1 ? 0.12f : -0.12f;
+    t3_object *p = add_mesh(S, t3_circle_geometry_new(0.1f, 10), fm, x - sinf(a) * side, 0.018f, z + cosf(a) * side);
+    t3_object_set_rotation(p, -PI / 2, 0, -a);
+    t3_object_set_scale(p, 1.5f, 0.8f, 1);
+    p->receive_shadow = true, p->cast_shadow = false;
+  }
+}
+
+/* chimney smoke: a slow soft plume from every house on the delivery row */
+static void chimney_smoke(float x, float y, float z) {
+  if (V.nsmoke >= SL_MAX_HOUSES) return;
+  cw_node n = cw_node_new("GPUParticles3D", NULL);
+  cw_node_add_child(level_node(), n);
+  cw_node_set(n, "amount", cw_val_int(36));
+  cw_node_set(n, "lifetime", cw_val_float(4.5f));
+  cw_node_set(n, "preprocess", cw_val_float(4.5f));
+  cw_node_set(n, "emission_shape", cw_val_enum("SPHERE"));
+  cw_node_set(n, "emission_radius", cw_val_float(0.15f));
+  cw_node_set(n, "direction", cw_val_vec3(0, 1, 0));
+  cw_node_set(n, "spread", cw_val_float(12));
+  cw_node_set(n, "speed_min", cw_val_float(0.5f));
+  cw_node_set(n, "speed_max", cw_val_float(0.8f));
+  cw_node_set(n, "gravity", cw_val_vec3(-0.18f, 0.12f, 0));
+  cw_node_set(n, "damping", cw_val_float(0.1f));
+  cw_node_set(n, "turbulence", cw_val_float(0.25f));
+  cw_node_set(n, "size", cw_val_float(0.55f));
+  cw_node_set(n, "size_random", cw_val_float(0.35f));
+  cw_node_set(n, "size_curve", cw_val_string("0 0.35, 0.4 1, 1 1.8"));
+  cw_node_set(n, "color", cw_val_color(0.78f, 0.82f, 0.95f, 0.32f));
+  cw_node_set(n, "energy", cw_val_float(0.9f));
+  cw_node_set(n, "blend", cw_val_enum("ALPHA"));
+  cw_node_set(n, "color_ramp", cw_val_string("0 1 1 1 0, 0.15 1 1 1 1, 0.7 1 1 1 0.6, 1 1 1 1 0"));
+  cw_node3d_set_position(n, (t3_vec3){ x, y + 0.35f, z });
+  V.smoke[V.nsmoke++] = n;
+}
+
+static void dress_street(t3_object *S, const sl_world *w) {
+  dress_rng = (uint32_t)w->seed * 2654435761u + 977u * (uint32_t)(w->street + 1);
+  if (!dress_rng) dress_rng = 1;
+  /* the yards before the delivery row: garden lights by the walls, children waving beside the path (the side no
+   * snowman or bench took), now and then a sled, and carollers singing in a gap between two houses */
+  float x0 = -60, x1 = w->end_x + 60;
+  int carol_left = 1 + (w->street >= 3);
+  for (int i = 0; i < w->nhouses; i++) {
+    const sl_house *h = &w->houses[i];
+    const sl_house_dims *d = &SL_DIMS[h->kind];
+    float taken = (i * 7 + w->seed) % 5 == 1 ? (i & 1 ? -1.0f : 1.0f) : (i * 3 + w->seed) % 7 == 2 ? 1.0f : 0; /* house_at's snowman or bench */
+    for (int s = -1; s <= 1; s += 2)
+      if (dress_rand() < 0.6f) ground_note(place(S, M_BUSH, h->x + s * (d->half_w - 0.9f), 0, 3.25f, 0, dress_range(0.5f, 0.65f), NULL, 0, NULL));
+    if (dress_rand() < 0.55f) {
+      float s = taken > 0 ? -1.0f : taken < 0 ? 1.0f : (dress_rand() < 0.5f ? -1.0f : 1.0f);
+      float kx = h->x + d->door_dx + s * 1.5f;
+      add_kid(S, kx, 4.1f, dress_range(-0.25f, 0.25f), i);
+      footprints(S, kx + s * 0.2f, 4.4f, s > 0 ? 0.2f : PI - 0.2f, 7);
+      if (dress_rand() < 0.35f) ground_note(place(S, M_SLED, kx + s * 1.1f, 0, 4.6f, s * 0.4f, 0.95f, NULL, 0, NULL));
+    }
+    /* carollers in the gap after this house when it holds no stocking line */
+    if (carol_left > 0 && i > 0 && i + 1 < w->nhouses && dress_rand() < 0.3f) {
+      float gx0 = h->x + d->half_w, gx1 = w->houses[i + 1].x - SL_DIMS[w->houses[i + 1].kind].half_w;
+      bool stock = false;
+      for (int k = 0; k < w->nstockings; k++) stock |= w->stockings[k].x > gx0 - 0.5f && w->stockings[k].x < gx1 + 0.5f;
+      if (!stock && gx1 - gx0 > 4.4f) {
+        carol_left--;
+        ground_note(place(S, M_CAROLERS, (gx0 + gx1) * 0.5f, 0, 3.6f, -0.1f, 1.0f, NULL, 0, NULL));
+        footprints(S, (gx0 + gx1) * 0.5f + 1.0f, 4.0f, 0.3f, 9);
+      }
+    }
+    chimney_smoke(h->x + d->chim_dx, d->chim_y, d->chim_dz);
+  }
+  /* before the first house and after the last: a little park so a street never opens on bare snow (pines, a lit
+   * garden, a lamp, a snowman with children around it, a sled) */
+  if (w->nhouses > 0) {
+    const sl_house *first = &w->houses[0], *last = &w->houses[w->nhouses - 1];
+    float spans[2][2] = { { -40.0f, first->x - SL_DIMS[first->kind].half_w - 3.0f }, { last->x + SL_DIMS[last->kind].half_w + 3.0f, w->end_x + 40.0f } };
+    for (int k = 0; k < 2; k++)
+      for (float x = spans[k][0]; x < spans[k][1]; x += dress_range(3.5f, 6.0f)) {
+        float pick = dress_rand();
+        if (pick < 0.4f) ground_note(place(S, M_PINE, x, 0, dress_range(-1.5f, 1.0f), x, dress_range(0.9f, 1.3f), NULL, 0, NULL));
+        else if (pick < 0.55f) ground_note(place(S, M_BUSH, x, 0, dress_range(1.5f, 3.5f), 0, dress_range(0.7f, 0.95f), NULL, 0, NULL));
+        else if (pick < 0.68f) {
+          ground_note(place(S, M_LAMP, x, 0, 4.6f, 0, 1, NULL, 0, NULL));
+          add_light(x, 4.0f, 4.6f, 1.0f, 0.72f, 0.42f, 10.0f, 11.0f);
+          ground_glow(S, x, 4.8f, 3.4f, (t3_color){ 0.42f, 0.27f, 0.11f });
+        } else if (pick < 0.82f) {
+          ground_note(place(S, M_SNOWMAN, x, 0, 2.6f, dress_range(-0.4f, 0.4f), 1.0f, NULL, 0, NULL));
+          add_kid(S, x + 1.3f, 3.4f, dress_range(-0.3f, 0.3f), -1);
+          footprints(S, x + 1.0f, 3.8f, dress_range(-0.5f, 0.5f), 10);
+        } else {
+          ground_note(place(S, M_SLED, x, 0, 3.8f, dress_range(-0.6f, 0.6f), 1.0f, NULL, 0, NULL));
+          footprints(S, x - 0.4f, 3.6f, PI + dress_range(-0.4f, 0.4f), 12);
+        }
+      }
+  }
+  /* the middle band behind the delivery row: little pines, lit gardens and lamps on the back lanes */
+  for (float x = x0 + dress_range(0, 6); x < x1; x += dress_range(4, 9)) {
+    float z = dress_range(-18.5f, -6.5f), k = dress_rand();
+    if (w->street == 2) break; /* the harbour: water behind the row */
+    if (k < 0.5f) ground_note(place(S, M_PINE, x, 0, z, x, dress_range(0.7f, 1.2f), NULL, 0, NULL));
+    else if (k < 0.75f) ground_note(place(S, M_BUSH, x, 0, z, 0, dress_range(0.7f, 1.0f), NULL, 0, NULL));
+    else if (k < 0.88f) {
+      ground_note(place(S, M_LAMP, x, 0, z, 0, 1, NULL, 0, NULL));
+      add_light(x, 4.0f, z, 1.0f, 0.72f, 0.42f, 9.0f, 10.0f);
+      ground_glow(S, x, z, 3.2f, (t3_color){ 0.36f, 0.22f, 0.09f });
+    } else ground_note(place(S, M_SNOWMAN, x, 0, z, dress_range(-0.5f, 0.5f), 0.9f, NULL, 0, NULL));
+  }
+}
+
+/* children wave, and wave harder the moment their house lights up */
+static void dress_tick(const sl_world *w) {
+  for (int i = 0; i < V.nkids; i++) {
+    if (!V.kid_arm[i]) continue;
+    int h = V.kid_house[i];
+    float lit = h >= 0 && h < SL_MAX_HOUSES ? V.houses[h].lit : 0;
+    float amp = 0.25f + 0.35f * lit, speed = 0.1f + 0.08f * lit;
+    t3_object_set_rotation(V.kid_arm[i], 0, 0, amp * sinf(V.ticks * speed + V.kid_phase[i]) - 0.15f);
+  }
+  (void)w;
+}
+
 void world_build(const sl_world *w) {
   free_street();
   V.street = t3_group_new();
@@ -600,34 +958,55 @@ void world_build(const sl_world *w) {
   t3_release(road), t3_release(walk), t3_release(rut);
   /* the hills far behind, with forests on them */
   t3_material *hill = std_mat(0xDCE4F8, 0.9);
-  add_mesh(S, ridge_geometry(x0 - 200, x1 + 200, -240, -120, 38, (float)w->street), hill, 0, 0, 0)->receive_shadow = true;
-  add_mesh(S, ridge_geometry(x0 - 300, x1 + 300, -420, -230, 80, 2.0f + w->street), hill, 0, 0, 0);
+  float back = w->street == 2 ? -80.0f : 0.0f; /* the harbour's bay pushes the hills back */
+  add_mesh(S, ridge_geometry(x0 - 200, x1 + 200, -240 + back, -120 + back, 38, (float)w->street), hill, 0, 0, 0)->receive_shadow = true;
+  add_mesh(S, ridge_geometry(x0 - 300, x1 + 300, -420 + back, -230 + back, 80, 2.0f + w->street), hill, 0, 0, 0);
   t3_release(hill);
   t3_release(snow);
   for (float x = x0; x < x1; x += 7.5f) {
-    float z = -128 - 6 * sinf(x * 0.7f);
+    float z = -128 - 6 * sinf(x * 0.7f) + back;
     t3_object *t = place(S, M_PINE, x + 3 * sinf(x), 0, z, x, 1.3f + 0.4f * sinf(x * 1.7f), NULL, 0, NULL);
     if (t) t3_object_traverse(t, no_shadow_cast, NULL);
   }
   /* the background rows (the harbor's far row is the water, its boats and a lighthouse) */
   for (int i = 0; i < w->nbg; i++) {
     const sl_bg *b = &w->bg[i];
-    if (w->street == 2 && b->z < -35) continue;
+    if (w->street == 2) continue; /* the harbour: water behind the row */
     house_at(S, b->kind, b->palette, b->x, b->z, b->scale, NULL, false);
   }
   if (w->street == 2) {
+    /* the harbour: the houses stand on a stone quay with the water right behind them, boats at their moorings, a
+     * lighthouse out on the point and the lights of the far shore across the bay */
     t3_material *water = t3_mesh_standard_material_new(0xffffff);
-    water->color = hexc(0x1B2A5C), water->roughness = 0.18f, water->metalness = 0.1f;
-    add_mesh(S, quad_geometry(x0, x1, -118, -32, 0.05f), water, 0, 0, 0)->receive_shadow = true;
+    water->color = hexc(0x14245A), water->roughness = 0.12f, water->metalness = 0.2f;
+    add_mesh(S, quad_geometry(x0 - 200, x1 + 200, -190, -4.2f, 0.05f), water, 0, 0, 0)->receive_shadow = true;
     t3_release(water);
-    for (float x = 10; x < w->end_x; x += 34) place(S, M_DOCK, x, 0, -33, 0, 1, NULL, 0, NULL);
-    for (float x = 20; x < w->end_x && V.nboats < 8; x += 30) {
+    t3_material *quay = std_mat(0x8A8F99, 0.9);
+    add_mesh(S, quad_geometry(x0, x1, -4.4f, -3.0f, 0.1f), quay, 0, 0, 0)->receive_shadow = true;
+    t3_release(quay);
+    for (float x = 6; x < w->end_x + 20; x += 22) place(S, M_DOCK, x, 0, -6.5f, 0, 1, NULL, 0, NULL);
+    for (float x = 14; x < w->end_x + 20 && V.nboats < 8; x += w->end_x / 7.0f) {
       static const uint32_t HULL[4] = { 0x2F6FA8, 0xC8303A, 0x2E8B57, 0xE0A93B };
       swap sw[1] = { { "Wall", HULL[V.nboats % 4] } };
-      V.boats[V.nboats++] = place(S, M_BOAT, x, -0.4f, -40 - (V.nboats % 2) * 8, (V.nboats % 2) ? PI : 0, 1, sw, 1, NULL);
+      V.boats[V.nboats] = place(S, M_BOAT, x, -0.35f, -10.0f - (V.nboats % 3) * 5.0f, (V.nboats % 2) ? PI : 0, 1.5f, sw, 1, NULL);
+      V.nboats++;
     }
-    place(S, M_LIGHTHOUSE, w->end_x - 30, 0, -70, 0, 1.2f, NULL, 0, NULL);
-    add_light(w->end_x - 30, 18, -66, 1, 0.85f, 0.55f, 40, 40);
+    for (int k = 0; k < 2; k++) {
+      float lx = w->end_x * (0.3f + 0.5f * k);
+      place(S, M_LIGHTHOUSE, lx, 0, -70, 0, 1.5f, NULL, 0, NULL);
+      add_light(lx, 22, -68, 1, 0.85f, 0.55f, 40, 40);
+      t3_object *g = radial_glow(S, 5.0f, (t3_color){ 0.5f, 0.4f, 0.22f }, lx, 19.5f, -68.5f, 40);
+      g->render_order = 5;
+    }
+    dress_rng = 4242u;
+    /* the far shore: little houses with lit windows and pines along the water's edge */
+    for (float x = x0 - 160; x < x1 + 160; x += dress_range(10, 18)) {
+      static const int FAR[3] = { HK_COTTAGE, HK_DORMER, HK_TWOSTORY };
+      house_at(S, FAR[(int)(dress_rand() * 3) % 3], (int)(dress_rand() * 8), x, -192 + dress_range(-3, 3), 1.2f, NULL, false);
+      place(S, M_PINE, x + 6, 0, -196, x, 1.8f, NULL, 0, NULL);
+    }
+    /* the moon's path on the water (moved under the moon each frame: world_view) */
+    V.glitter = moon_glitter(S);
   }
   /* the delivery row */
   for (int i = 0; i < w->nhouses; i++) {
@@ -644,6 +1023,7 @@ void world_build(const sl_world *w) {
     if ((i * 7 + w->seed) % 5 == 1) ground_note(place(S, M_SNOWMAN, h->x + d->door_dx + (i & 1 ? -2.2f : 2.2f), 0, fz - 1.4f, (float)i, 0.9f, NULL, 0, NULL));
     else if ((i * 3 + w->seed) % 7 == 2) ground_note(place(S, M_BENCH, h->x + d->door_dx + 2.3f, 0, fz - 1.2f, 0, 1, NULL, 0, NULL));
   }
+  dress_street(S, w);
   /* trees in the gaps */
   for (int i = 0; i < w->ntrees; i++) {
     const sl_tree *t = &w->trees[i];
@@ -664,7 +1044,8 @@ void world_build(const sl_world *w) {
   /* street lamps along the front, each a warm light */
   for (int i = 0; i < w->nlamps; i++) {
     ground_note(place(S, M_LAMP, w->lamps[i], 0, 5.3f, 0, 1, NULL, 0, NULL));
-    add_light(w->lamps[i], 4.0f, 5.3f, 1.0f, 0.72f, 0.42f, 9.0f, 11.0f);
+    add_light(w->lamps[i], 4.0f, 5.3f,  1.0f, 0.72f, 0.42f, 12.0f, 12.0f);
+    ground_glow(S, w->lamps[i], 5.6f, 3.6f, (t3_color){ 0.42f, 0.27f, 0.11f });
   }
   /* the air */
   for (int i = 0; i < w->ngeese; i++) {
@@ -784,10 +1165,18 @@ void world_tick(const sl_world *w) {
     float before = hv->lit;
     hv->lit = want > hv->lit ? fminf(want, hv->lit + 1.0f / 24.0f) : hv->lit;
     if (hv->lit != before) glow = fmaxf(glow, hv->lit);
-    if (hv->glow) { hv->glow->emissive_intensity = 0.28f + 4.9f * hv->lit; hv->glow->version++; }
-    if (hv->porch.id) cw_node_set(hv->porch, "energy", cw_val_float(9.0f * hv->lit));
+    if (hv->glow) {
+      /* dark glass until the house gets its present, then warm gold */
+      t3_color dark = { 0.035f, 0.045f, 0.09f }, warm = { 1.0f, 0.68f, 0.3f };
+      hv->glow->color = (t3_color){ dark.r + (warm.r - dark.r) * hv->lit, dark.g + (warm.g - dark.g) * hv->lit, dark.b + (warm.b - dark.b) * hv->lit };
+      hv->glow->emissive_intensity = 0.02f + 5.4f * hv->lit;
+      hv->glow->version++;
+    }
+    if (hv->porch.id) cw_node_set(hv->porch, "energy", cw_val_float(16.0f * hv->lit));
+    if (hv->window.id) cw_node_set(hv->window, "energy", cw_val_float(10.0f * hv->lit));
+    if (hv->pool) { hv->pool->color = (t3_color){ hv->lit, hv->lit, hv->lit }; hv->pool->version++; }
     for (int b = 0; b < 4; b++)
-      if (hv->bulb[b]) { hv->bulb[b]->emissive_intensity = 4.2f * hv->lit; hv->bulb[b]->version++; }
+      if (hv->bulb[b]) { hv->bulb[b]->emissive_intensity = 7.0f * hv->lit; hv->bulb[b]->version++; }
   }
   V.glow_level = glow;
   /* the big tree lights up when its star is flown through */
@@ -801,6 +1190,7 @@ void world_tick(const sl_world *w) {
       if (V.tree_bulbs[i][j]) { V.tree_bulbs[i][j]->emissive_intensity = 0.25f + 4.0f * V.tree_lit[i]; V.tree_bulbs[i][j]->version++; }
   }
   V.tree_level = tree;
+  dress_tick(w);
   /* stockings swing; a filled one stays plump */
   for (int i = 0; i < w->nstockings; i++) {
     t3_object *o = V.stockings[i];
@@ -854,6 +1244,7 @@ void world_tick(const sl_world *w) {
     const sl_sleigh *s = &w->sleighs[p];
     if (!v->root) continue;
     float x = w->scroll + s->sx, lane = 0.5f - 0.35f * p;
+    t3_object_set_scale(v->root, SL_SLEIGH_K, SL_SLEIGH_K, SL_SLEIGH_K);
     v->phase += 0.2f + 0.02f * fabsf(s->vx);
     v->spin = s->wobble > 0 ? v->spin + 0.28f : ease(v->spin, roundf(v->spin / (2 * PI)) * 2 * PI, 0.2f);
     float bob = 0.12f * sinf(v->phase * 0.5f + p);
@@ -862,7 +1253,20 @@ void world_tick(const sl_world *w) {
     for (int k = 0; k < 4; k++)
       if (v->legs[k]) t3_object_set_rotation(v->legs[k], 0, 0, 0.55f * sinf(v->phase + (k >= 2 ? PI * 0.85f : 0) + (k & 1) * 0.35f));
     if (v->deer) t3_object_set_position(v->deer, 2.85f, 0.25f + 0.1f * sinf(v->phase * 2), 0);
-    /* frost: the sleigh turns pale for a moment (drawn by the paint's lightness) */
+    /* frost: in a snow cloud the sleigh and its driver frost over white-blue, glittering, and thaw as it flies on */
+    float fw = s->frost > 0 ? 1.0f : 0.0f;
+    v->frost += (fw - v->frost) * (fw > v->frost ? 0.2f : 0.03f);
+    t3_color ice = { 0.72f, 0.86f, 1.0f };
+    if (v->paint) {
+      v->paint->color = (t3_color){ v->paint_base.r + (ice.r - v->paint_base.r) * v->frost * 0.8f, v->paint_base.g + (ice.g - v->paint_base.g) * v->frost * 0.8f, v->paint_base.b + (ice.b - v->paint_base.b) * v->frost * 0.8f };
+      v->paint->emissive = (t3_color){ 0.25f * v->frost, 0.4f * v->frost, 0.6f * v->frost }, v->paint->emissive_intensity = 1;
+      v->paint->version++;
+    }
+    if (v->coat) {
+      v->coat->color = (t3_color){ v->coat_base.r + (ice.r - v->coat_base.r) * v->frost * 0.7f, v->coat_base.g + (ice.g - v->coat_base.g) * v->frost * 0.7f, v->coat_base.b + (ice.b - v->coat_base.b) * v->frost * 0.7f };
+      v->coat->version++;
+    }
+    if (s->frost > 0 && (V.ticks + p * 5) % 9 == 0) cw_particles_burst(node("Frost"), (t3_vec3){ x + 1.2f * SL_SLEIGH_K, s->sy + 1.2f * SL_SLEIGH_K, lane + 0.6f }, (t3_vec3){ 0, 1, 0 });
     /* the marker and its arc */
     bool on = s->mark_kind == PS_CHIMNEY || s->mark_kind == PS_STOCKING;
     float my = s->mark_y + (s->mark_kind == PS_CHIMNEY ? 0.9f : s->mark_kind == PS_STOCKING ? 0.0f : 0.7f);
@@ -885,20 +1289,23 @@ static t3_vec3 cam_pos, cam_at; /* relative to the scroll in x */
 void world_set_camera(bool on, t3_vec3 pos, t3_vec3 at) { cam_override = on, cam_pos = pos, cam_at = at; }
 
 void world_view(const sl_world *w, float scroll) {
-  float cx = scroll + 0.5f;
+  float cx = scroll - 0.8f;
   cw_node cam = world_camera();
   if (cam_override) {
     cw_node3d_set_position(cam, (t3_vec3){ cx + cam_pos.x, cam_pos.y, cam_pos.z });
     cw_node3d_look_at(cam, (t3_vec3){ cx + cam_at.x, cam_at.y, cam_at.z }, (t3_vec3){ 0, 1, 0 });
   } else {
-    cw_node3d_set_position(cam, (t3_vec3){ cx, 11.6f, 34.0f });
-    cw_node3d_look_at(cam, (t3_vec3){ cx, 9.9f, 0 }, (t3_vec3){ 0, 1, 0 });
+    cw_node3d_set_position(cam, (t3_vec3){ cx, CAM_Y, CAM_Z });
+    cw_node3d_look_at(cam, (t3_vec3){ cx, CAM_AT_Y, 0 }, (t3_vec3){ 0, 1, 0 });
   }
+  sky_tick();
   if (V.sky) {
     t3_object_set_position(V.sky, cx, 0, 34);
     /* the moon crosses the sky over the night: one street a fifth of the way */
     float night = (w->street + (w->end_x > 0 ? fminf(1, scroll / w->end_x) : 0)) / (float)SL_STREETS;
-    if (V.moon) t3_object_set_position(V.moon, -260 + 520 * night, 175 - 45 * fabsf(night - 0.5f) * 2, -700);
+    float mx = -260 + 520 * night;
+    if (V.moon) t3_object_set_position(V.moon, mx, 175 - 45 * fabsf(night - 0.5f) * 2, -700);
+    glitter_view(cx, mx);
   }
   cw_node3d_set_position(node("Snow"), (t3_vec3){ cx, 24, 4 });
 }

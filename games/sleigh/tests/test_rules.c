@@ -30,12 +30,27 @@ static int run_cpu(sl_world *w, int street, int players, uint32_t seed, int leve
   return t;
 }
 
+static void run_mixed2(sl_world *w, int street, uint32_t seed, int idle, int as_cpu) {
+  sl_start(w, street, 2, seed, 0, 2);
+  w->sleighs[0].cpu = as_cpu, w->sleighs[0].cpu_level = 2;
+  w->sleighs[1].cpu = 1, w->sleighs[1].cpu_level = 1;
+  int t = 0;
+  while (!(w->done && w->ticks - w->done_tick > 120) && t < 60 * 400) {
+    sl_input in[SL_MAXP] = { 0 };
+    in[0] = sl_cpu(w, 0);
+    if (idle) in[0].drop = 0;
+    in[1] = sl_cpu(w, 1);
+    sl_tick(w, in);
+    t++;
+  }
+}
+
 /* drop one present from sleigh 0 placed so it falls from (x, y) moving with the street, and run until it lands */
 static int drop_at(sl_world *w, float world_x, float y, int help) {
   w->help = help;
   sl_sleigh *s = &w->sleighs[0];
   w->scroll = world_x;
-  s->sx = 0.4f, s->sy = y - 0.3f, s->vx = 0, s->vy = 0;
+  s->sx = -SL_DROP_DX, s->sy = y - SL_DROP_DY, s->vx = 0, s->vy = 0;
   s->cooldown = 0, s->hold = 0, s->wobble = 0;
   int before[7] = { s->chimneys, s->stockings, s->doorsteps, 0, 0, 0, 0 };
   sl_input in[SL_MAXP] = { { 0, 0, 1 } };
@@ -57,6 +72,28 @@ static int drop_at(sl_world *w, float world_x, float y, int help) {
   w->speed = speed;
   (void)before;
   return outcome;
+}
+
+/* street with sleigh 0 a person (cpu 0) flown by the helper logic at Hard (idle: never presses), sleigh 1 a Normal helper;
+ * as_cpu: sleigh 0 counts as a helper too (the control) */
+static void run_mixed(sl_world *w, int street, uint32_t seed, int idle) { run_mixed2(w, street, seed, idle, 0); }
+static int person_share(sl_world *w, int street, int as_cpu, int *lit) {
+  run_mixed2(w, street, 21 + (uint32_t)street, 0, as_cpu);
+  int mine = 0;
+  for (int i = 0; i < w->nhouses; i++) mine += w->houses[i].by == 0;
+  *lit += w->lit;
+  return mine;
+}
+/* the most two sleighs' boxes overlap (m2), each box less the slack keep_apart leaves at its edges (5%) */
+static float worst_overlap(const sl_world *w) {
+  float worst = 0;
+  for (int p = 0; p < w->players; p++)
+    for (int q = p + 1; q < w->players; q++) {
+      const sl_sleigh *a = &w->sleighs[p], *b = &w->sleighs[q];
+      float ox = fminf(a->sx, b->sx) + SL_BOX_X1 - (fmaxf(a->sx, b->sx) + SL_BOX_X0) - 0.1f * (SL_BOX_X1 - SL_BOX_X0), oy = fminf(a->sy, b->sy) + SL_BOX_Y1 - (fmaxf(a->sy, b->sy) + SL_BOX_Y0) - 0.1f * (SL_BOX_Y1 - SL_BOX_Y0);
+      if (ox > 0 && oy > 0 && ox * oy > worst) worst = ox * oy;
+    }
+  return worst;
 }
 
 int main(void) {
@@ -118,7 +155,7 @@ int main(void) {
   for (int t = 0; t < 60 * 200 && !W.done; t++) {
     sl_input in[SL_MAXP] = { 0 };
     for (int i = 0; i < W.ngeese; i++)
-      if (W.geese[i].active) { float dy = W.geese[i].y - (W.sleighs[0].sy + 1); in[0].my = dy > 0.3f ? 1 : dy < -0.3f ? -1 : 0; break; }
+      if (W.geese[i].active) { float dy = W.geese[i].y - (W.sleighs[0].sy + (SL_BOX_Y0 + SL_BOX_Y1) * 0.5f); in[0].my = dy > 0.3f ? 1 : dy < -0.3f ? -1 : 0; break; }
     sl_tick(&W, in);
     for (int i = 0; i < W.nevents; i++) if (W.events[i].kind == EV_BUMP_GOOSE) bumps++;
   }
@@ -144,6 +181,43 @@ int main(void) {
   memset(W.sleighs, 0, sizeof W.sleighs);
   sl_medals(&W, md);
   CHECK(md[0] >= 0 && md[1] >= 0 && md[2] >= 0, "every player gets a medal even with nothing done");
+
+  /* 6. helpers leave the houses to people: a person (flown here by the helper logic, as a child who aims well) with a
+   * Normal helper beside them on Big help lights most houses themselves; the helper only takes what passes them by */
+  int mine = 0, all = 0, mine_c = 0, all_c = 0;
+  for (int street = 0; street < 3; street++) {
+    mine += person_share(&W, street, 0, &all);
+    mine_c += person_share(&W, street, 1, &all_c);
+  }
+  printf("a person beside a helper lit %d of %d houses lit (as helpers alone: %d of %d)\n", mine, all, mine_c, all_c);
+  CHECK(mine * 4 >= all * 3, "a person beside a helper lights three quarters of the lit houses (%d of %d)", mine, all);
+  CONTROL(mine_c * 4 < all_c * 3, "two helpers share the houses (the person-first rule is what leaves them to people)");
+  /* a person who never drops: the helper mops up the street */
+  run_mixed(&W, 0, 7, 1);
+  CHECK(W.lit * 2 >= W.nhouses, "a helper beside an idle person lights half the street (%d of %d)", W.lit, W.nhouses);
+
+  /* 7. sleighs ease apart: four started on one spot end up side by side, not on top of each other */
+  sl_start(&W, 0, 4, 3, 0, 2);
+  for (int p = 0; p < 4; p++) W.sleighs[p].sx = -2, W.sleighs[p].sy = 12.5f;
+  float before = worst_overlap(&W);
+  for (int t = 0; t < 240; t++) { sl_input in[SL_MAXP] = { 0 }; sl_tick(&W, in); }
+  float after = worst_overlap(&W);
+  printf("four sleighs on one spot: overlap %.2f m2, after 4 s %.2f m2\n", before, after);
+  CHECK(after < 0.3f, "sleighs on one spot ease apart (%.2f m2 still overlapping)", after);
+  CONTROL(before >= 0.3f, "sleighs on one spot overlap before they move");
+  /* and four helpers over a whole busy street stay out of each other's way: overlap on few ticks */
+  sl_start(&W, 3, 4, 13, 0, 2);
+  for (int p = 0; p < 4; p++) W.sleighs[p].cpu = 1, W.sleighs[p].cpu_level = p % 3;
+  int busy = 0, ticks = 0;
+  while (!W.done) {
+    sl_input in[SL_MAXP] = { 0 };
+    for (int p = 0; p < 4; p++) in[p] = sl_cpu(&W, p);
+    sl_tick(&W, in);
+    ticks++;
+    if (worst_overlap(&W) > 1.0f) busy++;
+  }
+  printf("four helpers over the busiest street: sleighs overlap on %d of %d ticks\n", busy, ticks);
+  CHECK(busy * 20 < ticks, "four helpers overlap on %d of %d ticks (more than 5%%)", busy, ticks);
 
   printf("%s: %d failures, %d controls caught\n", fails ? "FAIL" : "ok", fails, controls);
   return fails ? 1 : 0;

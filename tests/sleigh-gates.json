@@ -197,6 +197,6 @@
   {
     "name": "sleigh-soak",
     "script": "tests/sleigh-soak.mjs",
-    "note": "Four helpers fly all five streets one after another on one cart: every street ends and is counted, nothing is skipped or trapped, memory stays flat."
+    "note": "Four helpers fly all five streets one after another on one cart: every street ends and is counted, nothing is skipped or trapped, memory stays flat. The control stalls the town (SLEIGH_STALL=1): its first street must go uncounted."
   }
 ]

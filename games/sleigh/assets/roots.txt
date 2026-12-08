@@ -26,3 +26,9 @@ models/sleigh.glb
 models/reindeer.glb
 models/bench.glb
 models/fence.glb
+models/kid_a.glb
+models/kid_b.glb
+models/kid_c.glb
+models/carolers.glb
+models/sled.glb
+models/bush_lights.glb

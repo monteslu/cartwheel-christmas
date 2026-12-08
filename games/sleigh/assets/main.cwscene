@@ -7,27 +7,27 @@
 
 [node name="Environment" parent="." type="WorldEnvironment"]
 background = color(0.02, 0.03, 0.1, 1)
-ambient_color = color(0.45, 0.52, 0.95, 1)
-ambient_energy = 0.32
-sky_color = color(0.36, 0.44, 0.95, 1)
-ground_color = color(0.42, 0.42, 0.62, 1)
-hemi_energy = 0.55
+ambient_color = color(0.4, 0.5, 0.9, 1)
+ambient_energy = 0.16
+sky_color = color(0.42, 0.55, 1.0, 1)
+ground_color = color(0.5, 0.56, 0.78, 1)
+hemi_energy = 0.42
 fog_mode = LINEAR
-fog_color = color(0.07, 0.09, 0.26, 1)
-fog_near = 42
-fog_far = 230
+fog_color = color(0.045, 0.06, 0.2, 1)
+fog_near = 70
+fog_far = 340
 
 [node name="Post" parent="." type="PostProcess"]
 hdr = true
 tonemap = NEUTRAL
 exposure = 1.0
 bloom = true
-bloom_intensity = 0.12
+bloom_intensity = 0.2
 bloom_threshold = 1.0
 bloom_knee = 0.6
 aa = SMAA
 vignette = true
-vignette_intensity = 0.18
+vignette_intensity = 0.22
 
 ; the street lamps and porch lights are clustered: any number of them, one program a material
 [node name="Lighting" parent="." type="LightingSettings"]
@@ -35,8 +35,8 @@ mode = CLUSTERED
 
 [node name="Moon" parent="." type="DirectionalLight3D"]
 position = vec3(-30, 60, 40)
-color = color(0.7, 0.78, 1, 1)
-energy = 1.25
+color = color(0.74, 0.84, 1, 1)
+energy = 2.3
 shadow = true
 shadow_size = 2048
 shadow_cascades = 2
@@ -207,3 +207,26 @@ color = color(0.95, 0.97, 1, 0.9)
 energy = 1.1
 blend = ALPHA
 color_ramp = "0 1 1 1 0.9, 1 1 1 1 0"
+
+; frost glittering off a sleigh that flew through a snow cloud
+[node name="Frost" parent="." type="GPUParticles3D"]
+amount = 360
+bursts = 16
+emitting = false
+one_shot = true
+lifetime = 1.2
+explosiveness = 0.8
+emission_shape = BOX
+emission_extents = vec3(2.6, 1.2, 0.6)
+direction = vec3(0, -1, 0)
+spread = 60
+speed_min = 0.3
+speed_max = 1.2
+gravity = vec3(0, -1.5, 0)
+damping = 0.8
+size = 0.12
+size_random = 0.5
+color = color(0.8, 0.92, 1, 1)
+energy = 3
+blend = ADD
+color_ramp = "0 1 1 1 0, 0.2 1 1 1 1, 1 1 1 1 0"
