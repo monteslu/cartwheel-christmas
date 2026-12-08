@@ -238,7 +238,12 @@ void fx_tick(const sim_race *R, float dt) {
       fx_burst(FXB_CONFETTI, (t3_vec3){ x, sim_surface(R->hill, R->hill->len + 6, 0) + 5.0f, z }, 0);
     }
   }
-  /* snow falling round each person's view, ahead of their sled */
+  /* snow falling round each person's view, ahead of their sled (fewer flakes each when four views share the frame) */
+  static int fall_players = -1;
+  if (fall_players != GS.players) {
+    fall_players = GS.players;
+    for (int i = 0; i < MAX_PLAYERS; i++) cw_node_set(fall[i], "amount", cw_val_int(GS.players > 2 ? 450 : 900));
+  }
   for (int i = 0; i < MAX_PLAYERS; i++) {
     bool on = i < GS.players && GS.ph == PH_RACE;
     cw_node_set(fall[i], "emitting", cw_val_bool(on));

@@ -72,6 +72,7 @@ void world_reset_presents(void);
 void world_snowman_down(int k);
 /* the sky and light of each hill */
 void world_light(int hill);
+void world_lod(int views);
 extern int32_t g_props_placed, g_props_floating;
 float world_ground(float x, float z);
 

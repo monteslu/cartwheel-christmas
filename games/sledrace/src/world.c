@@ -142,6 +142,31 @@ static void snow_tint(float shade, float *r, float *g, float *b) {
   *r = 0.86f + 0.14f * shade, *g = 0.91f + 0.09f * shade, *b = 1.0f;
 }
 
+/* the firs by distance: each chunk of instanced firs is drawn only in the views whose camera is near enough (a full
+ * fir within 300 m, 230 with three or four views; a light fir within 700 m) */
+#define LOD_MAX 400
+static struct { t3_object *o; float x, y, z; int far; } lod[LOD_MAX]; /* far: 0 a full fir, 1 a light fir, 2 the land */
+static int nlod;
+static void lod_add(t3_object *o, float x, float y, float z, int far) {
+  if (nlod < LOD_MAX) lod[nlod].o = o, lod[nlod].x = x, lod[nlod].y = y, lod[nlod].z = z, lod[nlod].far = far, nlod++;
+}
+void world_lod(int views) {
+  t3_vec3 cam[4];
+  int n = views < 1 ? 1 : views > 4 ? 4 : views;
+  for (int v = 0; v < n; v++) cam[v] = cw_node3d_global_position(view_camera(v));
+  for (int k = 0; k < nlod; k++) {
+    static const float LIM[3][2] = { { 260, 130 }, { 650, 420 }, { 1200, 650 } }; /* one or two views; three or four */
+    float lim = LIM[lod[k].far][n > 2], l2 = lim * lim;
+    uint32_t mask = 0;
+    for (int v = 0; v < n; v++) {
+      float dx = cam[v].x - lod[k].x, dy = cam[v].y - lod[k].y, dz = cam[v].z - lod[k].z;
+      if (dx * dx + dy * dy + dz * dz < l2) mask |= 1u << v;
+    }
+    if (n == 1) lod[k].o->visible = mask != 0, cw_object_set_views(lod[k].o, CW_VIEWS_ALL);
+    else lod[k].o->visible = mask != 0, cw_object_set_views(lod[k].o, mask ? mask : CW_VIEWS_ALL);
+  }
+}
+
 /* ── the course: a ribbon along the centreline, the lane, the berms and the land each side out to OUT metres ── */
 #define OUT 34.0f
 #define RIB_CHUNK 60
@@ -215,6 +240,7 @@ static void build_course(void) {
     }
     t3_mesh *lm = mb_mesh(&lane, m_lane, true), *sm = mb_mesh(&side, m_berm, true);
     add_obj(&lm->base), add_obj(&sm->base);
+    { float cx, cz, sm_ = 0.5f * (s0 + s1); sim_world(h, sm_, 0, &cx, &cz); lod_add(&lm->base, cx, sim_lerp_at(h, h->y, sm_), cz, 2); lod_add(&sm->base, cx, sim_lerp_at(h, h->y, sm_), cz, 2); }
     mb_free(&lane), mb_free(&side);
   }
 }
@@ -264,7 +290,12 @@ static void build_land(void) {
           mb_tri(&b, a, cc, bb), mb_tri(&b, bb, cc, dd);
           any = true;
         }
-      if (any) add_obj(&mb_mesh(&b, m_snow, true)->base);
+      if (any) {
+        t3_mesh *lm = mb_mesh(&b, m_snow, true);
+        add_obj(&lm->base);
+        float mx = x0 + (ci + LAND_CHUNK / 2) * CELL, mz = z0 + (cj + LAND_CHUNK / 2) * CELL;
+        lod_add(&lm->base, mx, gy[((cj + ej) / 2) * (nx + 1) + (ci + ei) / 2], mz, 2);
+      }
       mb_free(&b);
     }
   cw_free(gy), cw_free(gd);
@@ -319,7 +350,7 @@ static void build_trees(void) {
       float side = cw_rng_int(&rng, 0, 1) ? 1.0f : -1.0f;
       float w = sim_width(h, s);
       float off = w + BERM + 3.0f + cw_rng_float(&rng) * cw_rng_float(&rng) * 150.0f;
-      bool is_far = off > w + BERM + 30;
+      bool is_far = off > w + BERM + 14; /* full firs only along the course; the light ones behind them */
       float d = side * off, x, z;
       sim_world(h, s, d, &x, &z);
       /* not where the course comes back near: the nearest course place must be this one's side */
@@ -344,6 +375,7 @@ static void build_trees(void) {
       im->mesh.base.cast_shadow = true;
       im->mesh.base.receive_shadow = true;
       add_obj((t3_object *)im);
+      { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); lod_add((t3_object *)im, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz, 0); }
     }
     for (int p = 0; p < nlo && nf; p++) {
       t3_instanced_mesh *im = t3_instanced_mesh_new(lo[p].g, lo[p].m, nf);
@@ -351,6 +383,7 @@ static void build_trees(void) {
       im->mesh.base.cast_shadow = false;
       im->mesh.base.receive_shadow = true;
       add_obj((t3_object *)im);
+      { float cx, cz; sim_world(h, s0 + CH / 2, 0, &cx, &cz); lod_add((t3_object *)im, cx, sim_lerp_at(h, h->y, s0 + CH / 2), cz, 1); }
     }
   }
   for (int p = 0; p < np; p++) t3_release(parts[p].g), t3_release(parts[p].m);
@@ -595,6 +628,7 @@ void world_build(const sim_hill *h) {
   cw_node_add_child(level_n, hill_n);
   g_props_placed = g_props_floating = 0;
   memset(present_o, 0, sizeof present_o), memset(snowman_o, 0, sizeof snowman_o);
+  nlod = 0;
   build_course();
   build_land();
   build_trees();

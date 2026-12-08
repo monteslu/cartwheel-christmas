@@ -147,6 +147,7 @@ static void menu_update(cw_shell_screen screen, void *user) {
   if (screen == CW_SHELL_TITLE || screen == CW_SHELL_JOIN || screen == CW_SHELL_PAGE) {
     view_setup(1);
     attract_tick();
+    world_lod(1);
   }
 #ifdef SLEDRACE_AUTOPILOT
   static int title_ticks;
@@ -411,6 +412,7 @@ static void fixed_update(void *user, double dt) {
     case PH_RESULTS: tick_results(); break;
     case PH_ATTRACT: attract_tick(); break;
   }
+  world_lod(GS.ph == PH_RACE || GS.ph == PH_LINEUP ? GS.players : 1);
   publish();
 }
 
