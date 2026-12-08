@@ -52,7 +52,7 @@ async function play(gpu, control) {
     const f = r.fields || {};
     const out = { gpu, control, frames: r.framesRun, stopped: r.stopped && r.stopped.reason, result: r.result, f };
     if (!control && r.result === 'done') {
-      await call('frame', { op: 'screenshot', path: join(shotsDir, `${gpu}-results.png`) }, h.session);
+      await call('frame', { op: 'step', frames: 100, looks: [{ frame: 100, shot: join(shotsDir, `${gpu}-results.png`) }] }, h.session);
       // play again from the results' own prompt
       const again = await call('input', { op: 'policy', script: BOT.replace("if (st === 5 && f['game.done']) return { stop: true, result: 'done' };", "if (st === 3) return { stop: true, result: 'again' };"),
         fields: FIELDS, every: 4, maxFrames: 900 }, h.session);
