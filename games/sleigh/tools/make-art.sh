@@ -2,8 +2,8 @@
 # Starlight Sleigh's launcher art, all from the game's own frames: the sleigh_auto CART through romdev
 # (scripts/romdev-shot.mjs; no native game runs for the art), inside the GPU suite lock.
 #   - the key frame: four sleighs over a lit Town Square, the HUD and the markers hidden (`art 2`), a camera brought in
-#     close on the sleighs (`artcam`), 3840x2160: the cover (its middle cropped to 2:3), the background and the title
-#   - the icon: the red sleigh and its reindeer, cropped square from the key frame
+#     on the flock held in a calm climbing line (`artpose`), 3840x2160: the cover (its middle cropped to 2:3), the background and the title
+#   - the icon: the red sleigh and its reindeer, a square frame of its own up close
 #   - the screenshots: whole frames as a player sees them, HUD and all, on four streets
 #   - the logo: the game's name set in its own font (Fredoka, assets/fonts) with a star
 #   - docs/screenshots/sleigh.jpg (1600x900) for the README
@@ -23,11 +23,14 @@ if [ "${1:-}" != --compose-only ]; then
   fi
   SEATS=SLEIGH_SEATS=c2,c1,c2,c1
   # the key frame (cover, background, title)
-  shot "${SLEIGH_ART_KEY:-1640}" "$OUT/key.png" --size 3840x2160 --cmd "art 2" --cmd "artcam ${SLEIGH_ART_CAM:--2 15 20 -1.5 11.5 0}" \
+  shot "${SLEIGH_ART_KEY:-1640}" "$OUT/key.png" --size 3840x2160 --cmd "art 2" --cmd "artpose 1" --cmd "artcam ${SLEIGH_ART_CAM:--1 8.5 26 0.5 11.2 0}" \
+    $SEATS SLEIGH_SEED=5 SLEIGH_STREET=3
+  # the icon: the red sleigh and its reindeer up close, from the same flock
+  shot "${SLEIGH_ART_KEY:-1640}" "$OUT/icon-key.png" --size 3840x2160 --cmd "art 2" --cmd "artpose 2" --cmd "artcam ${SLEIGH_ART_ICON_CAM:--10.4 12.9 14.5 -10.4 11.6 0}" \
     $SEATS SLEIGH_SEED=5 SLEIGH_STREET=3
   # screenshots as a player sees them
   shot 1500 "$OUT/shot-1.png" $SEATS SLEIGH_SEED=3 SLEIGH_STREET=0
-  shot 1900 "$OUT/shot-2.png" $SEATS SLEIGH_SEED=5 SLEIGH_STREET=3
+  shot 1700 "$OUT/shot-2.png" $SEATS SLEIGH_SEED=5 SLEIGH_STREET=3
   shot 1700 "$OUT/shot-3.png" SLEIGH_SEATS=c1,c2 SLEIGH_SEED=9 SLEIGH_STREET=2
   shot 2100 "$OUT/shot-4.png" SLEIGH_SEATS=c2,c0,c1 SLEIGH_SEED=7 SLEIGH_STREET=4 SLEIGH_FRIENDLY=1
 fi
@@ -40,7 +43,7 @@ convert "$OUT/key.png" -resize 1920x1080! -quality 90 "$ART/background.jpg"
 convert "$OUT/key.png" -resize 1920x1080! \( "$ART/logo.png" -resize 1300x \) -gravity north -geometry +0+70 -composite -quality 90 "$ART/title.jpg"
 convert "$OUT/key.png" -crop 1440x2160+${SLEIGH_ART_COVER_X:-1470}+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
-convert "$OUT/key.png" -crop ${SLEIGH_ART_ICON_CROP:-960x960+1770+450} +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/icon-key.png" -crop 2160x2160+840+0 +repage -resize 512x512! "$ART/icon.png"
 for i in 1 2 3 4; do convert "$OUT/shot-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$i.jpg"; done
 convert "$OUT/shot-2.png" -resize 1600x900! -quality 85 "$ROOT/docs/screenshots/sleigh.jpg"
 cat > "$ART/art.json" <<'EOF'

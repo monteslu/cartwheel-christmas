@@ -877,8 +877,8 @@ static void dress_street(t3_object *S, const sl_world *w) {
       footprints(S, kx + s * 0.2f, 4.4f, s > 0 ? 0.2f : PI - 0.2f, 7);
       if (dress_rand() < 0.35f) ground_note(place(S, M_SLED, kx + s * 1.1f, 0, 4.6f, s * 0.4f, 0.95f, NULL, 0, NULL));
     }
-    /* carollers in the gap after this house when it holds no stocking line */
-    if (carol_left > 0 && i > 0 && i + 1 < w->nhouses && dress_rand() < 0.3f) {
+    /* carollers in the gap after this house when it holds no stocking line and no lamp */
+    if (carol_left > 0 && (i & 1) && i + 1 < w->nhouses && dress_rand() < 0.45f) { /* odd gaps: no street lamp there (sl_start) */
       float gx0 = h->x + d->half_w, gx1 = w->houses[i + 1].x - SL_DIMS[w->houses[i + 1].kind].half_w;
       bool stock = false;
       for (int k = 0; k < w->nstockings; k++) stock |= w->stockings[k].x > gx0 - 0.5f && w->stockings[k].x < gx1 + 0.5f;

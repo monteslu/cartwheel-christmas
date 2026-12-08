@@ -56,6 +56,7 @@ static struct {
   int32_t human_drops, first_human_drop_tick;
   float map_scroll;
   int nohud, autostreet, art;
+  int art_pose; /* art staging: the sleighs held in a climbing flock (cmd artpose) */
   bool title_world; /* W is the title's backdrop: the sleighs fly over the town on their own */
   /* floating stars over each delivery: where, how many, when */
   struct { float x, y, z; int stars, age, player; } pops[24];
@@ -320,6 +321,15 @@ static void fixed_update(void *user, double dt) {
   sl_input in[SL_MAXP] = { 0 };
   for (int p = 0; p < W.players; p++) read_seat(p, &in[p]);
   sl_tick(&W, in);
+  if (G.art_pose) /* the launcher art's flock: every sleigh calm, one above and ahead of the next */
+    for (int p = 0; p < W.players; p++) {
+      sl_sleigh *s = &W.sleighs[p];
+      s->sx = -13.0f + 7.6f * (float)p, s->sy = SL_Y_MIN + 0.2f + 1.25f * (float)p;
+      if (G.art_pose == 2 && p > 0) s->sx = 40.0f; /* artpose 2: the red sleigh alone (the icon) */
+      s->vx = 0, s->vy = 0.6f, s->wobble = 0, s->frost = 0;
+    }
+  if (G.art_pose) /* and no geese crossing the picture */
+    for (int i = 0; i < W.ngeese; i++) W.geese[i].active = 0, W.geese[i].x = -1e4f;
   for (int i = 0; i < W.nevents; i++) {
     const sl_event *e = &W.events[i];
     audio_event(e);
@@ -774,6 +784,10 @@ static void cmd_dims(int argc, const char **argv, cw_reply *r) {
   cw_reply_printf(r, "{\"bad\":%d,\"report\":\"%s\"}", bad, rep);
 }
 /* art staging: hide the HUD and hold the scroll still at x (screenshots for the launcher art) */
+static void cmd_artpose(int argc, const char **argv, cw_reply *r) {
+  G.art_pose = argc > 1 ? atoi(argv[1]) : 1;
+  cw_reply_printf(r, "{\"artpose\":%d}", G.art_pose);
+}
 static void cmd_art(int argc, const char **argv, cw_reply *r) {
   G.art = argc > 1 ? atoi(argv[1]) : 1;
   world_set_markers(G.art < 2); /* art 2: no markers either */
@@ -861,6 +875,7 @@ static void init(void *user) {
   cw_debug_command("grounding", "grounding: how many houses, trees, lamps, fences and posts float above the ground", cmd_grounding);
   cw_debug_command("dims", "dims: the house models' marks against the rules' table", cmd_dims);
   cw_debug_command("art", "art <0|1>: hide the HUD for launcher art", cmd_art);
+  cw_debug_command("artpose", "artpose <0|1|2>: hold the sleighs in a calm climbing flock for launcher art, no geese (2: the red one alone)", cmd_artpose);
   cw_debug_command("artcam", "artcam px py pz tx ty tz | off: a camera for launcher art (x relative to the scroll)", cmd_artcam);
   flash_meter_init(&fl_glow, "glow");
   flash_meter_init(&fl_tree, "tree");
