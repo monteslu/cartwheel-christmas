@@ -73,3 +73,17 @@ standard+map+rep+shadow+senv+fog2+atest+ds+l2201+s100
 standard+map+rep+shadow+senv+fog2+atest+ds+l2201+s100+xplain
 standard+map+rep+shadow+senv+fog2+l2201+s100
 standard+map+rep+shadow+senv+fog2+l2201+s100+xplain
+# surveyed (tools/programs.mjs): 6 state(s) the runs drew
+standard+vcol+shadow+senv+fog2+ds+l2201+s100+xplain
+standard+shadow+senv+fog2+ds+l2201+s100+xplain
+physical+vcol+shadow+senv+fog2+ds+cc+l2201+s100+xplain
+standard+vcol+shadow+senv+fog2+ds+l2201+s100
+standard+shadow+senv+fog2+ds+l2201+s100
+physical+vcol+shadow+senv+fog2+ds+cc+l2201+s100
+# closure (tools/programs.mjs): 6 state(s), the surveyed materials in the environments surveyed for their class
+physical+vcol+shadow+senv+ds+cc+l2201+s100
+physical+vcol+shadow+senv+ds+cc+l2201+s100+xplain
+standard+shadow+senv+ds+l2201+s100
+standard+shadow+senv+ds+l2201+s100+xplain
+standard+vcol+shadow+senv+ds+l2201+s100
+standard+vcol+shadow+senv+ds+l2201+s100+xplain

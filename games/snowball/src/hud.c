@@ -653,7 +653,11 @@ void hud_draw_awards(cw_vec2 cs) {
     char nm[24];
     if (G.cpu[i] >= 0) snprintf(nm, sizeof nm, "%s CPU", SEAT_NAME[i]);
     else snprintf(nm, sizeof nm, "P%d %s", i + 1, SEAT_NAME[i]);
-    text(F_TITLE, nm, x + cw * 0.5f + 18 * u, y + 8 * u, 40 * u, rgba(1, 1, 1, k), CW_ALIGN_CENTER, 3 * u);
+    { /* the name right of the medal, made smaller when it is long */
+      float room = cw - 84 * u, sz = 40 * u, w = cw_font_measure(F_TITLE, nm, &(cw_text_style){ .size = sz }).width;
+      if (w > room) sz *= room / w, w = room;
+      text(F_TITLE, nm, x + 72 * u + room * 0.5f, y + 8 * u + (40 * u - sz) * 0.5f, sz, rgba(1, 1, 1, k), CW_ALIGN_CENTER, 3 * u);
+    }
     medal(x + 34 * u, y + 28 * u, 30 * u, sim_place(s, i), k);
     hud_star(x + 62 * u, y + 104 * u, 32 * u, rgba(1, 0.78f, 0.12f, k), sinf(H.time * 2 + (float)i) * 0.1f);
     char st[8];

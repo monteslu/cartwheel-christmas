@@ -40,7 +40,6 @@ t3_object *model_snow_pile(float len, float height, int seed);
 t3_object *model_gift(int kind);
 t3_object *model_star(void);
 t3_object *model_seat_ring(int seat);
-t3_object *model_cottage(void);
 t3_object *model_fence(float len, int posts);
 t3_object *model_lamp(void);
 t3_object *model_sled(void);

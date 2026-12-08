@@ -133,6 +133,15 @@ static float path_amount(float x, float z) {
   return p * (0.75f + 0.25f * mb_noise3(x * 2.2f, 5, z * 2.2f, 41));
 }
 
+/* the cottage: built in Blender (tools/build-cottage.py), its floor at y = 0, its front toward the yard */
+static t3_object *cottage(void) {
+  cw_res r = cw_res_load("models/cottage.glb", CW_RES_GLTF);
+  if (!cw_res_is_ready(r)) CW_FATAL("snowball: models/cottage.glb did not load");
+  t3_object *t = cw_gltf_instantiate(r);
+  shadows(t, true, true);
+  return t;
+}
+
 /* the ground: snow over the yard, rising into soft drifts past its edges */
 static void ground(void) {
   mb b;
@@ -274,7 +283,7 @@ static void dressing(const sim *s) {
     const float side[] = { x, 1.2f, BZ, x, 1.25f, BZ + 2.7f, x, 1.25f, BZ + 5.4f, x, 1.25f, BZ + 8.1f, x, 1.2f, 5.2f };
     put(model_light_string(side, 5, 34, k > 0 ? 1 : 3), 0, 0, 0, 0, 1);
   }
-  put(model_cottage(), -7.2f, 0.1f, BZ - 3.4f, 0.18f, 1);
+  put(cottage(), -7.2f, 0.02f, BZ - 3.4f, 0.18f, 1);
   float th;
   put(fir(5.4f, &th), 0, 0.05f, BZ - 1.5f, 0, 1);
   put(model_tree_decor(th, 3), 0, 0.05f, BZ - 1.5f, 0, 1);
@@ -661,7 +670,7 @@ static void camera_update(const sim *s, float dt) {
         t3_vec3 p = W.sm[i].root->position;
         for (int k = 0; k < 2 && fits; k++) {
           float rx = p.x - eye.x, ry = (k ? 2.75f : -0.1f) - eye.y, rz = p.z + (k ? 0 : 0.7f) - eye.z;
-          float zc = -(ry * sp + rz * cp), xn = rx / (zc * th * aspect), yn = (ry * cp - rz * sp) / (zc * th);
+          float zc = -(ry * sp + rz * cp), xn = (fabsf(rx) + 0.75f) / (zc * th * aspect), yn = (ry * cp - rz * sp) / (zc * th); /* its arms too */
           if (zc < 0.5f || fabsf(xn) > 0.84f || yn > 0.84f || yn < -0.7f) fits = false;
         }
       }
@@ -671,8 +680,8 @@ static void camera_update(const sim *s, float dt) {
     pitch = CAM_PITCH;
   }
   if (!W.cam_set) W.cam_at = at, W.cam_dist = dist, W.cam_pitch = pitch, W.cam_set = true;
-  float out = dist > W.cam_dist ? 2.6f : 0.9f;
-  float ka = 1 - expf(-dt * (W.awards ? 1.6f : 2.2f)), kd = 1 - expf(-dt * (W.awards ? 1.6f : out)), kp = 1 - expf(-dt * 1.6f);
+  float out = dist > W.cam_dist ? 4.0f : 0.9f;
+  float ka = 1 - expf(-dt * (W.awards ? 1.6f : 3.0f)), kd = 1 - expf(-dt * (W.awards ? 1.6f : out)), kp = 1 - expf(-dt * 1.6f);
   W.cam_at.x += (at.x - W.cam_at.x) * ka, W.cam_at.y += (at.y - W.cam_at.y) * ka, W.cam_at.z += (at.z - W.cam_at.z) * ka;
   W.cam_dist += (dist - W.cam_dist) * kd;
   W.cam_pitch += (pitch - W.cam_pitch) * kp;

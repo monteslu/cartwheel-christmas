@@ -76,7 +76,7 @@ static const char *const GOLD[] = { "amount", "40", "lifetime", "0.8", "lifetime
   "energy", "3", "blend", "ADD", NULL };
 static const char *const CONFETTI[] = { "amount", "60", "lifetime", "1.3", "lifetime_random", "0.3", "explosiveness", "1", "one_shot", "true",
   "emission_shape", "SPHERE", "emission_radius", "0.2", "direction", "vec3(0, 1, 0)", "spread", "50", "speed_min", "3", "speed_max", "6",
-  "gravity", "vec3(0, -6, 0)", "damping", "2.5", "draw_mode", "MESH", "mesh_primitive", "BOX", "size", "0.06", "size_random", "0.3", "spin", "8",
+  "gravity", "vec3(0, -6, 0)", "damping", "2.5", "draw_mode", "MESH", "mesh_primitive", "BOX", "size", "0.038", "size_random", "0.3", "spin", "8",
   "color_ramp", "\"0 1 0.15 0.1 1, 0.33 0.15 0.8 0.2 1, 0.66 1 0.8 0.1 1, 1 0.2 0.4 1 1\"", "blend", "OPAQUE", NULL };
 static const char *const SWIRL[] = { "amount", "70", "lifetime", "1.1", "explosiveness", "0.6", "one_shot", "true", "emission_shape", "RING",
   "emission_radius", "0.9", "emission_inner_radius", "0.6", "direction", "vec3(0, 1, 0)", "spread", "15", "speed_min", "1", "speed_max", "2.2",
