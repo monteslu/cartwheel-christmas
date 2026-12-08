@@ -176,12 +176,16 @@ void models_init(void) {
   M.ground->sheen_roughness = 0.5f;
   M.ground->sheen_color = (t3_color){ 0.8f, 0.88f, 1.0f };
   if (!cw_surface_apply(M.ground, "sparkle")) CW_FATAL("snowball: the sparkle surface did not apply");
-  M.ice = phys(0.62f, 0.86f, 1.0f, 0.1f);
-  t3_material_set_texture(M.ice, T3_MAP, M.snow_c); /* the snow's own pale grain under the blue */
+  /* the pond: pale clear blue under a mirror-smooth clearcoat that takes the sky, faint cracks in the normal map */
+  M.ice = phys(0.66f, 0.88f, 1.0f, 0.06f);
   t3_material_set_texture(M.ice, T3_NORMAL_MAP, M.ice_n);
   M.ice->clearcoat = 1;
-  M.ice->clearcoat_roughness = 0.04f;
-  M.ice->normal_scale = (t3_vec2){ 0.4f, 0.4f };
+  M.ice->clearcoat_roughness = 0.01f;
+  M.ice->normal_scale = (t3_vec2){ 0.18f, 0.18f };
+  M.ice->specular_intensity = 1;
+  M.ice->ior = 1.31f;
+  M.ice->env_map_intensity = 1.0f;
+  M.ice->emissive = (t3_color){ 0.04f, 0.1f, 0.16f }; /* light through the ice: it never reads as dark water */
   static const float BULB[5][3] = { { 1, 0.08f, 0.05f }, { 0.1f, 0.85f, 0.15f }, { 1, 0.6f, 0.05f }, { 0.15f, 0.35f, 1 }, { 1, 0.3f, 0.7f } };
   for (int i = 0; i < 5; i++) {
     t3_material *b = phys(BULB[i][0], BULB[i][1], BULB[i][2], 0.25f);
@@ -388,21 +392,42 @@ void model_snowman(snowman_model *sm, int seat) {
     coal(&b, 0.045f, 0, sinf(a) * 0.36f, cosf(a) * 0.36f, 300 + k);
   }
   add_mesh(sm->ball[1], &b, M.coal, false);
-  /* the face: coal eyes with a glint of their lacquer, a smile of five coals, a carrot nose with ridges and a bend */
+  /* the face: coal eyes with a glint of their lacquer (each in its own group, so it can open wide), and three
+   * mouths of coal: the smile, a round "oh!" when a snowball lands, and a big grin after */
   t3_object *head = sm->ball[2];
   float hr = R[2];
-  mb_init(&b);
-  for (int s = -1; s <= 1; s += 2) coal(&b, 0.052f, (float)s * hr * 0.37f, hr * 0.24f, hr * 0.9f, 400 + s);
-  for (int k = 0; k < 5; k++) {
-    float a = -0.62f + (float)k * 0.31f;
-    float mx = sinf(a) * hr * 0.5f, my = -hr * 0.3f + (1 - cosf(a)) * hr * 0.4f, mz = sqrtf(hr * hr - mx * mx - my * my) * 0.98f;
-    coal(&b, 0.03f, mx, my, mz, 500 + k);
+  for (int s = -1; s <= 1; s += 2) {
+    t3_object *eg = group(head, (float)s * hr * 0.37f, hr * 0.24f, hr * 0.9f);
+    sm->eye[s > 0] = eg;
+    mb_init(&b);
+    coal(&b, 0.052f, 0, 0, 0, 400 + s);
+    add_mesh(eg, &b, M.coal, false);
+    mb_init(&b);
+    coal(&b, 0.016f, 0.012f, hr * 0.06f, hr * 0.16f, 420 + s);
+    add_mesh(eg, &b, M.glint, false);
   }
-  add_mesh(head, &b, M.coal, false);
-  /* a glint in each eye and rosy cheeks */
-  mb_init(&b);
-  for (int s = -1; s <= 1; s += 2) coal(&b, 0.016f, (float)s * hr * 0.37f + 0.012f, hr * 0.3f, hr * 1.06f, 420 + s);
-  add_mesh(head, &b, M.glint, false);
+  for (int m = 0; m < 3; m++) {
+    t3_object *mg = group(head, 0, 0, 0);
+    sm->mouth[m] = mg;
+    mb_init(&b);
+    if (m == 1) { /* oh!: a small ring of coals */
+      for (int k = 0; k < 7; k++) {
+        float a = (float)k / 7 * 2 * PI_F;
+        float mx = cosf(a) * hr * 0.12f, my = -hr * 0.3f + sinf(a) * hr * 0.14f, mz = sqrtf(hr * hr - mx * mx - my * my) * 0.98f;
+        coal(&b, 0.026f, mx, my, mz, 520 + k);
+      }
+    } else { /* the smile (five coals), the grin (seven, wider and deeper) */
+      int n = m ? 7 : 5;
+      float span = m ? 0.21f : 0.31f, w = m ? 0.6f : 0.5f, deep = m ? 0.62f : 0.4f;
+      for (int k = 0; k < n; k++) {
+        float a = -span * (float)(n - 1) * 0.5f + (float)k * span;
+        float mx = sinf(a) * hr * w, my = -hr * (m ? 0.36f : 0.3f) + (1 - cosf(a)) * hr * deep, mz = sqrtf(hr * hr - mx * mx - my * my) * 0.98f;
+        coal(&b, m ? 0.028f : 0.03f, mx, my, mz, 500 + k + m * 10);
+      }
+    }
+    add_mesh(mg, &b, M.coal, false);
+    mg->visible = m == 0;
+  }
   mb_init(&b);
   for (int s = -1; s <= 1; s += 2) {
     int f = mb_lumpy(&b, 0.05f, 0.05f, 2, 430 + s, 14, 0, SNOW_SHADE);
@@ -851,7 +876,7 @@ t3_object *model_tree_decor(float height, int seed) {
       if (k % 4 != c) continue;
       float t = 0.15f + 0.75f * (float)k / 26.0f, a = (float)k * 2.39996f + (float)seed;
       float r = (1 - t) * height * 0.33f + 0.15f;
-      int f = mb_lumpy(&b, 0.085f, 0.0f, 1, k, 14, 0, SNOW_SHADE);
+      int f = mb_lumpy(&b, 0.085f * fmaxf(0.7f, fminf(1, height / 5.4f)), 0.0f, 1, k, 14, 0, SNOW_SHADE);
       mb_xform(&b, f, 1, 1, 1, 0, 0, 0, cosf(a) * r, t * height, sinf(a) * r);
     }
     t3_material *m = phys(BAUBLE[c][0], BAUBLE[c][1], BAUBLE[c][2], 0.12f);
@@ -862,7 +887,9 @@ t3_object *model_tree_decor(float height, int seed) {
   }
   t3_object *star = model_star();
   star->position = (t3_vec3){ 0, height + 0.25f, 0 };
-  star->scale = (t3_vec3){ 1.3f, 1.3f, 1.3f };
+  float ss = 1.3f * fmaxf(0.45f, fminf(1, height / 5.4f));
+  star->scale = (t3_vec3){ ss, ss, ss };
+  star->position.y = height + 0.25f * ss / 1.3f;
   t3_object_add(g, star);
   t3_release(star);
   return g;
@@ -920,5 +947,141 @@ t3_object *model_footprint_disc(void) {
   t3_mesh *me = t3_mesh_new(geo, m);
   t3_object_add(g, &me->base);
   t3_release(me), t3_release(geo), t3_release(m);
+  return g;
+}
+
+/* a candy cane stuck in the snow: a red and white striped stick with a hook, the yard's front edge */
+t3_object *model_candy_cane(float height, int seed) {
+  t3_object *g = group(NULL, 0, 0, 0);
+  enum { N = 40 };
+  float pts[N * 3], rad[N];
+  float hook = height * 0.16f;
+  for (int i = 0; i < N; i++) {
+    float t = (float)i / (N - 1);
+    if (t < 0.7f) pts[i * 3] = 0, pts[i * 3 + 1] = t / 0.7f * (height - hook), pts[i * 3 + 2] = 0;
+    else {
+      float a = (t - 0.7f) / 0.3f * PI_F * 1.05f;
+      pts[i * 3] = hook - cosf(a) * hook, pts[i * 3 + 1] = height - hook + sinf(a) * hook, pts[i * 3 + 2] = 0;
+    }
+    rad[i] = height * 0.045f;
+  }
+  mb b;
+  mb_init(&b);
+  int f = mb_tube(&b, pts, rad, N, 14, true);
+  /* stripes: colour each vertex by a spiral down the cane */
+  for (int i = f; i < b.nv; i++) {
+    float *p = &b.pos[i * 3];
+    float along = p[1] + p[0] * 0.8f, ang = atan2f(p[2], p[0] - (p[1] > height - hook ? 0 : 0));
+    float stripe = sinf(along / height * 2 * PI_F * 5 + ang + (float)seed);
+    bool red = stripe > 0.15f;
+    b.col[i * 3] = red ? 0.85f : 1, b.col[i * 3 + 1] = red ? 0.04f : 0.97f, b.col[i * 3 + 2] = red ? 0.05f : 0.95f;
+  }
+  t3_material *m = phys(1, 1, 1, 0.25f);
+  m->clearcoat = 0.8f;
+  m->clearcoat_roughness = 0.15f;
+  add_mesh(g, &b, m, true);
+  t3_release(m);
+  /* a little heap of snow round its foot */
+  mb_init(&b);
+  mb_color(&b, 1, 1, 1);
+  f = mb_lumpy(&b, 1, 0.15f, 2, 950 + seed, 16, 1, SNOW_SHADE);
+  mb_xform(&b, f, height * 0.16f, height * 0.05f, height * 0.16f, 0, 0, 0, 0, 0, 0);
+  add_mesh(g, &b, M.brick_snow, false);
+  return g;
+}
+
+/* a wall's bit of character, set on its top: 0 a pennant on a twig, 1 a face of coal and a carrot pressed into the
+ * snow, 2 a little string of lights along it, 3 a heap of ready snowballs on top, 4 a tiny snowman lookout */
+t3_object *model_fort_decor(int kind, float len, int seed) {
+  t3_object *g = group(NULL, 0, 0, 0);
+  mb b;
+  switch (kind % 5) {
+  case 0: { /* the pennant: a twig pole and a red triangle with a white stripe */
+    mb_init(&b);
+    mb_color(&b, 1, 1, 1);
+    const float pole[] = { 0, 0, 0, 0.01f, 0.4f, 0, 0, 0.8f, 0.01f };
+    const float pr[] = { 0.018f, 0.015f, 0.012f };
+    mb_tube(&b, pole, pr, 3, 6, true);
+    add_mesh(g, &b, M.twig, false);
+    mb_init(&b);
+    const float tri[] = { 0, 0.79f, 0, 0, 0.55f, 0, 0.42f, 0.67f, 0 };
+    int f = mb_extrude(&b, (const float[]){ 0, 0.12f, 0, -0.12f, 0.42f, 0 }, 3, 0.015f, 0.004f);
+    (void)tri;
+    mb_xform(&b, f, 1, 1, 1, 0, 0, 0, 0.0f, 0.67f, 0);
+    add_mesh(g, &b, M.paper[(seed & 1) ? 2 : 0], false);
+    break;
+  }
+  case 1: { /* a face in the front of the wall */
+    mb_init(&b);
+    for (int s = -1; s <= 1; s += 2) coal(&b, 0.045f, (float)s * 0.13f, 0.08f, 0.0f, 1200 + s + seed);
+    for (int k = 0; k < 5; k++) {
+      float a = -0.6f + (float)k * 0.3f;
+      coal(&b, 0.028f, sinf(a) * 0.17f, -0.1f + (1 - cosf(a)) * 0.16f, 0, 1210 + k + seed);
+    }
+    add_mesh(g, &b, M.coal, false);
+    mb_init(&b);
+    const float prof[] = { 0.04f, 0, 0.03f, 0.08f, 0.012f, 0.17f, 0.002f, 0.2f };
+    int f = mb_lathe(&b, prof, 4, 12);
+    mb_xform(&b, f, 1, 1, 1, PI_F * 0.5f, 0, 0, 0, 0, 0);
+    add_mesh(g, &b, M.carrot, false);
+    break;
+  }
+  case 2: { /* lights along the top */
+    float pts[3 * 4];
+    for (int k = 0; k < 4; k++) pts[k * 3] = -len * 0.48f + (float)k * len * 0.32f, pts[k * 3 + 1] = 0.06f, pts[k * 3 + 2] = 0;
+    t3_object *l = model_light_string(pts, 4, (int)(len * 7), seed);
+    t3_object_add(g, l);
+    t3_release(l);
+    break;
+  }
+  case 3: { /* a heap of snowballs */
+    static const float P[6][3] = { { -0.12f, 0.1f, 0 }, { 0.12f, 0.1f, 0.02f }, { 0, 0.1f, 0.17f }, { 0.0f, 0.1f, -0.15f }, { -0.02f, 0.27f, 0.02f }, { 0.14f, 0.24f, -0.1f } };
+    for (int k = 0; k < 6; k++) {
+      t3_object *sb = model_snowball(0.1f, 1300 + seed * 7 + k);
+      sb->position = (t3_vec3){ P[k][0], P[k][1], P[k][2] };
+      t3_object_add(g, sb);
+      t3_release(sb);
+    }
+    break;
+  }
+  default: { /* a tiny snowman lookout with a red bobble */
+    mb_init(&b);
+    mb_color(&b, 1, 1, 1);
+    int f = mb_lumpy(&b, 0.15f, 0.06f, 2.4f, 1400 + seed, 24, 1.2f, SNOW_SHADE);
+    mb_xform(&b, f, 1, 0.92f, 1, 0, 0, 0, 0, 0.13f, 0);
+    f = mb_lumpy(&b, 0.11f, 0.06f, 2.4f, 1401 + seed, 24, 1.2f, SNOW_SHADE);
+    mb_xform(&b, f, 1, 1, 1, 0, 0, 0, 0, 0.36f, 0);
+    add_mesh(g, &b, M.brick_snow, false);
+    mb_init(&b);
+    for (int s = -1; s <= 1; s += 2) coal(&b, 0.018f, (float)s * 0.04f, 0.39f, 0.095f, 1410 + s);
+    add_mesh(g, &b, M.coal, false);
+    mb_init(&b);
+    const float prof[] = { 0.018f, 0, 0.008f, 0.06f, 0.001f, 0.08f };
+    f = mb_lathe(&b, prof, 3, 10);
+    mb_xform(&b, f, 1, 1, 1, PI_F * 0.5f, 0, 0, 0, 0.36f, 0.1f);
+    add_mesh(g, &b, M.carrot, false);
+    mb_init(&b);
+    mb_color(&b, 1, 1, 1);
+    f = mb_lumpy(&b, 0.045f, 0.2f, 4, 1420 + seed, 12, 0, SNOW_SHADE);
+    mb_xform(&b, f, 1, 1, 1, 0, 0, 0, 0, 0.5f, 0);
+    add_mesh(g, &b, M.paper[0], false);
+    break;
+  }
+  }
+  return g;
+}
+
+/* a little decorated fir for inside the yard: a snow heap round its foot, ribbon-red baubles and a star */
+t3_object *model_yard_fir_skirt(float radius, int seed) {
+  t3_object *g = group(NULL, 0, 0, 0);
+  mb b;
+  mb_init(&b);
+  mb_color(&b, 1, 1, 1);
+  for (int k = 0; k < 6; k++) {
+    float a = (float)k / 6 * 2 * PI_F + (float)seed;
+    int f = mb_lumpy(&b, 1, 0.14f, 2, 1500 + seed * 9 + k, 18, 1, SNOW_SHADE);
+    mb_xform(&b, f, radius * 0.55f, 0.16f, radius * 0.5f, 0, a, 0, cosf(a) * radius * 0.55f, 0, sinf(a) * radius * 0.55f);
+  }
+  add_mesh(g, &b, M.brick_snow, false);
   return g;
 }

@@ -195,6 +195,12 @@ void fx_events(const sim *s) {
       if (v->b == 0) { play(S.splat_big, 0.7f, v->x); burst(F.cloud[F.cloud_i++ % 6], (t3_vec3){ v->x, 0.4f, v->z }); }
       break;
     case EV_FORT_GROW: burst(F.small[F.small_i++ % 6], (t3_vec3){ v->x, 0.3f, v->z }); break;
+    case EV_BUILD: /* a pat of snow onto a wall */
+      play(S.splat, 0.4f, v->x);
+      burst(F.small[F.small_i++ % 6], (t3_vec3){ v->x, 0.6f, v->z });
+      burst(F.sparkle[F.sparkle_i++ % 4], (t3_vec3){ v->x, 0.7f, v->z });
+      rumble(s, v->a, 0.1f, 0.15f, 50);
+      break;
     case EV_STAR_LAND: play(S.star_land, 0.5f, v->x); burst(F.small[F.small_i++ % 6], at); break;
     case EV_STAR_PICK:
       play(S.star, 0.7f, v->x);
@@ -221,7 +227,6 @@ void fx_events(const sim *s) {
 }
 
 void fx_update(const sim *s, float dt) {
-  (void)dt;
   /* a gold trail behind every falling star */
   for (int k = 0; k < MAXS; k++) {
     const star *st = &s->s[k];
@@ -229,10 +234,13 @@ void fx_update(const sim *s, float dt) {
     cw_node_set(F.trail[k], "emitting", cw_val_bool(on));
     if (st->live) cw_node3d_set_position(F.trail[k], (t3_vec3){ st->x, st->y + 0.5f, st->z });
   }
-  if (s->storm != F.storm_on) {
-    F.storm_on = s->storm;
-    cw_node_set(F.storm, "emitting", cw_val_bool(s->storm));
+  bool storm = s->storm && !world_awards_on();
+  if (storm != F.storm_on) {
+    F.storm_on = storm;
+    cw_node_set(F.storm, "emitting", cw_val_bool(storm));
   }
+  t3_vec3 at;
+  if (world_awards_burst(s, dt, &at)) burst(F.confetti[F.confetti_i++ % 3], at);
 }
 
 void fx_events_quiet(const sim *s) {

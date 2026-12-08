@@ -19,10 +19,11 @@
 #define MAXEV 96
 #define TICK_HZ 60
 
-#define HX 9.2f        /* the yard: x in [-HX, HX], z in [-HZ, HZ] */
-#define HZ 5.4f
-#define POND_RX 2.1f   /* the frozen pond, an ellipse in the middle */
-#define POND_RZ 1.3f
+#define HX 7.2f        /* the yard: x in [-HX, HX], z in [-HZ, HZ] (snug, so the camera can stay close) */
+#define HZ 4.4f
+#define POND_RX 1.7f   /* the frozen pond, an ellipse in the middle */
+#define POND_RZ 1.05f
+#define MAXT 2         /* little firs in the yard: round cover */
 
 #define BODY_R 0.5f    /* a snowman's footprint */
 #define MAX_AMMO 3
@@ -67,8 +68,10 @@ typedef struct snowman {
   bool ice_shield;   /* the snow shield's ring is up */
   int last_hit_by;   /* who hit it last (-1) */
   int stride;        /* distance walked, in cm (footsteps) */
+  int build;         /* ticks spent packing a broken wall back up (walking into it) */
+  int build_anim;    /* ticks since the last pat of snow (for the view) */
   /* the score and this round's tallies (the awards) */
-  int stars, hits, stars_caught, dodges, gifts_opened, flops_given, flopped, throws, fort_hits;
+  int stars, hits, stars_caught, dodges, gifts_opened, flops_given, flopped, throws, fort_hits, built;
 } snowman;
 
 typedef struct ball {
@@ -89,6 +92,10 @@ typedef struct fort {
   int regrow;           /* ticks until it grows a step */
   int seed;
 } fort;
+
+typedef struct tree {
+  float x, z, r;        /* a fir in the yard: balls splat on it, snowmen walk round it */
+} tree;
 
 typedef struct star {
   bool live;
@@ -116,6 +123,7 @@ enum {
   EV_SLIDE,   /* a: who */
   EV_DODGE,   /* a: who slid past a ball */
   EV_STEP,    /* a: who (a footstep) */
+  EV_BUILD,   /* a: who packed snow on a wall, b: the wall; x z */
   EV_SHIELD,  /* a: who: the snow shield took a hit */
   EV_CROWN,   /* a: the new leader (-1 none) */
   EV_STORM, EV_GO, EV_TIME, EV_TICK_DOWN /* b: seconds left */
@@ -129,6 +137,8 @@ typedef struct sim {
   ball b[MAXB];
   fort f[MAXF];
   int nforts;
+  tree t[MAXT];
+  int ntrees;
   star s[MAXS];
   gift g[MAXG];
   int next_star, next_gift;
@@ -150,6 +160,8 @@ bool sim_on_ice(float x, float z);
 /* the closest point of a wall to (x, z), the distance to its centre line */
 float sim_fort_dist(const fort *f, float x, float z);
 bool sim_fort_solid(const fort *f); /* stops balls and snowmen */
+/* the yard's firs: true when (x, z) is within room of a trunk's cover */
+bool sim_tree_near(const sim *s, float x, float z, float room);
 int sim_charge_ticks_big(void);      /* hold this long for a big ball */
 const char *sim_award_name(int a);
 const char *sim_gift_name(int g);

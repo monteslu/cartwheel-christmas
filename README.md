@@ -23,14 +23,17 @@ follows.
 
 Up to four snowmen in a snowy back yard, in a snowball fight. Tap to throw a snowball at the snowman the ring
 marks, hold to roll a big one, slide out of the way, catch the gold stars that fall from the sky and walk into
-gifts for a surprise (three snowballs at once, a giant snowball, fast boots, a shield of ice, a snow cannon). Three
-hits and a snowman flops into a pile of snow and builds itself back up two seconds later: nobody is ever out.
-Whoever has the most stars when the time is up wins, and every player gets an award.
+gifts for a surprise (three snowballs at once, a giant snowball, fast boots, a shield of ice, a snow cannon). Hide
+behind the snow walls and the little firs, and walk into a broken wall to pack it back up. Three hits and a snowman
+flops into a pile of snow and builds itself back up two seconds later: nobody is ever out. Whoever has the most
+stars when the time is up wins, and everyone climbs onto the podium for an award.
 
 - One to four people on pads; computer snowmen (Easy, Normal or Hard) fill the other seats.
 - Each person picks big or small aim help on the ready card, so a young child and a grown-up can play together.
 - The player in the lead wears a crown, and a hit on the crown is worth more. Gifts come up near whoever is behind.
 - Rounds are 1, 1.5 or 2 minutes (Settings). The last 20 seconds are a snow storm with stars worth double.
+- The camera stays close on the snowmen and widens as they spread out, so everyone can see their own snowman from
+  across the room; an arrow at the edge of the screen points to a star or gift out of view.
 
 Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](games/snowball/CREDITS).
 

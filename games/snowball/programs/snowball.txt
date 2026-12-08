@@ -39,3 +39,37 @@ standard+map+rep+shadow+senv+l2201+s100
 # closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
 standard+map+rep+shadow+senv+atest+ds+l2201+s100+xplain
 standard+map+rep+shadow+senv+l2201+s100+xplain
+# surveyed (tools/programs.mjs): 22 state(s) the runs drew
+physical+vcol+nmap+shadow+senv+fog2+sheen+l2201+s100+xplain_sparkle
+physical+vcol+shadow+senv+fog2+cc+l2201+s100+xplain
+physical+vcol+shadow+senv+fog2+l2201+s100+xplain
+physical+vcol+nmap+shadow+senv+fog2+cc+l2201+s100+xplain
+physical+map+vcol+rep+nmap+shadow+senv+fog2+sheen+l2201+s100+xplain_sparkle
+standard+map+rep+instbig+shadow+senv+fog2+atest+ds+l2201+s100+xplain
+physical+vcol+shadow+senv+fog2+sheen+l2201+s100+xplain
+standard+map+rep+instbig+shadow+senv+fog2+l2201+s100+xplain
+standard+trans+instbig+shadow+senv+fog2+l2201+s100+xplain
+physical+map+vcol+rep+nmap+shadow+senv+fog2+sheen+l2201+s100+xplain
+standard+trans+shadow+senv+fog2+l2201+s100+xplain
+physical+vcol+nmap+shadow+senv+fog2+sheen+l2201+s100+xsparkle
+physical+vcol+shadow+senv+fog2+cc+l2201+s100
+physical+vcol+shadow+senv+fog2+l2201+s100
+physical+vcol+nmap+shadow+senv+fog2+cc+l2201+s100
+physical+map+vcol+rep+nmap+shadow+senv+fog2+sheen+l2201+s100+xsparkle
+standard+map+rep+instbig+shadow+senv+fog2+atest+ds+l2201+s100
+physical+vcol+shadow+senv+fog2+sheen+l2201+s100
+standard+map+rep+instbig+shadow+senv+fog2+l2201+s100
+standard+trans+instbig+shadow+senv+fog2+l2201+s100
+physical+map+vcol+rep+nmap+shadow+senv+fog2+sheen+l2201+s100
+standard+trans+shadow+senv+fog2+l2201+s100
+# closure (tools/programs.mjs): 10 state(s), the surveyed materials in the environments surveyed for their class
+physical+map+vcol+rep+nmap+shadow+senv+fog2+cc+l2201+s100
+physical+map+vcol+rep+nmap+shadow+senv+fog2+cc+l2201+s100+xplain
+physical+vcol+nmap+shadow+senv+cc+l2201+s100
+physical+vcol+nmap+shadow+senv+cc+l2201+s100+xplain
+physical+vcol+nmap+shadow+senv+fog2+sheen+l2201+s100
+physical+vcol+nmap+shadow+senv+fog2+sheen+l2201+s100+xplain
+standard+map+rep+shadow+senv+fog2+atest+ds+l2201+s100
+standard+map+rep+shadow+senv+fog2+atest+ds+l2201+s100+xplain
+standard+map+rep+shadow+senv+fog2+l2201+s100
+standard+map+rep+shadow+senv+fog2+l2201+s100+xplain

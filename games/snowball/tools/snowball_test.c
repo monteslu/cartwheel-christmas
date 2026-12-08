@@ -54,6 +54,7 @@ static round_stats play_round(uint32_t seed, int players, const int level[MAXP])
       if (fabsf(p->x) > HX || fabsf(p->z) > HZ) r.outside++;
       for (int k = 0; k < S.nforts; k++)
         if (sim_fort_solid(&S.f[k]) && sim_fort_dist(&S.f[k], p->x, p->z) < S.f[k].r + BODY_R * 0.5f && !p->flop) r.in_wall++;
+      if (sim_tree_near(&S, p->x, p->z, BODY_R * 0.5f)) r.in_wall++;
     }
     for (int e = 0; e < S.ev_n; e++) {
       const sb_event *v = &S.ev[e];
@@ -97,6 +98,7 @@ static int scripted_throw(float d, bool face_away, bool big, bool leader, int *h
   static sim S;
   sim_init(&S, 2, 7);
   S.state = ST_PLAY;
+  S.nforts = S.ntrees = 0; /* an open yard: the throw alone */
   S.p[0].shield = S.p[1].shield = 0;
   S.p[0].x = -d / 2, S.p[0].z = 0, S.p[1].x = d / 2, S.p[1].z = 0;
   S.p[0].face = face_away ? 3.14159265f : 0;
@@ -120,6 +122,7 @@ static int moving_target_hits(bool help, int trials, uint32_t seed) {
     static sim S;
     sim_init(&S, 2, seed + (uint32_t)k);
     S.state = ST_PLAY;
+    S.nforts = S.ntrees = 0; /* an open yard: the aim alone */
     S.p[0].shield = S.p[1].shield = 0;
     S.p[0].aim_help = help;
     S.p[0].x = -4, S.p[0].z = 0, S.p[0].face = 0;
@@ -137,6 +140,21 @@ static int moving_target_hits(bool help, int trials, uint32_t seed) {
     if (S.p[0].stars > before) hits++;
   }
   return hits;
+}
+
+/* building: player 0 stands by a broken wall for 100 ticks, walking into it (or not); returns the wall's hp after */
+static int build_wall(bool push) {
+  static sim S;
+  sim_init(&S, 1, 3);
+  S.state = ST_PLAY;
+  fort *f = &S.f[4]; /* the wall across the top of the middle, along x */
+  f->hp = 1, f->regrow = 480;
+  S.p[0].x = (f->x0 + f->x1) * 0.5f, S.p[0].z = f->z0 + f->r + BODY_R * 0.8f + 0.05f;
+  sb_input in[MAXP];
+  memset(in, 0, sizeof in);
+  in[0].mz = push ? -1.0f : 0.0f;
+  for (int t = 0; t < 100; t++) sim_step(&S, in);
+  return f->hp;
 }
 
 int main(int argc, char **argv) {
@@ -262,6 +280,14 @@ int main(int argc, char **argv) {
     printf("ok   catch-up: a gift comes up %.1f m from the trailing player, %.1f m from the others (%d gifts)\n", near, other, n);
     CHECK(n > rounds && near < other * 0.6f, "gifts are not nearer the trailing player (%.1f vs %.1f)", near, other);
     CONTROL("catch-up-swapped", !(other < near * 0.6f));
+  }
+
+  /* 8. building: walking into a broken wall packs it back up; standing by it does not */
+  {
+    int built = build_wall(true), idle = build_wall(false);
+    printf("ok   building: a wall at 1 grows to %d in 100 ticks walked into, %d stood by\n", built, idle);
+    CHECK(built >= 4, "building: a wall walked into grew only to %d", built);
+    CONTROL("build-standing-still", idle == 1);
   }
 
   printf("snowball rules: all checks pass\n");

@@ -26,7 +26,7 @@ if [ "${1:-}" = --shots-inner ] || { [ "${1:-}" != --compose-only ] && [ -n "${C
   shot "$GAME" 240 "$OUT/play-ready.png" SNOWBALL_SEATS=p,c0,c0,c0 SNOWBALL_SEED=4
   shot "$AUTO" 1500 "$OUT/play-mid.png" SNOWBALL_SEATS=c1,c2,c1,c0 SNOWBALL_SEED=21
   shot "$AUTO" 2250 "$OUT/play-storm.png" SNOWBALL_SEATS=c1,c2,c1,c0 SNOWBALL_SEED=21 SNOWBALL_ROUND=40
-  shot "$AUTO" 2900 "$OUT/play-awards.png" SNOWBALL_SEATS=c1,c2,c1,c0 SNOWBALL_SEED=21 SNOWBALL_ROUND=40
+  shot "$AUTO" 3060 "$OUT/play-awards.png" SNOWBALL_SEATS=c1,c2,c1,c0 SNOWBALL_SEED=21 SNOWBALL_ROUND=40
   [ "${1:-}" = --shots-inner ] && exit 0
 elif [ "${1:-}" != --compose-only ]; then
   node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" snowball-art bash "${BASH_SOURCE[0]}" --shots-inner
@@ -59,10 +59,10 @@ cat > "$ART/art.json" <<'EOF'
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Four snowmen in a snowball fight across the yard, a gift and a falling star between the snow walls" },
+    { "path": "shot-1.jpg", "label": "Four snowmen in a snowball fight in the yard, between snow walls and little decorated firs" },
     { "path": "shot-2.jpg", "label": "The ready card: each person says ready and picks big or small aim help" },
     { "path": "shot-3.jpg", "label": "The snow storm at the end of a round, when stars are worth double" },
-    { "path": "shot-4.jpg", "label": "The awards: everyone's stars and an award for each snowman" }
+    { "path": "shot-4.jpg", "label": "The awards: the snowmen cheer on a podium of snow, each with its stars and an award" }
   ]
 }
 EOF
