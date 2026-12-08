@@ -394,7 +394,8 @@ void model_snowman(snowman_model *sm, int seat) {
   for (int s = -1; s <= 1; s += 2) coal(&b, 0.052f, (float)s * hr * 0.37f, hr * 0.24f, hr * 0.9f, 400 + s);
   for (int k = 0; k < 5; k++) {
     float a = -0.62f + (float)k * 0.31f;
-    coal(&b, 0.026f, sinf(a) * hr * 0.55f, -hr * 0.32f + (1 - cosf(a)) * hr * 0.42f, hr * 0.86f, 500 + k);
+    float mx = sinf(a) * hr * 0.5f, my = -hr * 0.3f + (1 - cosf(a)) * hr * 0.4f, mz = sqrtf(hr * hr - mx * mx - my * my) * 0.98f;
+    coal(&b, 0.03f, mx, my, mz, 500 + k);
   }
   add_mesh(head, &b, M.coal, false);
   /* a glint in each eye and rosy cheeks */

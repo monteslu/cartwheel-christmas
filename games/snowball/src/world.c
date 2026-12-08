@@ -396,7 +396,7 @@ static void snowman_pose(int i, const sim *s, const sim *prev, float alpha, floa
   m->shield->visible = p->ice_shield && !flopped;
   t3_object_set_rotation(m->shield, 0, W.time * 1.6f, 0);
   m->sparkle->visible = p->shield > 0;
-  m->glow->opacity = p->shield > 0 ? (0.16f + 0.06f * sinf(W.time * 5)) * fminf(1, (float)p->shield / 20.0f) : 0;
+  m->glow->opacity = p->shield > 0 ? (0.07f + 0.03f * sinf(W.time * 5)) * fminf(1, (float)p->shield / 20.0f) : 0;
   float g = p->wobble < 3 ? (float)p->wobble / 3.0f : p->wobble < 18 ? 1 - (float)(p->wobble - 3) / 15.0f : 0;
   W.glow[i] = g * 0.35f;
   m->snow->emissive = (t3_color){ W.glow[i] * 0.9f, W.glow[i] * 0.95f, W.glow[i] };

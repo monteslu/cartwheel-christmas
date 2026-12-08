@@ -18,7 +18,7 @@ if [ "${1:-}" = --shots-inner ] || { [ "${1:-}" != --compose-only ] && [ -n "${C
   POSE=(SNOWBALL_SEATS=c1,c1,c1,c1 SNOWBALL_SEED=5 SNOWBALL_POSE=1)
   # the cover and the icon: a close camera on the group, at 4K
   shot "$AUTO" 560 "$OUT/stage-cover.png" --size 3840x2160 "${POSE[@]}" SNOWBALL_NO_HUD=1 "SNOWBALL_COVER=0.2,3.6,7.6,0.1,0.9,-0.1,34"
-  shot "$AUTO" 560 "$OUT/stage-icon.png" --size 3840x2160 "${POSE[@]}" SNOWBALL_NO_HUD=1 "SNOWBALL_COVER=-1.7,2.4,3.2,-1.7,1.35,0.9,30"
+  shot "$AUTO" 560 "$OUT/stage-icon.png" --size 3840x2160 "${POSE[@]}" SNOWBALL_NO_HUD=1 "SNOWBALL_COVER=1.5,2.0,4.0,2.4,1.9,2.0,36"
   # the background and the title: the whole yard, no HUD
   shot "$AUTO" 900 "$OUT/stage-wide.png" --size 3840x2160 SNOWBALL_SEATS=c1,c1,c1,c1 SNOWBALL_SEED=9 SNOWBALL_NO_HUD=1
   # screenshots: whole frames with the HUD
@@ -39,7 +39,7 @@ convert -size 2400x1000 xc:none -font "$FONT" -pointsize 300 -gravity center -in
   -fill "#ffffff" -stroke "#dff0ff" -strokewidth 6 -annotate +0+0 $'Snowpal\nScramble' \
   -trim +repage -bordercolor none -border 30 "$ART/logo.png"
 # the cover: a 2:3 slice of the close group, the name across the top
-convert "$OUT/stage-cover.png" -gravity center -crop 1440x2160+0+0 +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+convert "$OUT/stage-cover.png" -gravity east -crop 1440x2160+40+0 +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 # the icon: one snowman's face and hat
 convert "$OUT/stage-icon.png" -gravity center -crop 1500x1500+0+0 +repage -resize 512x512 "$ART/icon.png"
