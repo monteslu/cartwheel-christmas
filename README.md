@@ -32,8 +32,9 @@ stars when the time is up wins, and everyone climbs onto the podium for an award
 - Each person picks big or small aim help on the ready card, so a young child and a grown-up can play together.
 - The player in the lead wears a crown, and a hit on the crown is worth more. Gifts come up near whoever is behind.
 - Rounds are 1, 1.5 or 2 minutes (Settings). The last 20 seconds are a snow storm with stars worth double.
-- The camera stays close on the snowmen and widens as they spread out, so everyone can see their own snowman from
-  across the room; an arrow at the edge of the screen points to a star or gift out of view.
+- The camera stays close on the snowmen and widens as they spread out, and the snowmen keep near each other, so
+  everyone can see their own snowman from across the room; an arrow at the edge of the screen points to a star or
+  gift out of view.
 
 Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](games/snowball/CREDITS).
 
