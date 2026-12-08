@@ -1,0 +1,571 @@
+/* The hill as drawn: the groomed lane, its berms and the land around it as meshes built from the simulation's own
+ * height function (so a sled, a tree and a snowman all stand on the snow that is drawn), the firs, the props, the
+ * sky and the sun of each hill. Built once a race, chunked along the course so each view draws only what is near. */
+#include "game.h"
+
+#include "cartwheel/surface.h"
+
+static cw_node level_n, hill_n;
+static t3_material *m_lane, *m_snow, *m_berm;
+static cw_res fir_res;
+int32_t g_props_placed, g_props_floating;
+static const sim_hill *H;
+
+cw_node world_level(void) { return level_n; }
+float world_ground(float x, float z) { return sim_ground_height(H, x, z); }
+
+static t3_texture *tex(const char *path, bool srgb) {
+  cw_res_texture_set_srgb(path, srgb);
+  cw_res r = cw_res_load(path, CW_RES_TEXTURE);
+  t3_texture *t = cw_res_texture(r);
+  if (!t) cw_error("sledrace: %s did not load", path);
+  else t->wrap_s = t->wrap_t = T3_REPEAT;
+  return t;
+}
+
+static t3_material *snow_material(const char *c, const char *n, float rough, t3_color tint) {
+  t3_material *m = t3_mesh_standard_material_new(0xffffff);
+  t3_material_set_map(m, tex(c, true));
+  t3_material_set_texture(m, T3_NORMAL_MAP, tex(n, false));
+  m->normal_scale = (t3_vec2){ 0.8f, 0.8f };
+  m->roughness = rough;
+  m->metalness = 0;
+  m->color = tint;
+  m->vertex_colors = true;
+  return m;
+}
+
+void world_init(void) {
+  level_n = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
+  m_lane = snow_material("textures/packed_c.png", "textures/packed_n.png", 0.62f, (t3_color){ 1.22f, 1.24f, 1.28f });
+  m_berm = snow_material("textures/drift_c.png", "textures/drift_n.png", 0.8f, (t3_color){ 1.08f, 1.1f, 1.12f });
+  m_snow = snow_material("textures/snow_c.png", "textures/snow_n.png", 0.85f, (t3_color){ 1.0f, 1.0f, 1.0f });
+  fir_res = cw_res_load("models/trees/fir.glb", CW_RES_GLTF);
+  /* the game's two surfaces (shaders/): snow on the boughs, glints in the snow */
+  static const cw_surface_param cap[] = { { "amount", CW_SURFACE_FLOAT, 0, { 0.85f } }, { "scale", CW_SURFACE_FLOAT, 0, { 1.3f } } };
+  static const cw_surface_param sp[] = { { "amount", CW_SURFACE_FLOAT, 0, { 6 } }, { "density", CW_SURFACE_FLOAT, 0, { 7 } }, { "sun", CW_SURFACE_VEC3, 0, { 0.4f, 0.6f, 0.7f } } };
+  cw_surface_register(&(cw_surface_desc){ .name = "snowcap", .params = cap, .param_count = 2 });
+  cw_surface_register(&(cw_surface_desc){ .name = "sparkle", .params = sp, .param_count = 3 });
+  cw_surface_apply(m_lane, "sparkle");
+  cw_surface_apply(m_berm, "sparkle");
+  cw_surface_apply(m_snow, "sparkle");
+  cw_surface_set_float(m_lane, "sparkle", "amount", 3);
+}
+
+/* ── mesh building ─────────────────────────────────────────────────── */
+
+typedef struct {
+  float *pos, *nrm, *uv, *col;
+  uint32_t *idx;
+  int nv, ni, cv, ci;
+} mb;
+static void mb_reserve(mb *b, int nv, int ni) {
+  if (b->nv + nv > b->cv) {
+    b->cv = (b->nv + nv) * 2;
+    b->pos = cw_realloc(b->pos, sizeof(float) * 3 * b->cv, CW_MEM_GAME);
+    b->nrm = cw_realloc(b->nrm, sizeof(float) * 3 * b->cv, CW_MEM_GAME);
+    b->uv = cw_realloc(b->uv, sizeof(float) * 2 * b->cv, CW_MEM_GAME);
+    b->col = cw_realloc(b->col, sizeof(float) * 3 * b->cv, CW_MEM_GAME);
+  }
+  if (b->ni + ni > b->ci) {
+    b->ci = (b->ni + ni) * 2;
+    b->idx = cw_realloc(b->idx, sizeof(uint32_t) * b->ci, CW_MEM_GAME);
+  }
+}
+static int mb_vert(mb *b, float x, float y, float z, float u, float v, float r, float g, float bl) {
+  mb_reserve(b, 1, 0);
+  int i = b->nv++;
+  b->pos[i * 3] = x, b->pos[i * 3 + 1] = y, b->pos[i * 3 + 2] = z;
+  b->nrm[i * 3] = 0, b->nrm[i * 3 + 1] = 1, b->nrm[i * 3 + 2] = 0;
+  b->uv[i * 2] = u, b->uv[i * 2 + 1] = v;
+  b->col[i * 3] = r, b->col[i * 3 + 1] = g, b->col[i * 3 + 2] = bl;
+  return i;
+}
+static void mb_tri(mb *b, int a, int c, int d) {
+  mb_reserve(b, 0, 3);
+  b->idx[b->ni++] = (uint32_t)a, b->idx[b->ni++] = (uint32_t)c, b->idx[b->ni++] = (uint32_t)d;
+}
+static void mb_free(mb *b) {
+  cw_free(b->pos), cw_free(b->nrm), cw_free(b->uv), cw_free(b->col), cw_free(b->idx);
+  memset(b, 0, sizeof *b);
+}
+/* smooth normals from the triangles */
+static void mb_normals(mb *b) {
+  memset(b->nrm, 0, sizeof(float) * 3 * b->nv);
+  for (int t = 0; t < b->ni; t += 3) {
+    int a = (int)b->idx[t], c = (int)b->idx[t + 1], d = (int)b->idx[t + 2];
+    float *p0 = &b->pos[a * 3], *p1 = &b->pos[c * 3], *p2 = &b->pos[d * 3];
+    float ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+    float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (int k = 0; k < 3; k++) {
+      int q = (int)b->idx[t + k];
+      b->nrm[q * 3] += nx, b->nrm[q * 3 + 1] += ny, b->nrm[q * 3 + 2] += nz;
+    }
+  }
+  for (int i = 0; i < b->nv; i++) {
+    float *n = &b->nrm[i * 3], l = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    if (l > 1e-9f) n[0] /= l, n[1] /= l, n[2] /= l;
+    else n[1] = 1;
+  }
+}
+static t3_mesh *mb_mesh(mb *b, t3_material *m, bool normals) {
+  if (normals) mb_normals(b);
+  t3_geometry *g = t3_geometry_new();
+  t3_attribute *a = t3_attribute_new(T3_FLOAT32, b->pos, b->nv, 3);
+  t3_geometry_set_attribute(g, T3_ATTR_POSITION, a), t3_release(a);
+  a = t3_attribute_new(T3_FLOAT32, b->nrm, b->nv, 3);
+  t3_geometry_set_attribute(g, T3_ATTR_NORMAL, a), t3_release(a);
+  a = t3_attribute_new(T3_FLOAT32, b->uv, b->nv, 2);
+  t3_geometry_set_attribute(g, T3_ATTR_UV, a), t3_release(a);
+  a = t3_attribute_new(T3_FLOAT32, b->col, b->nv, 3);
+  t3_geometry_set_attribute(g, T3_ATTR_COLOR, a), t3_release(a);
+  a = t3_attribute_new(T3_UINT32, b->idx, b->ni, 1);
+  t3_geometry_set_index(g, a), t3_release(a);
+  t3_geometry_compute_bounding_box(g);
+  t3_geometry_compute_bounding_sphere(g);
+  t3_mesh *mesh = t3_mesh_new(g, m);
+  t3_release(g);
+  mesh->base.receive_shadow = true;
+  mesh->base.cast_shadow = false;
+  return mesh;
+}
+static void add_obj(t3_object *o) {
+  t3_object_add(cw_node3d_object(hill_n), o);
+  t3_release(o);
+}
+
+/* the snow's tint: white in the sun, a cool blue in the hollows and on slopes that face away */
+static void snow_tint(float shade, float *r, float *g, float *b) {
+  *r = 0.86f + 0.14f * shade, *g = 0.91f + 0.09f * shade, *b = 1.0f;
+}
+
+/* ── the course: a ribbon along the centreline, the lane, the berms and the land each side out to OUT metres ── */
+#define OUT 34.0f
+#define RIB_CHUNK 60
+static int ncol;
+
+static void build_course(void) {
+  /* the columns across: 0.75 m in the lane and up the berms, then wider out over the land */
+  ncol = 0;
+  float w0 = 9.5f; /* columns in units of the local width are set per row; these are offsets past the lane edge */
+  (void)w0;
+  const sim_hill *h = H;
+  float start = -PRE_S, end = (float)(h->n - 2) - PRE_S;
+  for (float s0 = start; s0 < end; s0 += RIB_CHUNK) {
+    float s1 = fminf(s0 + RIB_CHUNK, end);
+    mb lane = { 0 }, side = { 0 };
+    for (int part = 0; part < 2; part++) {
+      mb *b = part == 0 ? &lane : &side;
+      /* rows: every metre, every quarter metre around a ramp's lip */
+      int rows = 0;
+      static float rs[RIB_CHUNK * 4 + 8];
+      for (float s = s0; s <= s1 + 1e-3f; s += 1.0f) {
+        bool fine = false;
+        for (int r = 0; r < h->ramps; r++)
+          if (s > h->ramp[r].s - h->ramp[r].len - 1 && s < h->ramp[r].s + 2) fine = true;
+        if (fine)
+          for (int q = 0; q < 4 && s + q * 0.25f <= s1 + 1e-3f; q++) rs[rows++] = s + q * 0.25f;
+        else rs[rows++] = s;
+        if (rows > RIB_CHUNK * 4) break;
+      }
+      int cols = 0, base = b->nv;
+      for (int ri = 0; ri < rows; ri++) {
+        float s = rs[ri], w = sim_width(h, s), k = sim_lerp_at(h, h->k, s);
+        /* the columns */
+        float ds[96];
+        int n = 0;
+        if (part == 0) {
+          int m = (int)ceilf(2 * w / 0.75f);
+          for (int c = 0; c <= m; c++) ds[n++] = -w + 2 * w * (float)c / (float)m;
+        } else {
+          /* each side: the berm in 0.6 m steps, then the land, out to OUT (less on the inside of a tight turn) */
+          for (int side_i = 0; side_i < 2; side_i++) {
+            float sg = side_i ? 1.0f : -1.0f;
+            float lim = OUT;
+            if (k * sg < 0 && fabsf(k) > 1e-4f) lim = fminf(lim, 0.75f / fabsf(k) - w - BERM);
+            if (lim < 6) lim = 6;
+            (void)lim;
+          }
+          static const float off[] = { 0, 0.6f, 1.2f, 1.8f, 2.4f, 3.0f, 3.6f, 4.5f, 5.5f, 7, 9, 12, 16, 21, 27, 34 };
+          int no = (int)(sizeof off / sizeof off[0]);
+          for (int c = no - 1; c >= 0; c--) ds[n++] = -(w + off[c]);
+          ds[n++] = 0; /* a placeholder for the gap: split below */
+          for (int c = 0; c < no; c++) ds[n++] = w + off[c];
+        }
+        cols = n;
+        for (int c = 0; c < n; c++) {
+          float d = ds[c], x, z, y;
+          if (part == 1 && c == n / 2) d = 0; /* unused middle */
+          /* on the inside of a turn the land is squeezed so the ribbon never folds over itself */
+          if (part == 1 && fabsf(k) > 1e-4f) {
+            float r = 1.0f / fabsf(k), inside = (k > 0) == (d < 0);
+            if (inside && fabsf(d) > r * 0.8f) d = (d < 0 ? -1.0f : 1.0f) * r * 0.8f;
+          }
+          sim_world(h, s, d, &x, &z);
+          y = fabsf(d) <= w + BERM ? sim_surface(h, s, d) : sim_ground_height(h, x, z);
+          float shade = 1.0f;
+          if (part == 0) shade = 0.75f + 0.25f * (1 - fabsf(d) / (w + 0.01f)); /* the lane's edges a little bluer (worn grooves) */
+          else shade = fabsf(d) < w + BERM + 1 ? 0.8f : 0.95f;
+          float r, g, bl;
+          snow_tint(shade, &r, &g, &bl);
+          float u = part == 0 ? d / 6.0f : x / 7.0f, v = part == 0 ? s / 6.0f : z / 7.0f;
+          mb_vert(b, x, y, z, u, v, r, g, bl);
+        }
+      }
+      for (int ri = 0; ri + 1 < rows; ri++)
+        for (int c = 0; c + 1 < cols; c++) {
+          if (part == 1 && (c == cols / 2 - 1 || c == cols / 2)) continue; /* the lane's gap */
+          int a = base + ri * cols + c, bb = a + 1, cc = a + cols, dd = cc + 1;
+          mb_tri(b, a, bb, cc), mb_tri(b, bb, dd, cc);
+        }
+    }
+    t3_mesh *lm = mb_mesh(&lane, m_lane, true), *sm = mb_mesh(&side, m_berm, true);
+    add_obj(&lm->base), add_obj(&sm->base);
+    mb_free(&lane), mb_free(&side);
+  }
+}
+
+/* ── the land beyond: a grid over the hill's bounds, cells near the course dropped (the ribbon covers them) ── */
+#define CELL 3.0f
+#define LAND_CHUNK 24
+static void build_land(void) {
+  const sim_hill *h = H;
+  float x0 = h->minx - 150, x1 = h->maxx + 150, z0 = h->minz - 120, z1 = h->maxz + 160;
+  int nx = (int)((x1 - x0) / CELL), nz = (int)((z1 - z0) / CELL);
+  /* the height and the distance to the course at each grid point */
+  float *gy = cw_alloc(sizeof(float) * (nx + 1) * (nz + 1), CW_MEM_GAME);
+  float *gd = cw_alloc(sizeof(float) * (nx + 1) * (nz + 1), CW_MEM_GAME);
+  for (int j = 0; j <= nz; j++)
+    for (int i = 0; i <= nx; i++) {
+      float x = x0 + i * CELL, z = z0 + j * CELL, s, d;
+      sim_nearest(h, x, z, &s, &d);
+      float w = sim_width(h, s);
+      gd[j * (nx + 1) + i] = fabsf(d) - w - BERM;
+      gy[j * (nx + 1) + i] = sim_ground_height(h, x, z);
+      /* under the ribbon: tucked down out of sight */
+      if (fabsf(d) - w - BERM < 29 && s > -PRE_S + 1 && s < (float)(h->n - 3) - PRE_S) gy[j * (nx + 1) + i] -= 1.2f;
+    }
+  for (int cj = 0; cj < nz; cj += LAND_CHUNK)
+    for (int ci = 0; ci < nx; ci += LAND_CHUNK) {
+      mb b = { 0 };
+      int ej = cj + LAND_CHUNK > nz ? nz : cj + LAND_CHUNK, ei = ci + LAND_CHUNK > nx ? nx : ci + LAND_CHUNK;
+      int w = ei - ci + 1;
+      bool any = false;
+      for (int j = cj; j <= ej; j++)
+        for (int i = ci; i <= ei; i++) {
+          float x = x0 + i * CELL, z = z0 + j * CELL, y = gy[j * (nx + 1) + i];
+          float dd = gd[j * (nx + 1) + i], shade = 0.92f + 0.08f * fminf(1, dd / 80);
+          float r, g, bl;
+          snow_tint(shade, &r, &g, &bl);
+          mb_vert(&b, x, y, z, x / 7.0f, z / 7.0f, r, g, bl);
+        }
+      for (int j = cj; j < ej; j++)
+        for (int i = ci; i < ei; i++) {
+          /* a cell wholly within the ribbon is left out */
+          float m = fminf(fminf(gd[j * (nx + 1) + i], gd[j * (nx + 1) + i + 1]), fminf(gd[(j + 1) * (nx + 1) + i], gd[(j + 1) * (nx + 1) + i + 1]));
+          float mx = fmaxf(fmaxf(gd[j * (nx + 1) + i], gd[j * (nx + 1) + i + 1]), fmaxf(gd[(j + 1) * (nx + 1) + i], gd[(j + 1) * (nx + 1) + i + 1]));
+          (void)m;
+          if (mx < 24) continue;
+          int a = (j - cj) * w + (i - ci), bb = a + 1, cc = a + w, dd = cc + 1;
+          mb_tri(&b, a, cc, bb), mb_tri(&b, bb, cc, dd);
+          any = true;
+        }
+      if (any) add_obj(&mb_mesh(&b, m_snow, true)->base);
+      mb_free(&b);
+    }
+  cw_free(gy), cw_free(gd);
+}
+
+/* ── the firs: instanced, chunked along the hill; never on the course, thicker away from it ── */
+typedef struct { t3_geometry *g; t3_material *m; } part;
+static int gltf_parts(cw_res res, part *out, int cap) {
+  t3_object *o = cw_gltf_instantiate(res);
+  if (!o) return 0;
+  int n = 0;
+  t3_object *stack[64];
+  int sp = 0;
+  stack[sp++] = o;
+  while (sp) {
+    t3_object *c = stack[--sp];
+    if ((c->type == T3_MESH) && n < cap) {
+      t3_mesh *m = (t3_mesh *)c;
+      out[n].g = m->geometry, out[n].m = m->materials[0];
+      t3_retain(out[n].g), t3_retain(out[n].m);
+      n++;
+    }
+    for (int k = 0; k < c->child_count && sp < 64; k++) stack[sp++] = c->children[k];
+  }
+  t3_release(o);
+  return n;
+}
+
+static void build_trees(void) {
+  const sim_hill *h = H;
+  part parts[4];
+  int np = gltf_parts(fir_res, parts, 4);
+  if (!np) { cw_error("sledrace: models/trees/fir.glb has no meshes"); return; }
+  for (int p = 0; p < np; p++) {
+    cw_surface_apply(parts[p].m, "snowcap");
+    if (parts[p].m->name && !strcmp(parts[p].m->name, "bark")) cw_surface_set_float(parts[p].m, "snowcap", "amount", 0.5f);
+  }
+  cw_rng rng;
+  cw_rng_seed(&rng, 991 + (uint64_t)h->id * 31);
+  enum { CH = 80, MAXT = 900 };
+  static t3_mat4 mats[MAXT];
+  /* scatter in chunks of the course, both sides; density by hill (Pinewood is a forest) */
+  float dens = h->id == 1 ? 1.0f : h->id == 2 ? 0.7f : 0.45f;
+  for (float s0 = -PRE_S; s0 < h->len + RUNOUT; s0 += CH) {
+    int n = 0;
+    int want = (int)(70 * dens);
+    for (int t = 0; t < want * 3 && n < want && n < MAXT; t++) {
+      float s = s0 + cw_rng_range(&rng, 0, CH);
+      float side = cw_rng_int(&rng, 0, 1) ? 1.0f : -1.0f;
+      float w = sim_width(h, s);
+      float off = w + BERM + 3.0f + cw_rng_float(&rng) * cw_rng_float(&rng) * 110.0f;
+      float d = side * off, x, z;
+      sim_world(h, s, d, &x, &z);
+      /* not where the course comes back near: the nearest course place must be this one's side */
+      float ns, nd;
+      sim_nearest(h, x, z, &ns, &nd);
+      if (fabsf(nd) < sim_width(h, ns) + BERM + 2.5f) continue;
+      /* clumps: thin out between them */
+      float clump = cw_sin(x * 0.045f + (float)h->id) * cw_sin(z * 0.037f) * 0.5f + 0.5f;
+      if (cw_rng_float(&rng) > 0.35f + 0.65f * clump) continue;
+      float y = sim_ground_height(h, x, z) - 0.25f; /* the trunk sunk a hand into the snow */
+      float sc = cw_rng_range(&rng, 0.55f, 1.05f), rot = cw_rng_range(&rng, 0, 6.2831853f);
+      float cs = cw_cos(rot), sn = cw_sin(rot);
+      t3_mat4 *m = &mats[n++];
+      memset(m, 0, sizeof *m);
+      m->e[0] = cs * sc, m->e[2] = -sn * sc, m->e[5] = sc, m->e[8] = sn * sc, m->e[10] = cs * sc;
+      m->e[12] = x, m->e[13] = y, m->e[14] = z, m->e[15] = 1;
+      g_props_placed++;
+    }
+    if (!n) continue;
+    for (int p = 0; p < np; p++) {
+      t3_instanced_mesh *im = t3_instanced_mesh_new(parts[p].g, parts[p].m, n);
+      for (int i = 0; i < n; i++) t3_instanced_mesh_set_matrix_at(im, i, &mats[i]);
+      im->mesh.base.cast_shadow = true;
+      im->mesh.base.receive_shadow = true;
+      add_obj((t3_object *)im);
+    }
+  }
+  for (int p = 0; p < np; p++) t3_release(parts[p].g), t3_release(parts[p].m);
+}
+
+/* ── props: glb models placed on the snow (by sim_ground_height at their footprint, so none floats) ── */
+enum { P_SNOWMAN, P_PRESENT_A, P_PRESENT_B, P_PRESENT_C, P_CANE, P_ARCH_START, P_ARCH_FINISH, P_CABIN, P_LANTERN, P_FENCE, P_TREE_DRESS, P_PODIUM, P_COUNT };
+static const char *const PROP_FILE[P_COUNT] = { "models/props/snowman.glb", "models/props/present_a.glb", "models/props/present_b.glb", "models/props/present_c.glb",
+  "models/props/candycane.glb", "models/props/arch_start.glb", "models/props/arch_finish.glb", "models/props/cabin.glb", "models/props/lantern.glb",
+  "models/props/fence.glb", "models/props/tree_dress.glb", "models/props/podium.glb" };
+static cw_res prop_res[P_COUNT];
+static t3_object *present_o[PRESENT_MAX], *snowman_o[SNOWMAN_MAX];
+static float present_y[PRESENT_MAX];
+static bool lift_ctl;
+
+static void tint(t3_object *o, uint32_t color) {
+  if (o->type == T3_MESH) {
+    t3_mesh *m = (t3_mesh *)o;
+    for (int k = 0; k < m->material_count; k++) {
+      t3_material *old = m->materials[k];
+      if (!old || !old->name || strcmp(old->name, "paint")) continue;
+      t3_material *c = t3_material_clone(old);
+      c->color = t3_color_hex(color);
+      m->materials[k] = c;
+      t3_release(old);
+    }
+  }
+  for (int k = 0; k < o->child_count; k++) tint(o->children[k], color);
+}
+static void shadow_all(t3_object *o, bool cast) {
+  o->cast_shadow = cast, o->receive_shadow = true;
+  for (int k = 0; k < o->child_count; k++) shadow_all(o->children[k], cast);
+}
+
+/* a model at (x, z) turned yaw: its base at the lowest snow under a footprint of radius r, sunk by sink */
+static t3_object *place(int p, float x, float z, float yaw, float scale, float r, float sink) {
+  if (!prop_res[p].id) prop_res[p] = cw_res_load(PROP_FILE[p], CW_RES_GLTF);
+  t3_object *o = cw_gltf_instantiate(prop_res[p]);
+  if (!o) { cw_error("sledrace: %s did not load", PROP_FILE[p]); return NULL; }
+  float y = world_ground(x, z);
+  for (int k = 0; k < 8 && r > 0; k++) {
+    float a = (float)k * 0.785398f, gy = world_ground(x + r * cw_cos(a), z + r * cw_sin(a));
+    if (gy < y) y = gy;
+  }
+  y -= sink;
+  if (lift_ctl) y += 0.6f; /* the grounding check's control: everything lifted */
+  t3_object_set_position(o, x, y, z);
+  t3_object_set_rotation(o, 0, yaw, 0);
+  o->scale = (t3_vec3){ scale, scale, scale };
+  shadow_all(o, true);
+  add_obj(o); /* the hill holds it */
+  g_props_placed++;
+  /* a base higher than the snow under its middle floats */
+  if (y > world_ground(x, z) + 0.05f) g_props_floating++;
+  return o;
+}
+static float heading_at(float s) {
+  int i = sim_sample(H, s);
+  return cw_atan2(H->tx[i], H->tz[i]);
+}
+static void place_s(int p, float s, float d, float yaw_off, float scale, float r, float sink) {
+  float x, z;
+  sim_world(H, s, d, &x, &z);
+  place(p, x, z, heading_at(s) + yaw_off, scale, r, sink);
+}
+
+static const uint32_t PAPER[] = { 0xd8202c, 0x1f9a48, 0x2b6fe8, 0xe8b020, 0x9a40d0, 0xf06a9a };
+static void build_props(void) {
+  const sim_hill *h = H;
+  const char *lc = cw_test_env("SLED_LIFT");
+  lift_ctl = lc && atoi(lc) != 0;
+  cw_rng rng;
+  cw_rng_seed(&rng, 4242 + (uint64_t)h->id);
+  /* presents on the course, spinning slowly (world_tick) */
+  for (int p = 0; p < h->presents; p++) {
+    float x, z;
+    sim_world(h, h->present[p].s, h->present[p].d, &x, &z);
+    t3_object *o = place(P_PRESENT_A + p % 3, x, z, cw_rng_range(&rng, 0, 6.28f), 1.15f, 0.25f, 0.0f);
+    if (o) { tint(o, PAPER[(p * 7 + h->id) % 6]); present_o[p] = o; present_y[p] = o->position.y; }
+  }
+  /* candy-cane gates: two posts, the hooks turned in */
+  for (int g = 0; g < h->gates; g++) {
+    place_s(P_CANE, h->gate[g].s, h->gate[g].d - GATE_HALF - 0.1f, 1.5708f, 1.0f, 0.1f, 0.3f);
+    place_s(P_CANE, h->gate[g].s, h->gate[g].d + GATE_HALF + 0.1f, -1.5708f, 1.0f, 0.1f, 0.3f);
+  }
+  /* snowmen face up the hill, toward the racers */
+  for (int k = 0; k < h->snowmen; k++) {
+    float x, z;
+    sim_world(h, h->snowman[k].s, h->snowman[k].d, &x, &z);
+    snowman_o[k] = place(P_SNOWMAN, x, z, heading_at(h->snowman[k].s) + 3.14159f + cw_rng_range(&rng, -0.4f, 0.4f), cw_rng_range(&rng, 0.9f, 1.1f), 0.45f, 0.08f);
+  }
+  /* the start gate over the start line, the finish arch over the finish line */
+  place_s(P_ARCH_START, 0, 0, 0, 1.0f, 0, 0.2f);
+  place_s(P_ARCH_FINISH, h->len, 0, 0, 1.0f, 0, 0.2f);
+  place_s(P_PODIUM, h->len + PODIUM_S, 0, 0, 1.0f, 0.9f, 0.05f);
+  /* the village at the foot of the hill: cabins round the runout, the big tree */
+  for (int k = 0; k < 6; k++) {
+    float s = h->len + 18 + (float)(k / 2) * 22, side = k % 2 ? 1.0f : -1.0f, w = sim_width(h, s);
+    place_s(P_CABIN, s, side * (w + BERM + 9 + (float)(k % 3) * 2), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
+  }
+  {
+    float s = h->len + 75, w = sim_width(h, s), x, z;
+    sim_world(h, s, -(w + BERM + 4), &x, &z);
+    if (fir_res.id) {
+      part parts[4];
+      int np = gltf_parts(fir_res, parts, 4);
+      float y = world_ground(x, z) - 0.3f;
+      for (int p = 0; p < np; p++) {
+        t3_mesh *m = t3_mesh_new(parts[p].g, parts[p].m);
+        t3_object_set_position(m, x, y, z);
+        m->base.scale = (t3_vec3){ 1.6f, 1.6f, 1.6f };
+        shadow_all(&m->base, true);
+        add_obj(&m->base);
+        t3_release(parts[p].g), t3_release(parts[p].m);
+      }
+      t3_object *dress = place(P_TREE_DRESS, x, z, 0, 1.0f, 0, 0.3f);
+      (void)dress;
+    }
+  }
+  /* a few cabins up the hill on Cocoa Bend, lanterns lining Lantern Ridge, fences along the berms */
+  if (h->id == 0)
+    for (float s = 160; s < h->len - 100; s += 260) {
+      float side = ((int)s / 260) % 2 ? 1.0f : -1.0f;
+      place_s(P_CABIN, s, side * (sim_width(h, s) + BERM + 14), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
+    }
+  if (h->id == 2)
+    for (float s = 10; s < h->len; s += 22)
+      for (int side = -1; side <= 1; side += 2) place_s(P_LANTERN, s, (float)side * (sim_width(h, s) + 1.6f), side > 0 ? 3.14159f : 0, 1.0f, 0.1f, 0.35f);
+  for (float s = 30; s < h->len - 20; s += 4.0f) {
+    int seg = (int)(s / 90);
+    if (seg % 3 != 1) continue;
+    for (int side = -1; side <= 1; side += 2) place_s(P_FENCE, s, (float)side * (sim_width(h, s) + BERM + 1.2f), 1.5708f, 1.0f, 2.0f, 0.3f);
+  }
+}
+
+void world_build(const sim_hill *h) {
+  H = h;
+  if (cw_node_valid(hill_n)) cw_node_free(hill_n);
+  hill_n = cw_node_new("Node3D", "Hill");
+  cw_node_add_child(level_n, hill_n);
+  g_props_placed = g_props_floating = 0;
+  memset(present_o, 0, sizeof present_o), memset(snowman_o, 0, sizeof snowman_o);
+  build_course();
+  build_land();
+  build_trees();
+  build_props();
+  world_light(h->id);
+}
+
+/* the sky and the sun: a bright blue morning, a golden afternoon, a pink and gold sunset. Sunny snow with contrast: a
+ * blue sky fills the shade (the hemisphere light) so shaded slopes go blue while the sunlit faces stay warm white. */
+typedef struct {
+  float tod, sun, sky, hemi, exposure, fog;
+  float sky_col[3], ground_col[3], fog_col[3];
+} hill_light;
+static const hill_light LIGHT[HILLS] = {
+  { 10.2f, 5.4f, 1.7f, 0.55f, 0.66f, 0.0007f, { 0.42f, 0.6f, 1.0f }, { 0.5f, 0.55f, 0.68f }, { 0.62f, 0.75f, 0.96f } },
+  { 15.0f, 5.0f, 1.6f, 0.5f, 0.68f, 0.0008f, { 0.45f, 0.58f, 0.95f }, { 0.55f, 0.52f, 0.6f }, { 0.75f, 0.74f, 0.85f } },
+  { 16.9f, 3.6f, 1.9f, 0.62f, 0.74f, 0.0009f, { 0.55f, 0.5f, 0.85f }, { 0.6f, 0.5f, 0.6f }, { 0.95f, 0.72f, 0.72f } },
+};
+void world_light(int hill) {
+  const hill_light *L = &LIGHT[hill];
+  cw_node sky = cw_node_get(level_n, "Sky"), sun = cw_node_get(level_n, "Sun"), env = cw_node_get(level_n, "Env"), fog = cw_node_get(level_n, "Fog"), post = cw_node_get(level_n, "Post");
+  cw_node_set(sky, "time_of_day", cw_val_float(L->tod));
+  cw_node_set(sky, "sun_energy", cw_val_float(L->sun));
+  cw_node_set(sky, "sky_energy", cw_val_float(L->sky));
+  cw_node_set(sky, "mie", cw_val_float(hill == 2 ? 0.7f : 0.25f));
+  cw_node_set(sky, "rayleigh", cw_val_float(1.15f));
+  cw_node_set(sky, "ground_color", cw_val_color(0.86f, 0.9f, 0.97f, 1));
+  cw_node_set(sky, "sun_disk_intensity", cw_val_float(0.04f));
+  cw_node_set(env, "ambient_energy", cw_val_float(0.05f));
+  cw_node_set(env, "hemi_energy", cw_val_float(L->hemi));
+  cw_node_set(env, "sky_color", cw_val_color(L->sky_col[0], L->sky_col[1], L->sky_col[2], 1));
+  cw_node_set(env, "ground_color", cw_val_color(L->ground_col[0], L->ground_col[1], L->ground_col[2], 1));
+  cw_node_set(fog, "density", cw_val_float(L->fog));
+  cw_node_set(fog, "height_falloff", cw_val_float(0.004f));
+  cw_node_set(fog, "base_height", cw_val_float(-600));
+  cw_node_set(fog, "use_sky_color", cw_val_bool(false));
+  cw_node_set(fog, "color", cw_val_color(L->fog_col[0], L->fog_col[1], L->fog_col[2], 1));
+  cw_node_set(fog, "max_opacity", cw_val_float(0.55f));
+  cw_node_set(fog, "start_distance", cw_val_float(90));
+  cw_node_set(fog, "sky_distance", cw_val_float(0));
+  cw_node_set(post, "exposure", cw_val_float(L->exposure));
+  (void)sun;
+}
+
+/* presents turn slowly and bob a hand high, so they read as something to take */
+static float spin_t;
+void world_tick(const sim_race *R, int views) {
+  (void)R, (void)views;
+  spin_t += TICK;
+  /* the glints follow the sun */
+  const t3_mat4 *m = cw_node3d_global_transform(cw_node_get(level_n, "Sun"));
+  if (m) {
+    float v[3] = { m->e[8], m->e[9], m->e[10] }, l = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (l > 1e-6f) v[0] /= l, v[1] /= l, v[2] /= l, cw_surface_set_global("sparkle", "sun", v, 3);
+  }
+  for (int p = 0; p < H->presents; p++) {
+    t3_object *o = present_o[p];
+    if (!o) continue;
+    t3_object_set_rotation(o, 0, spin_t * 0.9f + (float)p, 0);
+    o->position.y = present_y[p] + 0.06f + 0.06f * cw_sin(spin_t * 3 + (float)p);
+  }
+}
+/* a present a person took is gone from that person's view (each racer has a set of their own) */
+void world_present_taken(int racer, int present) {
+  t3_object *o = present_o[present];
+  if (!o || racer >= GS.players) return;
+  if (GS.players <= 1) { o->visible = false; return; }
+  uint32_t m = cw_object_views(o);
+  cw_object_set_views(o, m & ~(1u << racer));
+}
+void world_reset_presents(void) {
+  for (int k = 0; k < SNOWMAN_MAX; k++)
+    if (snowman_o[k]) snowman_o[k]->visible = true;
+  for (int p = 0; p < PRESENT_MAX; p++)
+    if (present_o[p]) present_o[p]->visible = true, cw_object_set_views(present_o[p], CW_VIEWS_ALL);
+}
+/* a snowman hit is gone (a poof of snow where it stood: fx.c) */
+void world_snowman_down(int k) {
+  if (snowman_o[k]) snowman_o[k]->visible = false;
+}

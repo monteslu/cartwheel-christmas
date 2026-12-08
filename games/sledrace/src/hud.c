@@ -1,0 +1,326 @@
+/* The screens drawn over play: the hill picker, the line-up, each person's race HUD (place, presents, where everyone
+ * is on the hill, the countdown, the trick prompts in the air, a word for each good moment), the results, and the
+ * title pages (how to play, credits). Text names actions, the engine's prompts draw each player's buttons. Every
+ * flash swells and fades (the flash meters in flash.c measure what is drawn). */
+#include "game.h"
+
+extern float g_cue_arrow[MAX_PLAYERS], g_cue_trick[MAX_PLAYERS];
+static cw_font F;
+static flash_meter fm_count, fm_toast, fm_boost, fm_speed;
+typedef struct { char text[40]; uint32_t color; int t; } toast;
+static toast TO[MAX_PLAYERS];
+static cw_texture hill_img[HILLS + 1];
+
+void hud_init(void) {
+  F = cw_ui_font_sans();
+  flash_init(&fm_count, "countdown");
+  flash_init(&fm_toast, "toast");
+  flash_init(&fm_boost, "boost");
+  flash_init(&fm_speed, "speed");
+  static const char *const IMG[HILLS + 1] = { "textures/hill_0.jpg", "textures/hill_1.jpg", "textures/hill_2.jpg", "textures/hill_cup.jpg" };
+  for (int i = 0; i <= HILLS; i++) {
+    hill_img[i] = cw_texture_load(IMG[i], NULL);
+  }
+}
+
+void hud_toast(int racer, const char *text, uint32_t color) {
+  if (racer < 0 || racer >= MAX_PLAYERS) return;
+  snprintf(TO[racer].text, sizeof TO[racer].text, "%s", text);
+  TO[racer].color = color;
+  TO[racer].t = 0;
+}
+
+static cw_color hexc(uint32_t h, float a) { return (cw_color){ ((h >> 16) & 255) / 255.0f, ((h >> 8) & 255) / 255.0f, (h & 255) / 255.0f, a }; }
+static void text(const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
+  cw_text_style st = { .size = size, .color = c, .outline_width = size * 0.1f, .outline_color = { 0.05f, 0.08f, 0.18f, 0.9f } };
+  cw_text_metrics m = cw_font_measure(F, s, &st);
+  float ox = al == CW_ALIGN_CENTER ? -m.width * 0.5f : al == CW_ALIGN_RIGHT ? -m.width : 0;
+  cw_r2d_text(F, s, cw_v2(x + ox, y), &st);
+}
+static float smooth01(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+static const char *ord(int p) { static const char *const O[] = { "", "1st", "2nd", "3rd", "4th", "5th", "6th" }; return O[p < 1 || p > 6 ? 0 : p]; }
+
+/* a present icon: a box and its ribbon */
+static void gift(float x, float y, float s, uint32_t col) {
+  cw_r2d_round_rect((cw_rect){ x - s * 0.5f, y - s * 0.35f, s, s * 0.8f }, s * 0.08f, 4, hexc(col, 1));
+  cw_r2d_rect((cw_rect){ x - s * 0.08f, y - s * 0.35f, s * 0.16f, s * 0.8f }, hexc(0xfff2c0, 1));
+  cw_r2d_rect((cw_rect){ x - s * 0.5f, y - s * 0.02f, s, s * 0.14f }, hexc(0xfff2c0, 1));
+  cw_r2d_circle(cw_v2(x - s * 0.16f, y - s * 0.45f), s * 0.14f, 10, hexc(0xfff2c0, 1));
+  cw_r2d_circle(cw_v2(x + s * 0.16f, y - s * 0.45f), s * 0.14f, 10, hexc(0xfff2c0, 1));
+}
+
+/* where everyone is on the hill: a snowy strip with a dot per racer, mine bigger and ringed */
+static void course_strip(const sim_race *R, int me, cw_rect r, float size) {
+  float x0 = r.x + r.w * 0.2f, x1 = r.x + r.w * 0.8f, y = r.y + size * 1.1f;
+  cw_r2d_round_rect((cw_rect){ x0 - size * 0.4f, y - size * 0.35f, x1 - x0 + size * 0.8f, size * 0.7f }, size * 0.35f, 8, cw_rgba(0.06f, 0.1f, 0.22f, 0.55f));
+  cw_r2d_line(cw_v2(x0, y), cw_v2(x1, y), size * 0.14f, cw_rgba(1, 1, 1, 0.8f));
+  /* the finish flag */
+  for (int k = 0; k < 4; k++) cw_r2d_rect((cw_rect){ x1 + (k % 2) * size * 0.18f, y - size * 0.32f + (k / 2) * size * 0.18f, size * 0.18f, size * 0.18f }, k % 3 ? cw_rgba(0.1f, 0.1f, 0.1f, 1) : cw_rgba(1, 1, 1, 1));
+  for (int pass = 0; pass < 2; pass++)
+    for (int i = 0; i < RACERS; i++) {
+      if ((i == me) != (pass == 1)) continue;
+      float t = R->r[i].finished ? 1 : fmaxf(0, fminf(1, R->r[i].s / R->hill->len));
+      float px = x0 + (x1 - x0) * t, rad = i == me ? size * 0.36f : size * 0.24f;
+      if (i == me) cw_r2d_circle(cw_v2(px, y), rad + size * 0.08f, 16, cw_rgba(1, 1, 1, 1));
+      cw_r2d_circle(cw_v2(px, y), rad, 16, hexc(KIDS[R->r[i].kid].color, 1));
+    }
+}
+
+/* speed lines: thin streaks drawn in from the view's edges, swelling in with speed and a boost and easing out (the
+ * flash meter "speed" measures their strength each frame) */
+
+static float speed_k[MAX_PLAYERS];
+static void speed_lines(int i, const sim_racer *r) {
+  cw_rect rc = cw_shell_player_rect(i);
+  float want = smooth01((r->v - 17.0f) / 8.0f) * 0.6f + (r->boost_t > 0 || r->start_boost_t > 0 ? 0.4f : 0);
+  if (r->air || r->finished) want *= 0.3f;
+  speed_k[i] += (want - speed_k[i]) * 0.06f;
+  float k = i == 0 ? flash_feed(&fm_speed, speed_k[i]) : speed_k[i];
+  if (k < 0.02f) return;
+  float cx = rc.x + rc.w * 0.5f, cy = rc.y + rc.h * 0.45f, R0 = fminf(rc.w, rc.h) * 0.42f;
+  static float ph[MAX_PLAYERS];
+  ph[i] += 0.07f + r->v * 0.004f;
+  cw_r2d_push_clip(rc);
+  for (int n = 0; n < 28; n++) {
+    float a = (float)n * 0.2244f + 0.37f * (float)(n % 3), u = fmodf(ph[i] + (float)n * 0.137f, 1.0f);
+    float r0 = R0 * (1.05f + u * 0.9f), r1 = r0 + R0 * (0.25f + 0.2f * u);
+    float al = k * 0.35f * cw_sin(u * 3.14159f);
+    cw_vec2 p0 = cw_v2(cx + cw_cos(a) * r0 * (rc.w / rc.h > 1 ? 1.6f : 1.0f), cy + cw_sin(a) * r0);
+    cw_vec2 p1 = cw_v2(cx + cw_cos(a) * r1 * (rc.w / rc.h > 1 ? 1.6f : 1.0f), cy + cw_sin(a) * r1);
+    cw_r2d_line(p0, p1, 2.5f + 2.0f * k, cw_rgba(1, 1, 1, al));
+  }
+  cw_r2d_pop_clip();
+}
+
+static void race_hud(int i, float size) {
+  const sim_race *R = &GS.race;
+  const sim_racer *r = &R->r[i];
+  cw_rect rc = cw_shell_player_rect(i);
+  uint32_t col = KIDS[r->kid].color;
+  bool small = GS.players > 1;
+  speed_lines(i, r);
+  float S = small ? size * 0.85f : size;
+  /* the place: big, in the kid's colour */
+  char s[48];
+  int place = r->finished ? r->place : sim_place_of(R, i);
+  float px = rc.x + S * 0.8f, py = rc.y + S * 0.5f;
+  cw_r2d_round_rect((cw_rect){ px - S * 0.3f, py - S * 0.15f, S * 4.2f, S * 2.1f }, S * 0.5f, 8, cw_rgba(0.06f, 0.1f, 0.22f, 0.55f));
+  text(ord(place), px + S * 0.2f, py - S * 0.05f, S * 1.9f, hexc(col, 1), CW_ALIGN_LEFT);
+  /* presents */
+  float gx = rc.x + rc.w - S * 4.0f, gy = rc.y + S * 1.0f;
+  cw_r2d_round_rect((cw_rect){ gx - S * 0.9f, gy - S * 0.85f, S * 3.9f, S * 1.6f }, S * 0.5f, 8, cw_rgba(0.06f, 0.1f, 0.22f, 0.55f));
+  gift(gx, gy, S * 1.0f, 0xe33b2e);
+  snprintf(s, sizeof s, "%d", r->presents);
+  text(s, gx + S * 0.9f, gy - S * 0.75f, S * 1.3f, cw_rgba(1, 1, 1, 1), CW_ALIGN_LEFT);
+  course_strip(R, i, (cw_rect){ rc.x, rc.y + S * 0.2f, rc.w, S * 2 }, S);
+  /* the countdown: each number swells in and fades (never a flash) */
+  if (R->state == RACE_COUNT || (R->state == RACE_GO && R->time < 1.2f)) {
+    int tk = R->state == RACE_COUNT ? R->ticks : COUNT_TICKS + (int)(R->time * 60);
+    int beat = (tk - 30) / 60; /* 3 2 1 at 30, 90, 150; GO at 210 */
+    float u = (float)((tk - 30) % 60) / 60.0f;
+    if (tk >= 30) {
+      const char *w = beat >= 3 ? "GO!" : beat == 2 ? "1" : beat == 1 ? "2" : "3";
+      float a = flash_feed(&fm_count, smooth01(u * 4) * (1 - smooth01((u - 0.6f) * 2.5f)));
+      float sz = S * (3.5f + 1.2f * smooth01(u * 3)) * (beat >= 3 ? 1.2f : 1);
+      text(w, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.3f - sz * 0.5f, sz, beat >= 3 ? cw_rgba(0.4f, 1, 0.5f, a) : cw_rgba(1, 0.95f, 0.6f, a), CW_ALIGN_CENTER);
+    }
+    if (R->state == RACE_COUNT)
+      cw_prompt_text(F, "on GO press {tuck} to push off!", i, cw_v2(rc.x + rc.w * 0.5f, rc.y + rc.h * 0.72f), S, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  }
+  /* in the air: the tricks */
+  if (r->air && r->air_peak > 0.5f && !r->finished)
+    cw_prompt_text(F, small ? "{spin}  {flip}  {grab}" : "{spin} spin   {flip} flip   {grab} grab", i, cw_v2(rc.x + rc.w * 0.5f, rc.y + rc.h * 0.78f), S, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  /* the controls for the first seconds */
+  if (R->state == RACE_GO && R->time > 1.0f && R->time < 9.0f && !r->air)
+    cw_prompt_text(F, small ? "{steer_left|steer_right} steer   {tuck} hold: faster" : "{steer_left|steer_right} steer      {tuck} hold to go faster", i,
+                   cw_v2(rc.x + rc.w * 0.5f, rc.y + rc.h - S * 2.2f), S, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  /* a ramp ahead: a sign */
+  for (int k = 0; k < R->hill->ramps; k++) {
+    float ds = R->hill->ramp[k].s - r->s;
+    if (ds > 10 && ds < 60 && !r->air && R->state == RACE_GO && R->time < 70)
+      cw_prompt_text(F, "jump ahead! in the air: {spin}", i, cw_v2(rc.x + rc.w * 0.5f, rc.y + rc.h * 0.2f), S * 0.9f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  }
+  /* the word for the moment */
+  toast *t = &TO[i];
+  if (t->text[0] && t->t < 100) {
+    float u = (float)t->t / 100.0f;
+    float a = flash_feed(&fm_toast, smooth01(u * 6) * (1 - smooth01((u - 0.7f) * 3.3f)));
+    text(t->text, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.36f - u * S * 1.5f, S * 1.6f, hexc(t->color, a), CW_ALIGN_CENTER);
+  }
+  /* finished: the place, big and warm */
+  if (r->finished && GS.finish_t[i] > 30) {
+    float u = smooth01((float)(GS.finish_t[i] - 30) / 40.0f);
+    snprintf(s, sizeof s, "%s!", r->place == 1 ? "You won" : ord(r->place));
+    text(s, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.38f, S * 2.4f * (0.7f + 0.3f * u), hexc(col, u), CW_ALIGN_CENTER);
+    text("Great ride!", rc.x + rc.w * 0.5f, rc.y + rc.h * 0.38f + S * 2.8f, S * 1.2f, cw_rgba(1, 1, 1, u), CW_ALIGN_CENTER);
+  }
+}
+
+/* the arrow toward the good line: chevrons at the foot of the view, fading in as the sled drifts off it */
+static void cue_arrow(int i, float S) {
+  float c = g_cue_arrow[i], a = smooth01((fabsf(c) - 0.3f) * 3.0f);
+  if (a <= 0.01f) return;
+  cw_rect rc = cw_shell_player_rect(i);
+  float cx = rc.x + rc.w * 0.5f, cy = rc.y + rc.h * 0.6f, dir = c > 0 ? 1.0f : -1.0f;
+  for (int k = 0; k < 3; k++) {
+    float x = cx + dir * (S * 1.4f + (float)k * S * 1.0f), h = S * 0.9f, w = S * 0.55f;
+    cw_vec2 p[3] = { cw_v2(x - dir * w * 0.5f, cy - h * 0.5f), cw_v2(x + dir * w * 0.5f, cy), cw_v2(x - dir * w * 0.5f, cy + h * 0.5f) };
+    cw_r2d_polyline(p, 3, S * 0.28f, false, cw_rgba(0.05f, 0.1f, 0.25f, 0.5f * a));
+    cw_r2d_polyline(p, 3, S * 0.16f, false, cw_rgba(1, 0.95f, 0.7f, a * (0.55f + 0.15f * (float)k)));
+  }
+}
+
+static void card(cw_rect c, int idx, bool sel, float size) {
+  static const char *const NAME[HILLS + 1] = { "Cocoa Bend", "Pinewood Run", "Lantern Ridge", "Holiday Cup" };
+  static const char *const SUB[HILLS + 1] = { "gentle and wide", "through the pines", "the giant jump", "all three hills" };
+  static const uint32_t TOP[HILLS + 1] = { 0x5aa8f0, 0xf0b060, 0xf08aa8, 0x7a5ad8 };
+  float lift = sel ? size * 0.4f : 0;
+  c.y -= lift;
+  cw_r2d_round_rect((cw_rect){ c.x - 6, c.y - 6, c.w + 12, c.h + 12 }, size * 0.6f, 10, sel ? cw_rgba(1, 0.85f, 0.3f, 1) : cw_rgba(1, 1, 1, 0.35f));
+  cw_r2d_round_rect(c, size * 0.5f, 10, hexc(TOP[idx], 1));
+  cw_rect img = { c.x + size * 0.3f, c.y + size * 0.3f, c.w - size * 0.6f, c.h * 0.58f };
+  if (hill_img[idx].id) cw_r2d_sprite(&(cw_sprite){ .texture = hill_img[idx], .pos = { img.x, img.y }, .size = { img.w, img.h } });
+  else cw_r2d_rect(img, cw_rgba(0.9f, 0.95f, 1, 1));
+  text(NAME[idx], c.x + c.w * 0.5f, c.y + c.h * 0.66f, size * 1.15f, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
+  text(SUB[idx], c.x + c.w * 0.5f, c.y + c.h * 0.66f + size * 1.4f, size * 0.85f, cw_rgba(1, 1, 1, 0.95f), CW_ALIGN_CENTER);
+  /* how hard: snowflake stars */
+  int stars = idx == HILLS ? 3 : idx + 1;
+  for (int k = 0; k < 3; k++) {
+    float sx = c.x + c.w * 0.5f + (float)(k - 1) * size * 1.0f, sy = c.y + c.h - size * 0.8f;
+    cw_color sc = k < stars ? cw_rgba(1, 1, 1, 1) : cw_rgba(1, 1, 1, 0.3f);
+    for (int a = 0; a < 3; a++) {
+      float an = (float)a * 1.0472f;
+      cw_r2d_line(cw_v2(sx - cw_cos(an) * size * 0.35f, sy - cw_sin(an) * size * 0.35f), cw_v2(sx + cw_cos(an) * size * 0.35f, sy + cw_sin(an) * size * 0.35f), size * 0.1f, sc);
+    }
+  }
+}
+
+static void pick_screen(float size) {
+  cw_vec2 cv = cw_r2d_canvas_size();
+  cw_r2d_rect((cw_rect){ 0, 0, cv.x, cv.y }, cw_rgba(0.04f, 0.08f, 0.2f, 0.35f));
+  text("Pick a hill", cv.x * 0.5f, cv.y * 0.08f, size * 2.0f, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
+  float cw_ = cv.x * 0.2f, gap = cv.x * 0.03f, x0 = cv.x * 0.5f - (cw_ * 4 + gap * 3) * 0.5f;
+  for (int i = 0; i <= HILLS; i++) card((cw_rect){ x0 + (cw_ + gap) * (float)i, cv.y * 0.26f, cw_, cv.y * 0.5f }, i, GS.pick == i, size);
+  cw_prompt_text(F, "{ui_left|ui_right} choose     {ui_accept} go!", -1, cw_v2(cv.x * 0.5f, cv.y * 0.86f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+}
+
+static void lineup_hud(int i, float size) {
+  cw_rect rc = cw_shell_player_rect(i);
+  const sim_racer *r = &GS.race.r[i];
+  float S = GS.players > 1 ? size * 0.9f : size;
+  char s[64];
+  float cx = rc.x + rc.w * 0.5f, y = rc.y + rc.h * 0.68f;
+  cw_r2d_round_rect((cw_rect){ cx - S * 8.5f, y - S * 0.5f, S * 17, S * 5.6f }, S * 0.6f, 10, cw_rgba(0.05f, 0.08f, 0.2f, 0.6f));
+  text(KIDS[r->kid].name, cx, y - S * 0.2f, S * 1.5f, hexc(KIDS[r->kid].color, 1), CW_ALIGN_CENTER);
+  snprintf(s, sizeof s, "{ui_left|ui_right} %s", sim_sled_name(GS.racer_sled[i]));
+  if (!GS.ready[i]) {
+    cw_prompt_text(F, s, i, cw_v2(cx, y + S * 1.7f), S * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+    cw_prompt_text(F, "{ui_accept} ready!", i, cw_v2(cx, y + S * 3.3f), S * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  } else {
+    text(sim_sled_name(GS.racer_sled[i]), cx, y + S * 1.4f, S * 1.1f, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
+    text("Ready!", cx, y + S * 2.9f, S * 1.3f, cw_rgba(0.5f, 1, 0.6f, 1), CW_ALIGN_CENTER);
+  }
+  if (i == 0) {
+    static const char *const NAME[HILLS] = { "Cocoa Bend", "Pinewood Run", "Lantern Ridge" };
+    if (GS.cup) snprintf(s, sizeof s, "Holiday Cup %d/3: %s", GS.cup_round + 1, NAME[GS.hill]);
+    else snprintf(s, sizeof s, "%s", NAME[GS.hill]);
+    text(s, rc.x + rc.w * 0.5f, rc.y + S * 0.6f, S * 1.4f, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
+  }
+}
+
+static void results(float size) {
+  const sim_race *R = &GS.race;
+  cw_vec2 cv = cw_r2d_canvas_size();
+  float u = smooth01((float)GS.results_t / 40.0f);
+  cw_rect p = { cv.x * 0.5f - size * 19, cv.y * 0.12f, size * 38, size * (GS.cup ? 20.5f : 18.5f) };
+  cw_r2d_round_rect(p, size * 0.8f, 12, cw_rgba(0.05f, 0.08f, 0.22f, 0.72f * u));
+  static const char *const NAME[HILLS] = { "Cocoa Bend", "Pinewood Run", "Lantern Ridge" };
+  char s[80];
+  snprintf(s, sizeof s, "%s: everyone made it!", NAME[GS.hill]);
+  text(s, cv.x * 0.5f, p.y + size * 0.6f, size * 1.6f, cw_rgba(1, 0.92f, 0.6f, u), CW_ALIGN_CENTER);
+  int order[RACERS];
+  for (int i = 0; i < RACERS; i++) order[R->r[i].place - 1 < 0 ? 0 : R->r[i].place - 1] = i;
+  for (int k = 0; k < RACERS; k++) {
+    int i = order[k];
+    const sim_racer *r = &R->r[i];
+    float a = smooth01(((float)GS.results_t - 20 - k * 12) / 25.0f);
+    float y = p.y + size * (3.0f + k * 2.4f);
+    uint32_t col = KIDS[r->kid].color;
+    cw_r2d_round_rect((cw_rect){ p.x + size, y - size * 0.25f, p.w - size * 2, size * 2.0f }, size * 0.4f, 8, cw_rgba(1, 1, 1, (r->human ? 0.16f : 0.07f) * a));
+    text(ord(r->place), p.x + size * 1.6f, y, size * 1.3f, hexc(col, a), CW_ALIGN_LEFT);
+    text(KIDS[r->kid].name, p.x + size * 5.0f, y, size * 1.3f, hexc(col, a), CW_ALIGN_LEFT);
+    if (r->human) {
+      snprintf(s, sizeof s, "P%d", i + 1);
+      text(s, p.x + size * 10.2f, y + size * 0.15f, size * 0.95f, cw_rgba(1, 1, 1, a), CW_ALIGN_LEFT);
+    }
+    int t = (int)(r->finish_time * 100);
+    snprintf(s, sizeof s, "%d:%02d.%02d", t / 6000, t / 100 % 60, t % 100);
+    text(s, p.x + size * 12.5f, y, size * 1.15f, cw_rgba(1, 1, 1, a), CW_ALIGN_LEFT);
+    for (int w = 0; w < 2; w++) {
+      int aw = GS.award[i][w];
+      if (aw < 0 || aw <= AW_THIRD) continue;
+      float bx = p.x + size * (19.5f + (w && GS.award[i][0] > AW_THIRD ? 9.0f : 0.0f));
+      cw_r2d_round_rect((cw_rect){ bx, y - size * 0.05f, size * 8.6f, size * 1.6f }, size * 0.8f, 8, cw_rgba(1, 0.8f, 0.25f, 0.9f * a));
+      text(AWARD_NAME[aw], bx + size * 4.3f, y + size * 0.1f, size * 1.0f, cw_rgba(0.2f, 0.1f, 0.02f, a), CW_ALIGN_CENTER);
+    }
+    if (GS.cup) {
+      snprintf(s, sizeof s, "%d pts", GS.cup_points[i]);
+      text(s, p.x + p.w - size * 1.4f, y, size * 1.0f, cw_rgba(1, 1, 1, a), CW_ALIGN_RIGHT);
+    }
+  }
+  if (GS.results_t > 90) {
+    const char *nx = GS.cup && GS.cup_round < HILLS - 1 ? "{ui_accept} next hill" : "{ui_accept} race again";
+    cw_prompt_text(F, nx, -1, cw_v2(cv.x * 0.5f, p.y + p.h - size * 1.6f), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  }
+}
+
+void hud_draw(void) {
+  if (!cw_shell_hud_shown()) return;
+  const char *nh = cw_test_env("SLED_NO_HUD"); /* the art script's clean frames */
+  if (nh && atoi(nh)) return;
+  cw_r2d_begin(NULL);
+  float size = cw_r2d_canvas_size().y * 0.032f;
+  for (int i = 0; i < GS.players; i++) cw_prompt_force_device(i, CW_PROMPT_PAD);
+  switch (GS.ph) {
+    case PH_PICK: pick_screen(size); break;
+    case PH_LINEUP:
+      for (int i = 0; i < GS.players; i++) lineup_hud(i, size);
+      break;
+    case PH_RACE:
+      for (int i = 0; i < GS.players; i++) {
+        race_hud(i, size);
+        cue_arrow(i, GS.players > 1 ? size * 0.85f : size);
+        TO[i].t++;
+      }
+      break;
+    case PH_RESULTS: results(size); break;
+    default: break;
+  }
+  cw_r2d_end();
+}
+
+void hud_draw_page(int index, cw_vec2 cv) {
+  float size = cv.y * 0.032f;
+  if (index == 0) {
+    text("How to play", cv.x * 0.5f, cv.y * 0.1f, size * 2, cw_rgba(1, 0.9f, 0.5f, 1), CW_ALIGN_CENTER);
+    static const char *const L[] = {
+      "Race your sled down the hill to the finish arch!",
+      "{steer_left|steer_right} steer       {tuck} hold to tuck and go faster",
+      "Off a jump: {spin} spin   {flip} flip   {grab} grab",
+      "Land your tricks for a burst of speed.",
+      "Grab presents and ride through candy-cane gates to go faster.",
+      "Bump a snowman and you slow down: steer round it!",
+      "Let go of the stick and the sled steers itself.",
+    };
+    for (int k = 0; k < 7; k++) cw_prompt_text(F, L[k], -1, cw_v2(cv.x * 0.5f, cv.y * (0.24f + k * 0.085f)), size * 1.1f, (cw_color){ 0 }, CW_ALIGN_CENTER);
+  } else {
+    text("Credits", cv.x * 0.5f, cv.y * 0.1f, size * 2, cw_rgba(1, 0.9f, 0.5f, 1), CW_ALIGN_CENTER);
+    static const char *const L[] = {
+      "Made with cartwheel-engine.",
+      "Kids, sleds, snowmen, presents and music made in code for this game.",
+      "Fir trees: EZ-Tree by Daniel Greenheck (MIT), textures CC0 (ambientCG, Poly Haven).",
+      "Snow textures: ambientCG and Poly Haven (CC0).",
+    };
+    for (int k = 0; k < 4; k++) text(L[k], cv.x * 0.5f, cv.y * (0.26f + k * 0.09f), size * 1.0f, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
+  }
+}

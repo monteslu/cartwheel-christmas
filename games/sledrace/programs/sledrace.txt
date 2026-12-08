@@ -1,0 +1,24 @@
+# r187 program states sledrace_auto draws (cmake/programs.cmake, tools/programs.mjs)
+# extend: ../shaders/snowcap.mjs
+# extend: ../shaders/sparkle.mjs
+# surveyed (tools/programs.mjs): 18 state(s) the runs drew
+depth+skin+xcsm_plain
+depth+xcsm_plain
+depth+instbig+xcsm_plain
+standard+map+rep+nmap+ao+rmap+mmap+senv+l0001+xcsm_plain
+standard+map+vcol+rep+nmap+senv+l0001+xcsm_plain
+physical+map+rep+nmap+ao+rmap+mmap+skin+senv+sheen+l0001+xcsm_plain
+standard+map+rep+instbig+senv+atest+ds+l0001+xcsm_plain
+standard+map+rep+instbig+senv+l0001+xcsm_plain
+depth+skin+xcsm
+depth+skin+xcsm_skinshade
+depth+xcsm
+depth+instbig+xcsm
+standard+map+rep+nmap+ao+rmap+mmap+senv+l0001+xcsm
+standard+map+vcol+rep+nmap+senv+l0001+xcsm
+physical+map+rep+nmap+ao+rmap+mmap+skin+senv+sheen+l0001+xcsm
+physical+map+rep+nmap+ao+rmap+mmap+skin+senv+sheen+l0001+xcsm_skinshade
+standard+map+rep+instbig+senv+atest+ds+l0001+xcsm
+standard+map+rep+instbig+senv+l0001+xcsm
+# closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
+physical+map+rep+nmap+ao+rmap+mmap+skin+senv+sheen+l0001+xcsm_plain_skinshade

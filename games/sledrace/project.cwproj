@@ -1,0 +1,16 @@
+# sledrace: the input map and the render size (cartwheel/project.h). Pads only: every host maps the keyboard to pad 0.
+name = Sled Dash
+app = sledrace
+main_scene = main.cwscene
+app_id = org.cartwheel.sledrace
+# steer on the stick and the d-pad; tuck held for speed; three tricks in the air on the other face buttons
+input.steer_left = pad:left, axis:lx-@0.15
+input.steer_right = pad:right, axis:lx+@0.15
+input.tuck = pad:south, axis:rt+@0.4
+input.spin = pad:west
+input.flip = pad:north
+input.grab = pad:east, pad:rshoulder
+render.width = 1920
+render.height = 1080
+render.msaa = 4
+render.vsync = true

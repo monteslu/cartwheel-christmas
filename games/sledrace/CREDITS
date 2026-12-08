@@ -1,0 +1,20 @@
+sledrace
+
+Code, hills, kids, sleds, snowmen, presents, gates, cabins, lanterns, arches, the podium and every sound and piece of
+music: made by this game's own code and tools (games/sledrace/tools/), MIT like the rest of this repository.
+
+Kids: tools/chars/ is the character generator of the even-more-cartwheel-examples skate game (MIT, same author),
+with this game's own kids in tools/chars/make-kids.mjs.
+
+Music and sound synthesis: tools/audio/audiolib.mjs and musiclib.mjs, from the cartwheel-examples racer game (MIT,
+same author). Every piece is composed for this game in tools/make-audio.mjs.
+
+Fir trees (assets/models/trees/fir.glb): generated with EZ-Tree by Daniel Greenheck (MIT, program output), with CC0
+textures from ambientCG (Bark004) and Poly Haven (Fir Tree 01 twigs), as prepared for the cartwheel-examples racer
+game. Licence and attribution: assets/models/trees/licenses/fir.txt.
+
+Snow textures (assets/textures/snow_*, drift_*, packed_*): ambientCG Snow010A, Snow008A, Snow006 and Poly Haven
+snow_02, CC0 1.0 (https://docs.ambientcg.com/license/, https://polyhaven.com/license), as graded for the
+cartwheel-examples racer game.
+
+Fonts and button prompts: cartwheel-engine's own.

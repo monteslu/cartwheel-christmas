@@ -1,0 +1,62 @@
+[scene format=1]
+
+[node name="Level" type="Node3D"]
+
+[node name="Sky" parent="." type="ProceduralSky"]
+sun = "../Sun"
+time_of_day = 10.5
+latitude = 42
+declination = -20
+north = 200
+
+[node name="Sun" parent="." type="DirectionalLight3D"]
+shadow = true
+energy = 4.6
+shadow_size = 4096
+shadow_cascades = 3
+shadow_distance = 120
+shadow_bias = -0.0004
+shadow_normal_bias = 0.05
+cascade_fade = true
+
+[node name="Env" parent="." type="WorldEnvironment"]
+ambient_energy = 0
+hemi_energy = 0
+
+[node name="Fog" parent="." type="HeightFog"]
+density = 0.0016
+height_falloff = 0.02
+base_height = -200
+use_sky_color = true
+sky_distance = 700
+
+[node name="Post" parent="." type="PostProcess"]
+tonemap = AGX
+bloom = true
+bloom_intensity = 0.06
+bloom_threshold = 1.1
+bloom_knee = 0.5
+aa = SMAA
+vignette = true
+vignette_intensity = 0.15
+
+[node name="Camera1" parent="." type="Camera3D"]
+current = true
+fov = 60
+near = 0.25
+far = 1600
+
+[node name="Camera2" parent="." type="Camera3D"]
+fov = 60
+near = 0.25
+far = 1600
+
+[node name="Camera3" parent="." type="Camera3D"]
+fov = 60
+near = 0.25
+far = 1600
+
+[node name="Camera4" parent="." type="Camera3D"]
+fov = 60
+near = 0.25
+far = 1600
