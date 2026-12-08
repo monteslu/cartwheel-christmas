@@ -84,16 +84,36 @@ static int person_share(sl_world *w, int street, int as_cpu, int *lit) {
   *lit += w->lit;
   return mine;
 }
-/* the most two sleighs' boxes overlap (m2), each box less the slack keep_apart leaves at its edges (5%) */
+/* the most two whole drawn sleighs (reindeer and all) overlap on screen (m2), the room kept between them included */
 static float worst_overlap(const sl_world *w) {
   float worst = 0;
   for (int p = 0; p < w->players; p++)
     for (int q = p + 1; q < w->players; q++) {
       const sl_sleigh *a = &w->sleighs[p], *b = &w->sleighs[q];
-      float ox = fminf(a->sx, b->sx) + SL_BOX_X1 - (fmaxf(a->sx, b->sx) + SL_BOX_X0) - 0.1f * (SL_BOX_X1 - SL_BOX_X0), oy = fminf(a->sy, b->sy) + SL_BOX_Y1 - (fmaxf(a->sy, b->sy) + SL_BOX_Y0) - 0.1f * (SL_BOX_Y1 - SL_BOX_Y0);
-      if (ox > 0 && oy > 0 && ox * oy > worst) worst = ox * oy;
+      float ox = SL_DRAW_X1 - SL_DRAW_X0 + SL_APART_X - fabsf(a->sx - b->sx), oy = SL_DRAW_Y1 - SL_DRAW_Y0 + SL_APART_Y - fabsf(a->sy - b->sy);
+      if (ox > 1e-3f && oy > 1e-3f && ox * oy > worst) worst = ox * oy;
     }
   return worst;
+}
+/* four seats pressing the pad at random (each holds a direction for a while, as a child does, often straight into
+ * another sleigh): the ticks on which two drawn sleighs overlap */
+static int random_flock(sl_world *w, uint32_t seed, int ticks) {
+  sl_start(w, 3, 4, seed, 0, 2);
+  uint32_t r = seed * 2654435761u + 1;
+  sl_input in[SL_MAXP] = { 0 };
+  int bad = 0;
+  for (int t = 0; t < ticks; t++) {
+    for (int p = 0; p < 4; p++)
+      if (t % (20 + p * 7) == 0) {
+        r ^= r << 13, r ^= r >> 17, r ^= r << 5;
+        in[p].mx = (float)((int)(r % 3) - 1), in[p].my = (float)((int)((r >> 4) % 3) - 1);
+        /* now and then everyone heads for the same spot */
+        if ((r >> 8) % 4 == 0) in[p].mx = w->sleighs[p].sx > -3 ? -1.0f : 1.0f, in[p].my = w->sleighs[p].sy > 12 ? -1.0f : 1.0f;
+      }
+    sl_tick(w, in);
+    if (worst_overlap(w) > 0) bad++;
+  }
+  return bad;
 }
 
 int main(void) {
@@ -203,8 +223,23 @@ int main(void) {
   for (int t = 0; t < 240; t++) { sl_input in[SL_MAXP] = { 0 }; sl_tick(&W, in); }
   float after = worst_overlap(&W);
   printf("four sleighs on one spot: overlap %.2f m2, after 4 s %.2f m2\n", before, after);
-  CHECK(after < 0.3f, "sleighs on one spot ease apart (%.2f m2 still overlapping)", after);
+  CHECK(after == 0, "sleighs on one spot come apart (%.2f m2 still overlapping)", after);
   CONTROL(before >= 0.3f, "sleighs on one spot overlap before they move");
+  /* the band holds four: two rows of two, none covering another, all in the band */
+  float lo_y = 1e9f, hi_y = -1e9f;
+  for (int p = 0; p < 4; p++) lo_y = fminf(lo_y, W.sleighs[p].sy), hi_y = fmaxf(hi_y, W.sleighs[p].sy);
+  CHECK(lo_y >= SL_Y_MIN && hi_y <= SL_Y_MAX, "sleighs left the band: %.2f to %.2f", lo_y, hi_y);
+  /* four children steering at random, into each other: no two sleighs ever cover one another */
+  int rbad = 0, rticks = 0;
+  for (uint32_t seed = 1; seed <= 6; seed++) rbad += random_flock(&W, seed, 3600), rticks += 3600;
+  printf("four random seats: sleighs overlap on %d of %d ticks\n", rbad, rticks);
+  CHECK(rbad == 0, "four random seats: sleighs overlap on %d of %d ticks", rbad, rticks);
+  sl_apart_soft_only = 1;
+  int soft = 0;
+  for (uint32_t seed = 1; seed <= 6; seed++) soft += random_flock(&W, seed, 3600);
+  sl_apart_soft_only = 0;
+  printf("the same with easing alone: overlap on %d ticks\n", soft);
+  CONTROL(soft > 0, "easing alone lets random seats cover one another");
   /* and four helpers over a whole busy street stay out of each other's way: overlap on few ticks */
   sl_start(&W, 3, 4, 13, 0, 2);
   for (int p = 0; p < 4; p++) W.sleighs[p].cpu = 1, W.sleighs[p].cpu_level = p % 3;
@@ -214,10 +249,10 @@ int main(void) {
     for (int p = 0; p < 4; p++) in[p] = sl_cpu(&W, p);
     sl_tick(&W, in);
     ticks++;
-    if (worst_overlap(&W) > 1.0f) busy++;
+    if (worst_overlap(&W) > 0) busy++;
   }
   printf("four helpers over the busiest street: sleighs overlap on %d of %d ticks\n", busy, ticks);
-  CHECK(busy * 20 < ticks, "four helpers overlap on %d of %d ticks (more than 5%%)", busy, ticks);
+  CHECK(busy == 0, "four helpers overlap on %d of %d ticks", busy, ticks);
 
   printf("%s: %d failures, %d controls caught\n", fails ? "FAIL" : "ok", fails, controls);
   return fails ? 1 : 0;

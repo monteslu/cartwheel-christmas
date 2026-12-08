@@ -156,8 +156,8 @@ void sl_start(sl_world *w, int street, int players, uint32_t seed, int friendly,
     sl_sleigh *s = &w->sleighs[p];
     s->active = 1;
     /* two columns and two rows, so no sleigh starts on another (the sleighs are big) */
-    s->sx = players == 1 ? -6.0f : -10.5f + 9.0f * (float)(p % 2) + 2.5f * (float)(p / 2);
-    s->sy = players == 1 ? 12.5f : p / 2 ? 10.6f : 14.2f;
+    s->sx = players == 1 ? -6.0f : -12.0f + 10.0f * (float)(p % 2) + 2.5f * (float)(p / 2);
+    s->sy = players == 1 ? 12.5f : p / 2 ? SL_Y_MIN : SL_Y_MAX;
     s->target = -1;
   }
 }
@@ -458,32 +458,50 @@ static void move_sleigh(sl_world *w, int p, const sl_input *in) {
   }
 }
 
-/* Sleighs never crash into each other, but two never sit one on top of the other either: where two boxes overlap,
- * both ease apart, up and down when they are side by side, back and forth when one is above the other. */
-static void keep_apart(sl_world *w) {
-  const float sx = (SL_BOX_X1 - SL_BOX_X0) * 0.05f, sy = (SL_BOX_Y1 - SL_BOX_Y0) * 0.05f; /* a little slack at the edges */
+/* Sleighs never crash into each other and never cover one another on screen: where two whole drawn sleighs (reindeer
+ * and all, SL_DRAW_*) come closer than SL_APART_*, both ease apart, up and down when they are side by side, back and
+ * forth when one is above the other, and whatever is left after the easing is pushed apart at once. The band is tall
+ * enough for one sleigh over another and wide enough for two side by side, so four always fit. */
+int sl_apart_soft_only; /* the rules test's control: the old soft easing alone */
+static int push_apart(sl_world *w, float k, bool sideways) {
+  int moved = 0;
+  const float W_ = SL_DRAW_X1 - SL_DRAW_X0 + SL_APART_X, H_ = SL_DRAW_Y1 - SL_DRAW_Y0 + SL_APART_Y;
   for (int p = 0; p < w->players; p++)
     for (int q = p + 1; q < w->players; q++) {
       sl_sleigh *a = &w->sleighs[p], *b = &w->sleighs[q];
       if (!a->active || !b->active) continue;
-      float ox = fminf(a->sx, b->sx) + SL_BOX_X1 - (fmaxf(a->sx, b->sx) + SL_BOX_X0) - 2 * sx;
-      float oy = fminf(a->sy, b->sy) + SL_BOX_Y1 - (fmaxf(a->sy, b->sy) + SL_BOX_Y0) - 2 * sy;
-      if (ox <= 0 || oy <= 0) continue;
-      /* the cheaper way apart for the box's shape, unless the band's edge holds one of them */
-      bool up_a = a->sy > b->sy || (a->sy == b->sy && p < q);
-      const sl_sleigh *hi = up_a ? a : b, *lo = up_a ? b : a;
-      bool hi_top = hi->sy >= SL_Y_MAX - 0.01f, lo_bottom = lo->sy <= SL_Y_MIN + 0.01f;
-      bool vertical = oy / (SL_BOX_Y1 - SL_BOX_Y0) <= 1.1f * ox / (SL_BOX_X1 - SL_BOX_X0);
-      if (vertical && !(hi_top && lo_bottom)) {
-        /* the one the band's edge holds stays, the other takes the whole step */
-        float d = fminf(oy, 1.0f) * 0.14f * (hi_top || lo_bottom ? 2.0f : 1.0f), up = up_a ? 1.0f : -1.0f;
-        a->sy = clampf(a->sy + up * d, SL_Y_MIN, SL_Y_MAX), b->sy = clampf(b->sy - up * d, SL_Y_MIN, SL_Y_MAX);
-      }
-      if (!vertical || hi_top || lo_bottom) {
-        float d = fminf(ox, 2.0f) * 0.1f, ahead = a->sx > b->sx || (a->sx == b->sx && p < q) ? 1.0f : -1.0f;
-        a->sx = clampf(a->sx + ahead * d, SL_X_MIN, SL_X_MAX), b->sx = clampf(b->sx - ahead * d, SL_X_MIN, SL_X_MAX);
+      float ox = W_ - fabsf(a->sx - b->sx), oy = H_ - fabsf(a->sy - b->sy);
+      if (ox <= 5e-4f || oy <= 5e-4f) continue; /* (a hair of rounding is no overlap) */
+      bool a_up = a->sy > b->sy || (a->sy == b->sy && p < q), a_ahead = a->sx > b->sx || (a->sx == b->sx && p < q);
+      sl_sleigh *hi = a_up ? a : b, *lo = a_up ? b : a, *fr = a_ahead ? a : b, *bk = a_ahead ? b : a;
+      /* how far each way can go before the band's edge holds it */
+      float room_y = (SL_Y_MAX - hi->sy) + (lo->sy - SL_Y_MIN), room_x = (SL_X_MAX - fr->sx) + (bk->sx - SL_X_MIN);
+      bool can_y = room_y >= oy - 1e-4f, can_x = room_x >= ox - 1e-4f;
+      /* the shorter way apart for the sleigh's shape (it is twice as long as it is tall), of the ways there is room for;
+       * a crowd the first passes could not settle (three stacked where two rows fit) spreads sideways */
+      bool vertical = can_y && (!can_x || (!sideways && oy / H_ <= ox / W_));
+      if (!can_y && !can_x) vertical = room_y / oy > room_x / ox;
+      float d = fminf((vertical ? oy : ox) * k + 1e-3f, vertical ? room_y : room_x);
+      moved++;
+      if (vertical) {
+        float up = fminf(d * 0.5f, SL_Y_MAX - hi->sy), down = fminf(d - up, lo->sy - SL_Y_MIN);
+        up = fminf(d - down, SL_Y_MAX - hi->sy);
+        hi->sy += up, lo->sy -= down;
+        if (k >= 1) hi->vy = fmaxf(hi->vy, 0), lo->vy = fminf(lo->vy, 0);
+      } else {
+        float ahead = fminf(d * 0.5f, SL_X_MAX - fr->sx), back = fminf(d - ahead, bk->sx - SL_X_MIN);
+        ahead = fminf(d - back, SL_X_MAX - fr->sx);
+        fr->sx += ahead, bk->sx -= back;
+        if (k >= 1) fr->vx = fmaxf(fr->vx, 0), bk->vx = fminf(bk->vx, 0);
       }
     }
+  return moved;
+}
+static void keep_apart(sl_world *w) {
+  push_apart(w, 0.14f, false);
+  if (sl_apart_soft_only) return;
+  for (int pass = 0; pass < 32; pass++)
+    if (!push_apart(w, 1.0f, pass >= 16)) break;
 }
 
 void sl_tick(sl_world *w, const sl_input *in) {
@@ -574,7 +592,7 @@ sl_input sl_cpu(sl_world *w, int p) {
     }
   }
   /* each helper keeps its own height, so a team of them spreads over the sky instead of piling up */
-  float want_y = ((p + p / 2) % 2) ? SL_Y_MIN + 0.3f : SL_Y_MAX - 0.3f; /* two rows: four big sleighs fit the band */
+  float want_y = ((p + p / 2) % 2) ? SL_Y_MIN + 0.02f : SL_Y_MAX - 0.02f; /* two rows: four big sleighs fit the band */
   if (mop) {
     /* beside people: the edge of the band away from the nearest person, so they fly past it freely */
     float best = 1e9f, py = SL_Y_MIN;
@@ -583,7 +601,7 @@ sl_input sl_cpu(sl_world *w, int p) {
       if (q == p || o->cpu || !o->active) continue;
       if (fabsf(o->sx - s->sx) < best) best = fabsf(o->sx - s->sx), py = o->sy;
     }
-    want_y = py > (SL_Y_MIN + SL_Y_MAX) * 0.5f ? SL_Y_MIN + 0.3f : SL_Y_MAX - 0.3f;
+    want_y = py > (SL_Y_MIN + SL_Y_MAX) * 0.5f ? SL_Y_MIN + 0.02f : SL_Y_MAX - 0.02f;
   }
   /* keep away from geese, clouds and the tall trees ahead */
   float bx0 = wx + SL_BOX_X0, bx1 = wx + SL_BOX_X1;
@@ -602,7 +620,7 @@ sl_input sl_cpu(sl_world *w, int p) {
     if (t->kind != TREE_PINE && t->x > bx0 - 3 && t->x < bx1 + 8)
       want_y = fmaxf(want_y, t->top_y + (t->kind == TREE_BIG && !t->lit && p == 0 ? -1.0f : 0.6f + 0.8f * (float)(p % 4)));
   }
-  want_y = clampf(want_y, SL_Y_MIN + 0.3f, SL_Y_MAX - 0.3f);
+  want_y = clampf(want_y, SL_Y_MIN + 0.02f, SL_Y_MAX - 0.02f);
   in.my = clampf((want_y - s->sy) * 0.6f, -1, 1);
   if (s->target >= 0) {
     const sl_house *h = &w->houses[s->target];
@@ -628,7 +646,7 @@ sl_input sl_cpu(sl_world *w, int p) {
     const sl_sleigh *o = &w->sleighs[q];
     if (q == p || !o->active) continue;
     float dx = o->sx - s->sx, dy = o->sy - s->sy;
-    if (fabsf(dy) > (SL_BOX_Y1 - SL_BOX_Y0) * 0.95f || fabsf(dx) > (SL_BOX_X1 - SL_BOX_X0) * 1.08f) continue;
+    if (fabsf(dy) > SL_DRAW_Y1 - SL_DRAW_Y0 + SL_APART_Y || fabsf(dx) > SL_DRAW_X1 - SL_DRAW_X0 + SL_APART_X + 1.0f) continue;
     if (dx * in.mx > 0) in.mx = 0;
     in.my = (dy > 0 || (dy == 0 && p > q)) ? -1.0f : 1.0f;
   }
