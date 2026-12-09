@@ -477,8 +477,10 @@ void pieces_draw(const sim_game *g, float alpha, float dt) {
           (t3_vec3){ x1 - x0 + 0.02f, PIECE[PK_WALL].hh * 2, 1 });
     }
   }
-  /* the ghost and the drop line of each person's piece */
-  if (g->state == R_PLAY)
+  /* the ghost and the drop line of each person's piece (not in the art's clean frames, GB_NO_HUD) */
+  static int no_hud = -1;
+  if (no_hud < 0) { const char *e = cw_test_env("GB_NO_HUD"); no_hud = e && atoi(e) ? 1 : 0; }
+  if (g->state == R_PLAY && !no_hud)
     for (int s = 0; s < g->seats; s++) {
       const sim_seat *st = &g->s[s];
       if (!st->human || st->piece < 0) continue;

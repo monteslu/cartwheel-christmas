@@ -143,6 +143,42 @@ the v0.6.0 cart, every text at 4.5:1 against what it sits on, and no "no program
 player's whole path).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
+### Gingerbread Builders (`gingerbread`)
+
+![Gingerbread Builders: four elf bakers stacking gingerbread houses on the kitchen counter](docs/screenshots/gingerbread.jpg)
+
+Build a gingerbread house in a cosy kitchen at night. Gingerbread pieces drop from above one at a time (walls with
+glowing candy-glass windows, long floors, shingled roofs, bricks, gumdrops, peppermints, candy canes and piping bags
+of icing): steer each one as it falls, turn it, drop it fast, and stack a house on your cake board before the pieces
+run out. Everything that lands is real physics: a tall tower sways, a peppermint rolls, a crooked roof slides off and
+crumbles on the counter. Press ice and the whole house sets with royal icing so it holds together. When the pieces are
+gone the elf judges come out and hold up their cards: stars for a tall house, for candy, and for style (a roof on top,
+walls that stand up, few pieces dropped).
+
+- One to four players on one screen. Contest: a board each, computer elves (Gentle, Normal, Clever) on every other
+  board, most stars over three rounds wins. Together: one wide board for everyone, a computer helper for one player.
+- Three rounds that get harder: faster pieces, candy canes, higher targets, and in round three the stand mixer on
+  the counter rattles the boards (it hums and wobbles first, so nobody is caught out).
+- Help for little ones: a see-through piece shows where yours will land, and a gold twinkle shows a good spot
+  (always in round one; Builder help in Settings keeps it on). Dotted lines behind each house show the height for one,
+  two and three stars.
+- Everyone gets an award on the cake podium at the end: Star Baker, Tallest House, Sweetest House, Tidy Baker, Icing
+  Champ, Busy Baker or Great Baker.
+- Controls: stick or d-pad to move the piece, the side face buttons (or the shoulders) to turn it, the bottom face
+  button (or down) to drop it fast, the top face button to ice the house.
+
+![The elf judges hold up their cards](docs/screenshots/gingerbread-2.jpg)
+![Together: one big house for everyone](docs/screenshots/gingerbread-3.jpg)
+
+Tests: `node tests/gingerbread-rules.mjs` (the physics, the judges, the computer elves, determinism, headless),
+`node tests/gate.mjs --gates-file gingerbread-gates.json` (whole computer-played games on one and four players, a
+Together round, an idle seat, a newcomer from cues alone, the wobble moment as a frame burst, flashes, contrast,
+grounding, no program missing on any preset and nothing built on the GPU in play, GL and WebGPU).
+Music (public-domain carols in our own arrangements) and sounds: `games/gingerbread/tools/make-audio.mjs`; launcher art:
+`games/gingerbread/tools/make-art.sh`.
+
+Codename `gingerbread` (`games/gingerbread`); credits in [games/gingerbread/CREDITS](games/gingerbread/CREDITS).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Each game's `CREDITS` lists the licences of its assets.

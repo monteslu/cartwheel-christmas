@@ -86,9 +86,16 @@ static void quad(gb *b, float x0, float y0, float z0, float x1, float y1, float 
 }
 
 /* the grounding gate's note of a prop: where its foot is and the surface it stands on */
+static float gaps[64];
+static int ngaps;
+static void count_floating(void) {
+  g_props_floating = 0;
+  for (int i = 0; i < ngaps; i++) g_props_floating += fabsf(gaps[i] + lift) > 0.01f;
+}
 static void ground(float foot, float surface) {
   g_props_placed++;
-  if (fabsf(foot + lift - surface) > 0.01f) g_props_floating++; /* (GB_LIFT lifts every prop: the kitchen node rises by lift) */
+  if (ngaps < 64) gaps[ngaps++] = foot - surface;
+  count_floating();
 }
 static cw_node gltf_prop(cw_node parent, const char *name, cw_res res, t3_vec3 at, float yaw, float scale) {
   cw_node n = cw_node_new("Node3D", name);
@@ -578,6 +585,13 @@ void world_boards(const sim_game *g) {
 
 static float t_now, bulb_phase;
 void world_tick(const sim_game *g, float dt) {
+  /* GB_LIFT (the grounding gate's control) arrives with frame 2, after the kitchen is built: every prop lifted then */
+  static bool lift_read;
+  if (!lift_read && cw_frame_index() >= 3) {
+    const char *l = cw_test_env("GB_LIFT");
+    lift_read = true;
+    if (l && atoi(l)) lift = 0.2f, cw_node3d_set_position(props, (t3_vec3){ 0, lift, 0 }), count_floating();
+  }
   t_now += dt;
   if (g->boards != layout_boards || g->mode != layout_mode || g->b[0].half_w != layout_half) world_boards(g);
   /* the boards follow the mixer's rattle */

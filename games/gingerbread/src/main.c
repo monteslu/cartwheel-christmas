@@ -231,6 +231,8 @@ static void tick_mode(void) {
 static void tick_intro(void) {
   GS.t++;
   elves_tick(&GS.g, TICK);
+  /* GB_STAGE (the art script): a staged board in place of the round, e.g. GB_STAGE=house */
+  { const char *st = ENV("GB_STAGE"); if (st && *st && GS.t == 2) { extern void stage_named(const char *kind); stage_named(st); return; } }
   bool go = GS.t > 150 || (GS.t > 40 && any_pressed(a_accept));
   if (go) begin_round();
 }
@@ -370,6 +372,7 @@ static void tick_judge(void) {
         for (int s = 0; s < GS.players; s++) if (GS.stars[s] > sv->best_stars) sv->best_stars = GS.stars[s];
         cw_shell_save_commit();
         audio_music(MUS_RESULTS);
+        audio_play(SND_FANFARE, 0.8f, 1), audio_play(SND_CHEER, 0.7f, 1);
       }
     }
   }
@@ -397,7 +400,9 @@ static void tick_results(void) {
 }
 
 static void publish(void) {
-  const sim_game *g = attract_on && (GS.ph == PH_ATTRACT || GS.ph == PH_MODE) ? &attract : &GS.g;
+  /* the game in hand, or the last one played (a test reads a finished game behind the title); the title's own
+   * round only before any game */
+  const sim_game *g = GS.g.boards ? &GS.g : &attract;
   d_phase = GS.ph, d_state = g->state, d_round = GS.round, d_players = GS.players, d_mode = GS.mode, d_t = GS.t;
   d_judge = GS.judge_board, d_boards = g->boards, d_seats = g->seats, d_hash = g->hash, d_time_left = g->time_left, d_mixer = g->mixer_on;
   d_pick = GS.pick;
@@ -493,8 +498,14 @@ static void cmd_cam(int argc, const char **argv, cw_reply *r) {
 extern int sim_test_place(sim_game *g, int b, int kind, float x, float y, float a);
 extern int sim_test_ice(sim_game *g, int b);
 
+void stage_run(int argc, const char **argv);
 static void cmd_stage(int argc, const char **argv, cw_reply *r) {
-  if (argc < 2) { cw_reply_error(r, "stage roof <x> <tilt> | stage tower <iced>"); return; }
+  if (argc < 2) { cw_reply_error(r, "stage roof <x> <tilt> | stage tower <iced> | stage house"); return; }
+  stage_run(argc, argv);
+  cw_reply_printf(r, "{\"stage\":\"%s\"}", argv[1]);
+}
+void stage_run(int argc, const char **argv) {
+  if (argc < 2) return;
   bool tower = !strcmp(argv[1], "tower");
   attract_on = false;
   GS.mode = MODE_CONTEST, GS.round = tower ? 2 : 0;
@@ -504,6 +515,20 @@ static void cmd_stage(int argc, const char **argv, cw_reply *r) {
     for (int k = 0; k < 3; k++) sim_test_place(&GS.g, 0, PK_WALL, 0.03f * (float)k, 0.62f + 1.245f * (float)k, 0);
     stage_ice_at = argc > 2 && atoi(argv[2]) ? (int)GS.g.ticks + 60 : -1;
     GS.g.mixer_next = 2.0f;
+  } else if (!strcmp(argv[1], "house")) {
+    /* the launcher art's house: two storeys, a roof, candy on the floors and the eaves */
+    float y = 0;
+    for (int st = 0; st < 2; st++) {
+      sim_test_place(&GS.g, 0, PK_WALL, -0.9f, y + 0.62f, 0), sim_test_place(&GS.g, 0, PK_WALL, 0.9f, y + 0.62f, 0);
+      sim_test_place(&GS.g, 0, PK_SLAB, 0, y + 1.24f + 0.135f, 0);
+      y += 1.5f;
+    }
+    sim_test_place(&GS.g, 0, PK_ROOF, 0, y + 0.34f, 0);
+    sim_test_place(&GS.g, 0, PK_GUMDROP, -0.35f, 1.5f + 0.1f, 0), sim_test_place(&GS.g, 0, PK_MINT, 0.3f, 1.5f + 0.21f, 0);
+    sim_test_place(&GS.g, 0, PK_GUMDROP, 1.0f, 3.0f + 0.1f, 0), sim_test_place(&GS.g, 0, PK_GUMDROP, -1.0f, 3.0f + 0.1f, 0);
+    sim_test_place(&GS.g, 0, PK_CANE, -1.35f, 0.5f, 0), sim_test_place(&GS.g, 0, PK_GUMDROP, 1.25f, 0.1f, 0);
+    stage_ice_at = (int)GS.g.ticks + 30;
+    GS.g.seats = 1, GS.g.stay = true, GS.g.s[0].left = 0, GS.g.s[0].human = false; /* its baker beside it */
   } else {
     float x = argc > 2 ? (float)atof(argv[2]) : 0, a = argc > 3 ? (float)atof(argv[3]) : 0;
     sim_test_place(&GS.g, 0, PK_WALL, -0.9f, 0.62f, 0);
@@ -517,7 +542,6 @@ static void cmd_stage(int argc, const char **argv, cw_reply *r) {
   pieces_clear();
   view_tick(&GS.g, 0, true);
   GS.ph = PH_PLAY, GS.t = 0;
-  cw_reply_printf(r, "{\"stage\":\"%s\"}", argv[1]);
 }
 
 static void cmd_status(int argc, const char **argv, cw_reply *r) {
@@ -622,4 +646,10 @@ cw_app_desc cw_main(int argc, char **argv) {
   app.save = cw_shell_save_region();
   app.save_size = cw_shell_save_region_size();
   return cw_scene_app("main.cwscene", &app);
+}
+
+/* the art script's stage, by name (GB_STAGE) */
+void stage_named(const char *kind) {
+  const char *argv[2] = { "stage", kind };
+  stage_run(2, argv);
 }

@@ -67,7 +67,7 @@ void audio_events(const sim_game *g) {
     if (e & EV_ICED) play_pan(SND_ICE, 0.8f * k, 1, pan);
     if (e & EV_ICING_GOT) play_pan(SND_GOT_ICING, 0.8f * k, 1, pan);
     if (e & EV_CANDY) play_pan(SND_CANDY, 0.7f * k, 1 + 0.04f * (float)(st->candy_placed % 5), pan);
-    if (e & EV_ROOF) play_pan(SND_ROOF, 0.8f * k, 1, pan);
+    if (e & EV_ROOF) play_pan(SND_ROOF, 0.8f * k, 1, pan), play_pan(SND_CHEER, 0.5f * k, 1.1f, pan);
     if ((e & EV_SPAWN) && person) play_pan(SND_WHOOSH, 0.25f, 1, pan);
   }
   for (int b = 0; b < g->boards; b++)

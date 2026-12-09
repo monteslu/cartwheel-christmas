@@ -129,6 +129,7 @@ typedef struct {
   float mixer_t, mixer_next;
   int mixer_on;                /* 0 still, 1 warning, 2 shaking */
   uint32_t hash, ticks;
+  bool stay;                   /* the art's stage: an empty tray never ends the round */
   bool hold_idle;              /* the idle-seat check's control: a person's piece waits in the air until they touch the pad */
 } sim_game;
 

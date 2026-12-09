@@ -286,7 +286,7 @@ static void play_hud(const sim_game *g, float size) {
   cw_vec2 front = cw_v2(0, cv.y * 0.85f);
   project((t3_vec3){ 0, 0, 1.9f }, &front);
   float fy = front.y + size * 0.5f;
-  {
+  if (g->time_left < 1000) { /* (the wobble gate's stage has no clock) */
     char t[16];
     int sec = (int)ceilf(g->time_left);
     snprintf(t, sizeof t, "%d:%02d", sec / 60, sec % 60);
@@ -423,6 +423,13 @@ static void judging(float size) {
     float appear = fminf(1, fmaxf(0, (t - 0.5f - 0.35f * (float)k) / 0.3f));
     if (appear <= 0) continue;
     float s = size * 1.35f;
+    /* the card itself, big enough to read from the sofa: cream in a gold frame, held up where the judge holds it */
+    float cw = s * 3.1f, ch = s * 2.5f, gy = p.y - s * 0.2f;
+    float pop = smooth01(appear) * (1 + 0.08f * sinf(fminf(1, appear) * 3.14159f));
+    cw *= pop, ch *= pop;
+    cw_r2d_round_rect((cw_rect){ p.x - cw * 0.5f - s * 0.12f, gy - ch * 0.5f - s * 0.12f, cw + s * 0.24f, ch + s * 0.24f }, s * 0.3f, 12, cw_rgba(0.85f, 0.62f, 0.2f, 1));
+    cw_r2d_round_rect((cw_rect){ p.x - cw * 0.5f, gy - ch * 0.5f, cw, ch }, s * 0.25f, 12, cw_rgba(1.0f, 0.96f, 0.88f, 1));
+    if (appear < 0.6f) continue;
     if (k == 0) ruler_icon(p.x, p.y - s * 0.5f, s * 1.3f);
     else if (k == 1) gum_icon(p.x, p.y - s * 0.5f, s * 0.5f, 0xe8233a);
     else bow_icon(p.x, p.y - s * 0.5f, s * 1.1f);

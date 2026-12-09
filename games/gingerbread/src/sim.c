@@ -537,7 +537,7 @@ void sim_tick(sim_game *g, const sim_input in_people[SEATS]) {
     /* every tray empty and nothing in the air: the round is built */
     bool built = true;
     for (int s = 0; s < g->seats; s++) built = built && g->s[s].left == 0 && g->s[s].piece < 0;
-    if (built && g->seats > 0 && g->time > 1) g->time_left = 0;
+    if (built && g->seats > 0 && g->time > 1 && !g->stay) g->time_left = 0;
     if (g->time_left <= 0) {
       g->time_left = 0, g->state = R_SETTLE, g->settle_t = 0;
       /* hands off: the pieces still in the air go */
