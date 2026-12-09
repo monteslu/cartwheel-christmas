@@ -1,0 +1,31 @@
+ornaments (Twinkle Tree): credits and licences
+
+Code: this repository (MIT, see LICENSE). src/geo.c (the mesh builder) and src/tex.c (the painted floor, wall, window,
+rug and ceiling) are from this repository's elfbowl game (MIT, same author), src/geo.c itself from the pinball example
+(cartwheel examples, MIT, same author). src/flash.c and src/builds.c follow this repository's sledrace game.
+
+Models (assets/models/): the tree, its star and the six ornaments are sculpted from signed distance functions by
+tools/models/make-models.mjs in this repository, with the signed distance modeller and glTF writer of this
+repository's elfbowl game (tools/models/sdf.mjs, glb.mjs, MIT, same author). The elf, the presents, the garland and
+the wreath are elfbowl's own models (sculpted by its tools/elf/make-elf.mjs and make-props.mjs, MIT, same author),
+copied here. The tools simplify their meshes with meshoptimizer's simplifier (tools/models/meshopt_simplifier.module.js,
+MIT, copyright 2016-2026 Arseny Kapoulkine, https://github.com/zeux/meshoptimizer, as shipped with three.js), which runs
+only when the models are made. No third-party art is shipped.
+
+Music and sounds (assets/audio/): composed and synthesised by tools/make-audio.mjs in this repository, with the music
+and sound synthesis library of the cartwheel-examples racer game (tools/audio/audiolib.mjs and musiclib.mjs, MIT, same
+author, as this repository's sledrace game ships them). The tunes are traditional and in the public domain, arranged
+here: "O Christmas Tree" (O Tannenbaum, German folk melody, words by Ernst Anschuetz, 1824; public domain) for the
+title and play music, and "Joy to the World" (music as published by Lowell Mason, 1839; public domain) for the results.
+
+Fonts (assets/fonts/):
+  Titan One (Regular): the count in and the words that pop up.
+    Copyright (c) 2011, Rodrigo Fuenzalida, with Reserved Font Name Titan.
+    SIL Open Font License 1.1 (assets/fonts/TitanOne-OFL.txt).
+  Fredoka (Bold): the HUD, prompts and menus.
+    Copyright 2016 The Fredoka Project Authors.
+    SIL Open Font License 1.1 (assets/fonts/Fredoka-OFL.txt).
+
+Button prompts: cartwheel-engine's own.
+
+The launcher art (art/) is made from the game's own frames through romdev by tools/make-art.sh.

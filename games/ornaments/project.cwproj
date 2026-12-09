@@ -1,0 +1,15 @@
+# ornaments: the input map and the render size (cartwheel/project.h). Pads only: every host maps the keyboard to pad 0.
+name = Twinkle Tree
+app = ornaments
+main_scene = main.cwscene
+app_id = org.cartwheel.ornaments
+# the hook moves on the d-pad and the stick; the ornament drops on south (or down); west swaps it with the next one
+input.move_left = pad:left, axis:lx-@0.5
+input.move_right = pad:right, axis:lx+@0.5
+input.drop = pad:south
+input.drop_down = pad:down, axis:ly+@0.7
+input.swap = pad:west, pad:north
+render.width = 1920
+render.height = 1080
+render.msaa = 4
+render.vsync = true

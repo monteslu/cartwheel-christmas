@@ -1,0 +1,79 @@
+[scene format=1]
+
+; Twinkle Tree's room at night: the camera, the warm lamp light, the reflections in the ornaments and the post chain.
+; The room, the trees, the ornaments and the elves are built in code (src/scene.c, src/elves.c) under Level.
+[node name="Level" type="Node3D"]
+
+[node name="Camera" parent="." type="Camera3D"]
+current = true
+fov = 34
+near = 0.1
+far = 60
+
+; the lamp light of the room: warm, from high in front and to the left, its shadows soft
+[node name="Key" parent="." type="DirectionalLight3D"]
+rotation = vec3(-0.75, -0.42, 0)
+color = color(1.0, 0.86, 0.68, 1)
+energy = 2.2
+shadow = true
+shadow_size = 2048
+shadow_extent = 7
+shadow_far = 30
+shadow_bias = -0.0005
+shadow_normal_bias = 0.02
+
+[node name="Env" parent="." type="WorldEnvironment"]
+background = color(0.04, 0.025, 0.03, 1)
+ambient_color = color(1.0, 0.82, 0.66, 1)
+ambient_energy = 0.45
+sky_color = color(0.95, 0.82, 0.7, 1)
+ground_color = color(0.5, 0.3, 0.18, 1)
+hemi_energy = 0.75
+
+; the fire's glow from off to the left, and a cool spill from the windows
+[node name="Fire" parent="." type="OmniLight3D"]
+position = vec3(-6.5, 1.0, 3.5)
+color = color(1.0, 0.55, 0.25, 1)
+energy = 30
+range = 12
+
+[node name="WindowSpill" parent="." type="OmniLight3D"]
+position = vec3(0, 2.6, -1.4)
+color = color(0.55, 0.65, 1.0, 1)
+energy = 3
+range = 5
+
+; the room in the ornaments: a box-projected capture of the room in front of the trees
+[node name="Probe" parent="." type="ReflectionProbe3D"]
+position = vec3(0, 1.8, 2.5)
+size = vec3(18, 5.6, 9)
+origin_offset = vec3(0, 0, 0)
+box_projection = true
+blend_distance = 1
+ambient = false
+resolution = 256
+update_mode = EVERY_N_FRAMES
+update_every = 8
+near = 0.1
+far = 40
+
+[node name="Post" parent="." type="PostProcess"]
+msaa = 4
+tonemap = AGX
+exposure = 1.1
+bloom = true
+bloom_intensity = 0.09
+bloom_threshold = 1.4
+bloom_knee = 0.5
+ssao = true
+ssao_radius = 0.35
+ssao_intensity = 0.8
+vignette = true
+vignette_intensity = 0.28
+vignette_smoothness = 0.6
+glints = true
+glint_threshold = 9.0
+glint_intensity = 0.1
+glint_length = 0.025
+glint_points = 4
+glint_rotation = 0.785

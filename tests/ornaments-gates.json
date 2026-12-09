@@ -1,0 +1,80 @@
+[
+  {
+    "name": "ornaments-game-1p",
+    "app": "ornaments_auto",
+    "frames": 16000,
+    "env": { "ORN_PLAYERS": "1", "ORN_SEED": "1", "ORN_GAMES": "1", "CW_RUN_TIMEOUT_MS": "1200000" },
+    "controlEnv": { "ORN_PLAYERS": "1", "ORN_SEED": "1", "ORN_GAMES": "1", "ORN_IDLE": "1", "ORN_TREES": "1", "CW_RUN_TIMEOUT_MS": "1200000" },
+    "fields": ["orn.games_done", "orn.nights_done", "orn.hash", "orn.stars", "orn.trees", "orn.players"],
+    "expect": { "orn.games_done": 1, "orn.nights_done": 3, "orn.trees": 2, "orn.players": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "One person (the autopilot playing as a computer kid) and one computer kid play a whole game, three nights to the final awards, the same on every host. The control is one person on a tree alone who never touches the pad: no tree is ever lit, each night runs its four minutes, and the game is nowhere near its end in the frames given."
+  },
+  {
+    "name": "ornaments-game-4p",
+    "app": "ornaments_auto",
+    "frames": 16000,
+    "env": { "ORN_PLAYERS": "4", "ORN_SEED": "3", "ORN_GAMES": "1", "ORN_CPU": "2", "CW_RUN_TIMEOUT_MS": "1200000" },
+    "controlEnv": { "ORN_PLAYERS": "4", "ORN_SEED": "3", "ORN_GAMES": "1", "ORN_CPU": "2", "ORN_IDLE": "1", "CW_RUN_TIMEOUT_MS": "1200000" },
+    "fields": ["orn.games_done", "orn.nights_done", "orn.hash", "orn.stars", "orn.trees", "orn.players"],
+    "expect": { "orn.games_done": 1, "orn.nights_done": 3, "orn.trees": 4, "orn.players": 4 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "Four people (the autopilot) on four trees play a whole game to the final awards, every host the same. The control: the four never touch their pads, so no night ends before its four minutes and the game cannot end in the frames given."
+  },
+  {
+    "name": "ornaments-idle-seat",
+    "app": "ornaments_auto",
+    "frames": 6000,
+    "env": { "ORN_PLAYERS": "2", "ORN_TREES": "4", "ORN_IDLE": "1", "ORN_SEED": "5", "CW_RUN_TIMEOUT_MS": "900000" },
+    "controlEnv": { "ORN_PLAYERS": "2", "ORN_TREES": "2", "ORN_IDLE": "1", "ORN_SEED": "5", "CW_RUN_TIMEOUT_MS": "900000" },
+    "fields": ["orn.nights_done", "orn.end_reason", "orn.hash"],
+    "expect": { "orn.nights_done": 1, "orn.end_reason": 2 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "Two people join and never touch their pads beside two computer kids: the night still ends 40 s after the first tree is lit and goes on to the results by itself. The control has no computer kids: nobody lights a tree and the night has not ended in the frames given."
+  },
+  {
+    "name": "ornaments-newcomer",
+    "app": "ornaments_auto",
+    "frames": 6500,
+    "env": { "ORN_PLAYERS": "1", "ORN_BOT": "1", "ORN_CPU": "0", "ORN_SEED": "7", "CW_RUN_TIMEOUT_MS": "900000" },
+    "controlEnv": { "ORN_PLAYERS": "1", "ORN_BOT": "2", "ORN_CPU": "0", "ORN_SEED": "7", "CW_RUN_TIMEOUT_MS": "900000" },
+    "fields": ["orn.nights_done", "orn.newcomer_ok", "orn.newcomer_s", "orn.cpu_slowest_s", "orn.lights"],
+    "expect": { "orn.nights_done": 1, "orn.newcomer_ok": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "A newcomer's first night: a bot that sees only the screen (the gold arrow over a column once it shows, where its hook is), a third of a second late, sometimes a step wrong, never swapping, lights its tree on night one beside a Gentle computer kid. The control drops wherever its hook happens to be and ignores the arrow: its tree is not lit, so newcomer_ok is 0."
+  },
+  {
+    "name": "ornaments-pop",
+    "script": "tests/ornaments-pop.mjs",
+    "note": "romdev, GL and WebGPU: the core moment as a burst of frames: a drop lands, a line of three swells and bursts into glitter, the tree's next stage of lights swells in. Checks the glitter on screen in the frames after a pop (bright pixels near the popped hooks), the stage lit, and saves the burst for a look. The control (ORN_NOMATCH=1: nothing ever pops) must fail."
+  },
+  {
+    "name": "ornaments-flash",
+    "script": "tests/ornaments-flash.mjs",
+    "note": "romdev, GL and WebGPU: a night with pops, chains, lights coming on and a lit tree, the flash meter of every effect that changes the light (the count in, the words, the lights, the star, the glitter) held to at most 3 flashes a second; the control (ORN_STROBE=1) must fail."
+  },
+  {
+    "name": "ornaments-grounding",
+    "script": "tests/ornaments-grounding.mjs",
+    "note": "romdev: every ornament hook within 3 cm of a bough as modelled, every tree stand on the floor, every present on the tree skirt, every elf on its soles, with two and four trees. The control lifts them (ORN_LIFT=1) and must fail."
+  },
+  {
+    "name": "ornaments-contrast",
+    "script": "tests/ornaments-contrast.mjs",
+    "note": "romdev, GL and WebGPU: every text the game draws (the name tags, the count in, the words that pop up, the prompts, the night's results, the final results) at 4.5:1 against what it sits on, 3:1 from 42 px at 1080 lines. The control draws the words with no outline (ORN_TEXT_PLAIN=1) and must fail."
+  },
+  {
+    "name": "ornaments-programs",
+    "script": "tests/ornaments-programs.mjs",
+    "note": "romdev, GL and WebGPU: the release cart loaded unseeded, played with a pad through the title and the join into a night with the graphics preset switched through every one and back each way; fails on any state with no program, a missing program in the log or the engine's red banner in a frame. The control (--control) builds the game from the table with one line taken out, which must fail."
+  },
+  {
+    "name": "ornaments-hitch",
+    "script": "tests/ornaments-hitch.mjs",
+    "note": "romdev, GL and WebGPU: the release cart loaded unseeded and played with pads from the title, one person and four, a night with the preset switched through every rung: nothing built on the GPU after the loading screen (orn.builds_late). The control leaves the warm-up's last step out (ORN_WARM_SKIP=1) and must build in play."
+  }
+]
