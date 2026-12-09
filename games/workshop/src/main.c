@@ -414,9 +414,9 @@ static void init(void *u) {
   for (int i = 0; i < MAXP; i++) d.seat_names[i] = SEAT_NAME[i], d.seat_colors[i] = cw_hex(SEAT_HEX[i]);
   hud_init();
   d.font = hud_font_ui();
+  /* graphics start on Auto (at the host's preferred preset's rung, else High's); a saved choice wins */
+  cw_quality_auto(true, 0);
   cw_shell_init(&d);
-  cw_quality_full_resolution(true);
-  cw_quality_auto(true, 0); /* Auto from the start (a player's saved choice still wins) */
   fx_sounds_init();
   cw_node root = cw_tree_root(cw_scene_app_tree());
   cw_node level = cw_node_get(root, "Level");

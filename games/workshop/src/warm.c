@@ -148,7 +148,7 @@ bool warm_step(void *user) {
     if (r + 1 < NRUNG) rung_apply(r + 1);
     else {
       if (WS.saved) cw_quality_restore(WS.saved);
-      else cw_quality_set(cw_quality_is_auto() ? CW_QUALITY_HIGH : WS.q0, false);
+      else cw_quality_set(WS.q0, false); /* the preset (or Auto's rung) it was on: the engine's start until Auto steps */
       if (cw_node_valid(WS.sun)) cw_node_set(WS.sun, "shadow_size", cw_val_int(4096));
       for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
       free(items);

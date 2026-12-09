@@ -65,5 +65,6 @@ cat > "$ART/art.json" <<'JSON'
   ]
 }
 JSON
-convert "$ART/shot-1.jpg" -resize 1600x900! -quality 88 "$ROOT/docs/screenshots/workshop.jpg"
+# the README: Busy Belts, four elves at work
+convert "$ART/shot-2.jpg" -resize 1600x900! -quality 88 "$ROOT/docs/screenshots/workshop.jpg"
 ls -la "$ART"
