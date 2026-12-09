@@ -1,0 +1,63 @@
+# r187 program states train draws (cmake/programs.cmake, tools/programs.mjs)
+# extend: ../shaders/sparkle.mjs
+standard+senv+ds+l0001+xwaterlow
+# surveyed (tools/programs.mjs): 37 state(s) the runs drew
+depth+skin+xcsm_plain
+depth+xcsm_plain
+depth+xcsm_plain_sparkle
+depth+instbig+xcsm_plain
+standard+vcol+senv+l0001+xcsm_plain
+standard+map+vcol+rep+nmap+senv+l0001+xcsm_plain_sparkle
+physical+vcol+skin+senv+sheen+l0001+xcsm_plain
+physical+vcol+skin+senv+l0001+xcsm_plain
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm_plain
+physical+vcol+skin+morph+senv+morphn+cc+l0001+xcsm_plain
+standard+map+vcol+rep+instbig+senv+l0001+xcsm_plain
+standard+vcol+instbig+senv+l0001+xcsm_plain
+standard+map+rep+instbig+nmap+ao+rmap+mmap+senv+l0001+xcsm_plain
+standard+map+rep+instbig+senv+l0001+xcsm_plain
+standard+map+rep+instbig+senv+atest+ds+l0001+xcsm_plain
+standard+map+rep+nmap+ao+rmap+mmap+senv+l0001+xcsm_plain
+basic+trans+xhfog
+depth+skin+xcsm
+depth+xcsm
+depth+xcsm_sparkle
+depth+instbig+xcsm
+standard+vcol+senv+l0001+xcsm
+standard+map+vcol+rep+nmap+senv+l0001+xcsm_sparkle
+physical+vcol+skin+senv+sheen+l0001+xcsm
+physical+vcol+skin+senv+l0001+xcsm
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm
+physical+vcol+skin+morph+senv+morphn+cc+l0001+xcsm
+standard+map+vcol+rep+instbig+senv+l0001+xcsm
+standard+vcol+instbig+senv+l0001+xcsm
+standard+map+rep+instbig+nmap+ao+rmap+mmap+senv+l0001+xcsm
+standard+map+rep+instbig+senv+l0001+xcsm
+standard+map+rep+instbig+senv+atest+ds+l0001+xcsm
+standard+map+rep+nmap+ao+rmap+mmap+senv+l0001+xcsm
+depth+skin+xcsm_skinshade
+physical+vcol+skin+senv+sheen+l0001+xcsm_skinshade
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm_skinshade
+standard+senv+ds+l0001+xwater
+# closure (tools/programs.mjs): 16 state(s), the surveyed materials in the environments surveyed for their class
+physical+vcol+skin+morph+senv+morphn+cc+l0001
+physical+vcol+skin+morph+senv+morphn+sheen+l0001
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xcsm_plain_skinshade
+physical+vcol+skin+morph+senv+morphn+sheen+l0001+xskinshade
+physical+vcol+skin+senv+l0001
+physical+vcol+skin+senv+sheen+l0001
+physical+vcol+skin+senv+sheen+l0001+xcsm_plain_skinshade
+physical+vcol+skin+senv+sheen+l0001+xskinshade
+standard+map+rep+instbig+nmap+ao+rmap+mmap+senv+l0001
+standard+map+rep+instbig+senv+atest+ds+l0001
+standard+map+rep+instbig+senv+l0001
+standard+map+rep+nmap+ao+rmap+mmap+senv+l0001
+standard+map+vcol+rep+instbig+senv+l0001
+standard+map+vcol+rep+nmap+senv+l0001+xsparkle
+standard+vcol+instbig+senv+l0001
+standard+vcol+senv+l0001
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+senv+l0001+xcsm_plain
+standard+senv+l0001+xcsm
+# closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
+standard+senv+l0001

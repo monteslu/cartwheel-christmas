@@ -1,0 +1,229 @@
+[
+  {
+    "name": "train-round-1p",
+    "app": "train_auto",
+    "frames": 5400,
+    "env": {
+      "TRAIN_PLAYERS": "1",
+      "TRAIN_LEVEL": "0",
+      "TRAIN_SEED": "1",
+      "TRAIN_LOOPS": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "TRAIN_PLAYERS": "1",
+      "TRAIN_LEVEL": "0",
+      "TRAIN_SEED": "1",
+      "TRAIN_LOOPS": "1",
+      "TRAIN_NO_SUPPLY": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "train.won",
+      "train.out",
+      "train.rounds",
+      "train.wagons",
+      "train.stars",
+      "train.hash"
+    ],
+    "expect": {
+      "train.won": 1,
+      "train.rounds": 1
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "note": "One person (the autopilot laying track like a busy computer kid) and three computer kids play the first stop to the station: the train arrives with its toy wagon, and every host reaches the same state. The control has no track at all (TRAIN_NO_SUPPLY=1): the train stands at the end of the laid start and the round is lost, so train.won is 0."
+  },
+  {
+    "name": "train-game-1p",
+    "app": "train_auto",
+    "frames": 36000,
+    "env": {
+      "TRAIN_PLAYERS": "1",
+      "TRAIN_LEVEL": "0",
+      "TRAIN_SEED": "4",
+      "TRAIN_LOOPS": "6",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "TRAIN_PLAYERS": "1",
+      "TRAIN_LEVEL": "0",
+      "TRAIN_SEED": "4",
+      "TRAIN_LOOPS": "6",
+      "TRAIN_NO_SUPPLY": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "train.won",
+      "train.out",
+      "train.rounds",
+      "train.couples",
+      "train.bridges",
+      "train.tunnels",
+      "train.switches",
+      "train.hash"
+    ],
+    "expect": {
+      "train.won": 6,
+      "train.rounds": 6,
+      "train.couples": 9
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "note": "One person (an autopilot) with three computer kids plays all six stops in a row to the North Pole: every round won, every toy wagon picked up, the same on every host. The control has no track: no round is won."
+  },
+  {
+    "name": "train-game-4p",
+    "app": "train_auto",
+    "frames": 36000,
+    "env": {
+      "TRAIN_PLAYERS": "4",
+      "TRAIN_LEVEL": "0",
+      "TRAIN_SEED": "3",
+      "TRAIN_LOOPS": "6",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "TRAIN_PLAYERS": "4",
+      "TRAIN_LEVEL": "0",
+      "TRAIN_SEED": "3",
+      "TRAIN_LOOPS": "6",
+      "TRAIN_NO_SUPPLY": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "train.won",
+      "train.out",
+      "train.rounds",
+      "train.couples",
+      "train.bridges",
+      "train.tunnels",
+      "train.switches",
+      "train.hash"
+    ],
+    "expect": {
+      "train.won": 6,
+      "train.rounds": 6,
+      "train.couples": 9
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "note": "Four people (autopilots) play all six stops in a row, from the Snowy Meadow to the North Pole: every round won, every toy wagon (9) picked up, bridges, tunnels and switches on the way, the same on every host. The control has no track: no round is won."
+  },
+  {
+    "name": "train-newcomer",
+    "app": "train_auto",
+    "frames": 5400,
+    "env": {
+      "TRAIN_PLAYERS": "1",
+      "TRAIN_LEVEL": "0",
+      "TRAIN_SEED": "7",
+      "TRAIN_LOOPS": "1",
+      "TRAIN_BOT": "1",
+      "TRAIN_CPU": "0",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "TRAIN_PLAYERS": "1",
+      "TRAIN_LEVEL": "0",
+      "TRAIN_SEED": "7",
+      "TRAIN_LOOPS": "1",
+      "TRAIN_BOT": "2",
+      "TRAIN_CPU": "0",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "train.won",
+      "train.newcomer_ok",
+      "train.rounds",
+      "train.stars",
+      "train.wait"
+    ],
+    "expect": {
+      "train.won": 1,
+      "train.newcomer_ok": 1
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "note": "A newcomer alone on the first stop, no computer kids: a bot that sees only the gold tile on screen (the cue), reacts a third of a second late, sometimes steps past it and misses presses, gets the train to the station. The control walks away from the gold tile (TRAIN_BOT=2): the train runs out of track."
+  },
+  {
+    "name": "train-idle-seat",
+    "app": "train_auto",
+    "frames": 7800,
+    "env": {
+      "TRAIN_PLAYERS": "2",
+      "TRAIN_LEVEL": "1",
+      "TRAIN_SEED": "5",
+      "TRAIN_LOOPS": "1",
+      "TRAIN_IDLE": "1",
+      "TRAIN_CPU": "1",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "TRAIN_PLAYERS": "2",
+      "TRAIN_LEVEL": "1",
+      "TRAIN_SEED": "5",
+      "TRAIN_LOOPS": "1",
+      "TRAIN_IDLE": "1",
+      "TRAIN_CPU": "0",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "train.won",
+      "train.out",
+      "train.rounds"
+    ],
+    "expect": {
+      "train.won": 1
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "note": "Two people join the Frozen River and never touch their pads: the gentle computer kid lays the track when the train comes near the end of it, slowly, and the train still gets there. The control turns the computer kids off: nobody lays track and the round is lost."
+  },
+  {
+    "name": "train-core",
+    "script": "tests/train-core.mjs",
+    "note": "romdev, GL and WebGPU: the core moments as frame bursts, looked at and checked: a piece laid and dropping in, the train running onto it, a bridge over the river, a tunnel through the mountain, a switch thrown and the train taking the station loop, a toy wagon hopping onto the train, the arrival with confetti. Fails unless each event happens (train.events) and its frames differ from the frame before (the train moves). The control is nobody laying track (TRAIN_IDLE=1, TRAIN_CPU=0): no event, it must fail."
+  },
+  {
+    "name": "train-flash",
+    "script": "tests/train-flash.mjs",
+    "note": "romdev, GL and WebGPU: a round with the countdown, the pop-up words, the stars, the low-track number and the gold cue tile, each held to at most 3 flashes a second by its flash meter; the control (TRAIN_STROBE=1) must fail."
+  },
+  {
+    "name": "train-grounding",
+    "script": "tests/train-grounding.mjs",
+    "note": "romdev: every prop on every stop (firs, cottages, rocks, snowmen, stations, crates, lanterns, fences) with its base on the snow, and the four kids on the snow as they run; the control lifts every prop (TRAIN_LIFT=1) and must fail."
+  },
+  {
+    "name": "train-contrast",
+    "script": "tests/train-contrast.mjs",
+    "note": "romdev, GL and WebGPU: every text the game draws (the track count, the countdown, the words, the prompts, the map, the round end and the award pills) at 4.5:1 against what it sits on, 3:1 from 42 px at 1080 lines. The control draws the pills pale (TRAIN_PILL_OLD=1) and must fail."
+  },
+  {
+    "name": "train-programs",
+    "script": "tests/train-programs.mjs",
+    "note": "romdev, GL and WebGPU: the release cart loaded unseeded, played with a pad through the title, the join, the map and rounds on stops 1 to 6 with the graphics preset switched through every one; fails on any state with no program or the red banner. Its control (--control) builds the game from the table with a line out and must fail."
+  },
+  {
+    "name": "train-hitch",
+    "script": "tests/train-hitch.mjs",
+    "note": "romdev, GL and WebGPU: the release cart loaded unseeded and played from the title, nothing built on the GPU after the loading screen (train.builds_late) through rounds on several stops; the control (--control, TRAIN_WARM_SKIP=1) must build in play."
+  }
+]

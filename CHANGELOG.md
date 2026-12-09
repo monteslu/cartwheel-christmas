@@ -2,7 +2,7 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
-## 0.15.0
+## 0.16.0
 
 - **Gingerbread Builders** (new): build a gingerbread house in a cosy kitchen at night. Walls, floors, roofs, bricks,
   gumdrops, peppermints, candy canes and icing bags drop one at a time; steer, turn and drop each one onto your cake
@@ -13,6 +13,17 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   newcomers where to build. Gates: whole computer-played games on one and four players, Together, an idle seat, a
   newcomer from on-screen cues, the wobble moment, flashes, contrast, grounding, programs on every preset and nothing
   built on the GPU in play, GL and WebGPU.
+
+## 0.15.0
+
+- **Tinsel Tracks** (new): a toy train track builder for one to four players. Lay track one piece at a time ahead of a
+  little Christmas steam engine and get it to the station before the rails run out, over six stops to the North Pole:
+  round firs and cottages, a trestle bridge over a frozen river, a tunnel through a mountain, a switch to take the loop
+  past a station, and toy wagons to pick up on the way. The piece in hand turns itself to join the track, a gold tile
+  shows where the track can go next, computer kids fill empty seats, and every stop gives up to three stars and an
+  award for each kid. Music: public-domain tunes in our own arrangements. Gates for the rules, computer-played games on
+  one and four players, a newcomer from the gold tile alone, the core moments as frame bursts, contrast, flashes,
+  grounding, programs on every preset and nothing built in play.
 
 ## 0.14.0
 
