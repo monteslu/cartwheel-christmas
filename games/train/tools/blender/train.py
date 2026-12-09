@@ -1215,6 +1215,10 @@ def bridge():
     export_parts("bridge", [("body", list(set(p + scene_meshes())), None)])
 
 
+def o_is_wall(q):
+    return abs(q.x) > 1.65 or q.z > 2.7
+
+
 # ── the tunnel portal: a stone arch facing -Y, a dark mouth, a keystone, snow on the top, a garland over the arch ──
 def portal():
     reset()
@@ -1235,20 +1239,31 @@ def portal():
             o = box("jamb", (sx * (W + 0.24), 0, 0.2 + k * 0.38), (0.46, 0.5, 0.36), BODY(), bevel=0.04)
             stones.append(o)
     stones.append(box("key", (0, -0.05, H + R + 0.22), (0.38, 0.56, 0.5), BODY(), bevel=0.04))
-    # the wall the arch is set in, wider, lighter grey stone
-    wall = box("wall", (0, 0.2, 1.6), (4.4, 0.4, 3.2), BODY(), bevel=0.06)
-    for o in stones + [wall]:
-        colorize(o, lambda q, n: tuple(v * (0.7 + 0.5 * fbm(q.x * 3, q.y * 3, q.z * 3, 9)) for v in srgb(0x8A8680)))
-    p += stones + [wall]
+    # the wall the arch is set in, with the arch's hole through it: two piers and a spandrel over the arch
+    ro = R + 0.45
+    walls = [box("pier", (sx * (2.2 + W + 0.45) / 2, 0.2, 1.6), (2.2 - W - 0.45, 0.4, 3.2), BODY(), bevel=0.04) for sx in (-1, 1)]
+    top = [(-2.2, 3.2), (2.2, 3.2), (2.2, H)] + [(math.cos(math.pi * k / 16) * ro, H + math.sin(math.pi * k / 16) * ro) for k in range(0, 17)] + [(-2.2, H)]
+    walls.append(prism("spandrel", top, 0.4, BODY(), y0=0.0))
+    # each stone its own shade of warm grey, a dark line of mortar round it
+    for i, o in enumerate(stones + walls):
+        tone = 0.78 + 0.3 * h01(i, 17)
+        colorize(o, lambda q, n, tone=tone: tuple(v * tone * (0.82 + 0.3 * fbm(q.x * 4, q.y * 4, q.z * 4, 9)) * (0.72 if (abs(math.sin(q.z * 7.5)) < 0.09 and o_is_wall(q)) else 1.0) for v in srgb(0x9A9086)))
+    p += stones + walls
     # the mouth: a dark tube going in
     prof = [(-W, 0), (W, 0)] + [(math.cos(math.pi * k / 16) * R, H + math.sin(math.pi * k / 16) * R) for k in range(17)]
-    o = prism("mouth", [(-W, 0), (W, 0), (W, H)] + [(math.cos(math.pi * k / 16) * R, H + math.sin(math.pi * k / 16) * R) for k in range(1, 16)] + [(-W, H)], 0.02, BODY(), y0=0.3)
+    o = prism("mouth", [(-W, 0), (W, 0), (W, H)] + [(math.cos(math.pi * k / 16) * R, H + math.sin(math.pi * k / 16) * R) for k in range(1, 16)] + [(-W, H)], 0.02, BODY(), y0=1.6)
     solid(o, 0x050506, var=0)
     p.append(o)
-    # inner lining a little way in, darkening
-    for k in range(4):
-        o = prism("lining", [(-W - 0.01, 0), (W + 0.01, 0), (W + 0.01, H)] + [(math.cos(math.pi * j / 16) * (R + 0.01), H + math.sin(math.pi * j / 16) * (R + 0.01)) for j in range(1, 16)] + [(-W - 0.01, H)], 0.01, BODY(), y0=-0.25 + 0.1 * k)
-        bpy.data.objects.remove(o)
+    # the lining: the arch's inside carried back into the dark (open at the face)
+    ring = [(-W, 0), (-W, H)] + [(math.cos(math.pi * (16 - k) / 16) * R, H + math.sin(math.pi * (16 - k) / 16) * R) for k in range(1, 16)] + [(W, H), (W, 0)]
+    bm = bmesh.new()
+    a = [bm.verts.new((x, -0.25, z)) for x, z in ring]
+    b2 = [bm.verts.new((x, 1.6, z)) for x, z in ring]
+    for k in range(len(ring) - 1):
+        bm.faces.new((a[k + 1], a[k], b2[k], b2[k + 1]))
+    lo = obj_from_bm("lining", bm, BODY())
+    colorize(lo, lambda q, n: tuple(v * max(0.05, 1 - (q.y + 0.25) / 1.2) for v in srgb(0x4A4540)))
+    p.append(lo)
     p.append(snow_on(-2.2, 2.2, -0.05, 0.4, 3.2, 0.14, seed=50))
     p.append(snow_on(-0.8, 0.8, -0.35, 0.25, H + R + 0.47, 0.1, seed=51))
     arc = [(math.cos(math.pi * k / 14) * (R + 0.5), -0.3, H + math.sin(math.pi * k / 14) * (R + 0.5)) for k in range(15)]
