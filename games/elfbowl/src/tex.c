@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "bowl.h"
+#include "cartwheel/core.h"
+#include "cartwheel/profile.h"
 
 /* the pin's profile (a real pin, 15 in tall and 4.766 in across the belly, divided through) */
 const float bw_pin_profile[BW_PIN_PROFILE_N][2] = {
@@ -73,13 +75,13 @@ static float tri_mask(float x, float z, float cx, float tip_z, float len, float 
   return clamp01(d / 1.2f + 0.5f) * clamp01((tip_z - z) / 1.2f) * clamp01((z - (tip_z - len)) / 1.2f);
 }
 
-uint8_t *bw_tex_lane(void) {
+/* rows r0 to r1 of the lane (each pixel is a function of its place alone: any split of the rows makes the same texture) */
+static void lane_rows(uint8_t *px, int r0, int r1) {
   const int W = BW_LANE_TEX_W, H = BW_LANE_TEX_H;
-  uint8_t *px = malloc((size_t)W * H * 4);
   const float run = BW_LANE_LEN - BW_FOUL_Z;            /* px of lane the texture covers */
   const float board = BW_LANE_W / 39.0f;
   const float ft = (BW_PIN_ROW_Z - BW_FOUL_Z) / 60.0f;  /* this lane's foot along the run (it is 60 ft to the head pin) */
-  for (int row = 0; row < H; row++) {
+  for (int row = r0; row < r1; row++) {
     float along = ((float)row + 0.5f) / (float)H * run; /* px past the foul line */
     for (int col = 0; col < W; col++) {
       float x = ((float)col + 0.5f) / (float)W * BW_LANE_W - BW_LANE_W * 0.5f;
@@ -124,17 +126,16 @@ uint8_t *bw_tex_lane(void) {
       put(&px[((size_t)row * W + col) * 4], r, g, b);
     }
   }
-  return px;
 }
 
-uint8_t *bw_tex_approach(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void approach_rows(uint8_t *px, int y0, int y1) {
   const int W = BW_APPROACH_TEX_W, H = BW_APPROACH_TEX_H;
-  uint8_t *px = malloc((size_t)W * H * 4);
   const float half = BW_LANE_W * 0.5f + 156.0f; /* the approach runs under the gutters and the capping */
   const float len = BW_FOUL_Z - (-880.0f);
   const float board = BW_LANE_W / 39.0f;
   const float ft = (BW_PIN_ROW_Z - BW_FOUL_Z) / 60.0f;
-  for (int row = 0; row < H; row++) {
+  for (int row = y0; row < y1; row++) {
     float back = (1 - ((float)row + 0.5f) / (float)H) * len; /* px behind the foul line */
     for (int col = 0; col < W; col++) {
       float x = ((float)col + 0.5f) / (float)W * half * 2 - half;
@@ -168,7 +169,6 @@ uint8_t *bw_tex_approach(void) {
       put(&px[((size_t)row * W + col) * 4], r, g, b);
     }
   }
-  return px;
 }
 
 /* ── the ball ──────────────────────────────────────────────────────────── */
@@ -310,12 +310,12 @@ uint8_t *bw_tex_panel(int style) {
   return px;
 }
 
-uint8_t *bw_tex_kick(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void kick_rows(uint8_t *px, int y0, int y1) {
   /* the kickbacks beside the deck, painted for Christmas: forest green boards running along the deck (v), a candy-stripe
    * band along the top with a gold line under it, little gold stars along the boards; u runs up the panel */
   const int W = BW_KICK_TEX_W, H = BW_KICK_TEX_H, BOARDS = 5;
-  uint8_t *px = malloc((size_t)W * H * 4);
-  for (int y = 0; y < H; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < W; x++) {
       float u = (float)x / W, v = (float)y / H, r, g, b;
       float bu = u / 0.84f * BOARDS;
@@ -338,16 +338,15 @@ uint8_t *bw_tex_kick(void) {
       } else if (u > 0.81f) r = 0.95f, g = 0.74f, b = 0.28f;
       put(&px[((size_t)y * W + x) * 4], r, g, b);
     }
-  return px;
 }
 
 /* ── brushed metal ─────────────────────────────────────────────────────── */
 
 /* fine streaks along v (the brushing runs along the gutter): the tint (grey, near 1), or with rough the roughness in
  * green (three.js reads green) */
-uint8_t *bw_tex_brushed(bool rough_map) {
-  uint8_t *px = malloc((size_t)BW_BRUSHED_TEX * BW_BRUSHED_TEX * 4);
-  for (int y = 0; y < BW_BRUSHED_TEX; y++)
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void brushed_rows(uint8_t *px, int y0, int y1, bool rough_map) {
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < BW_BRUSHED_TEX; x++) {
       float u = (float)x / BW_BRUSHED_TEX, v = (float)y / BW_BRUSHED_TEX;
       /* streaks: fine noise across, stretched a long way along; the texture repeats along v, so its ends must meet */
@@ -362,7 +361,6 @@ uint8_t *bw_tex_brushed(bool rough_map) {
       if (rough_map) put(&px[(y * BW_BRUSHED_TEX + x) * 4], 1, rough, 1);
       else put(&px[(y * BW_BRUSHED_TEX + x) * 4], tint, tint, tint);
     }
-  return px;
 }
 
 /* ── the workshop's Christmas surfaces ─────────────────────────────────── */
@@ -383,10 +381,10 @@ static float snowflake(float x, float y, float s) {
   return clamp01(c + clamp01(1 - r * 6));
 }
 
-uint8_t *bw_tex_ornament(float cr, float cg, float cb, int seed) {
+/* rows r0 to r1 of an ornament (a function of the place and the arguments alone, as the lane) */
+static void ornament_rows(uint8_t *px, int r0, int r1, float cr, float cg, float cb, int seed) {
   const int W = BW_BALL_TEX_W, H = BW_BALL_TEX_H;
-  uint8_t *px = malloc((size_t)W * H * 4);
-  for (int row = 0; row < H; row++) {
+  for (int row = r0; row < r1; row++) {
     float lat = (0.5f - ((float)row + 0.5f) / (float)H) * 3.14159265f;
     for (int col = 0; col < W; col++) {
       float lon = ((float)col + 0.5f) / (float)W * 6.2831853f;
@@ -423,7 +421,6 @@ uint8_t *bw_tex_ornament(float cr, float cg, float cb, int seed) {
       put(&px[((size_t)row * W + col) * 4], r, g, b);
     }
   }
-  return px;
 }
 
 uint8_t *bw_tex_candy(void) {
@@ -444,12 +441,12 @@ uint8_t *bw_tex_candy(void) {
   return px;
 }
 
-uint8_t *bw_tex_floor(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void floor_rows(uint8_t *px, int y0, int y1) {
   /* the workshop's floor: wide oak planks, staggered ends, a warm honey finish; tiles in both directions */
   const int N = BW_FLOOR_TEX;
-  uint8_t *px = malloc((size_t)N * N * 4);
   const int PLANKS = 8;
-  for (int y = 0; y < N; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N * PLANKS;
       int plank = (int)u;
@@ -466,14 +463,13 @@ uint8_t *bw_tex_floor(void) {
       r *= 0.45f + 0.55f * k, g *= 0.45f + 0.55f * k, b *= 0.45f + 0.55f * k;
       put(&px[((size_t)y * N + x) * 4], r, g, b);
     }
-  return px;
 }
 
-uint8_t *bw_tex_rug(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void rug_rows(uint8_t *px, int y0, int y1) {
   /* the crowd's rug: a deep red field, a green border with a gold line, white snowflakes; tiles once (u, v 0..1) */
   const int N = BW_RUG_TEX;
-  uint8_t *px = malloc((size_t)N * N * 4);
-  for (int y = 0; y < N; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = (float)y / N;
       float fib = fbm3(u * 90, v * 90, 5, 2);
@@ -489,14 +485,13 @@ uint8_t *bw_tex_rug(void) {
       float k = 0.85f + 0.3f * fib;
       put(&px[((size_t)y * N + x) * 4], r * k, g * k, b * k);
     }
-  return px;
 }
 
-uint8_t *bw_tex_night(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void night_rows(uint8_t *px, int y0, int y1) {
   /* the masking panel: a winter night over snowy hills, a big moon, stars and falling snow, a candy-stripe foot */
   const int W = BW_PANEL_TEX_W, H = BW_PANEL_TEX_H;
-  uint8_t *px = malloc((size_t)W * H * 4);
-  for (int y = 0; y < H; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < W; x++) {
       float u = (float)x / W, v = (float)y / H;
       float r = lerp(0.03f, 0.10f, v), g = lerp(0.05f, 0.18f, v), b = lerp(0.20f, 0.42f, v);
@@ -523,15 +518,14 @@ uint8_t *bw_tex_night(void) {
       }
       put(&px[((size_t)y * W + x) * 4], r, g, b);
     }
-  return px;
 }
 
-uint8_t *bw_tex_wall(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void wall_rows(uint8_t *px, int y0, int y1) {
   /* one bay of the workshop's wall (u along it, v up it, 0 at the floor): panelled wainscot, a cap rail, green striped
    * wallpaper with little gold stars, a crown moulding */
   const int N = BW_WALL_TEX;
-  uint8_t *px = malloc((size_t)N * N * 4);
-  for (int y = 0; y < N; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = 1 - (float)y / N; /* row 0 is the top */
       float r, g, b;
@@ -567,14 +561,13 @@ uint8_t *bw_tex_wall(void) {
       }
       put(&px[((size_t)y * N + x) * 4], r, g, b);
     }
-  return px;
 }
 
-uint8_t *bw_tex_window(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void window_rows(uint8_t *px, int y0, int y1) {
   /* a window's view: a snowy night, a pine on a hill, falling snow; the glazing bars drawn in */
   const int W = BW_WINDOW_TEX_W, H = BW_WINDOW_TEX_H;
-  uint8_t *px = malloc((size_t)W * H * 4);
-  for (int y = 0; y < H; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < W; x++) {
       float u = (float)x / W, v = 1 - (float)y / H;
       float r = lerp(0.10f, 0.03f, v), g = lerp(0.18f, 0.06f, v), b = lerp(0.42f, 0.22f, v);
@@ -596,14 +589,13 @@ uint8_t *bw_tex_window(void) {
       if (fabsf(u - 0.5f) < 0.018f || fabsf(v - 0.55f) < 0.014f) r = 0.9f, g = 0.88f, b = 0.82f;
       put(&px[((size_t)y * W + x) * 4], r, g, b);
     }
-  return px;
 }
 
-uint8_t *bw_tex_curtain(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void curtain_rows(uint8_t *px, int y0, int y1) {
   /* red velvet stage curtain behind the deck: deep folds, a gold fringe along its foot */
   const int N = BW_CURTAIN_TEX;
-  uint8_t *px = malloc((size_t)N * N * 4);
-  for (int y = 0; y < N; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = 1 - (float)y / N;
       float fold = 0.5f + 0.5f * cosf(u * 6.2831853f * 3 + 0.6f * sinf(u * 6.2831853f * 7));
@@ -612,15 +604,14 @@ uint8_t *bw_tex_curtain(void) {
       if (v < 0.07f) { float f = 0.75f + 0.25f * sinf(u * 6.2831853f * 60); r = 0.95f * f, g = 0.72f * f, b = 0.28f * f; }
       put(&px[((size_t)y * N + x) * 4], r, g, b);
     }
-  return px;
 }
 
-uint8_t *bw_tex_ceiling(void) {
+/* rows y0 to y1 (a function of the place alone, as the lane) */
+static void ceiling_rows(uint8_t *px, int y0, int y1) {
   /* the ceiling: tongue-and-groove boards painted a warm cream, a soft grain showing through; tiles both ways */
   const int N = BW_CEIL_TEX;
-  uint8_t *px = malloc((size_t)N * N * 4);
   const int BOARDS = 6;
-  for (int y = 0; y < N; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N * BOARDS;
       int board = (int)u;
@@ -633,15 +624,14 @@ uint8_t *bw_tex_ceiling(void) {
       r *= 0.62f + 0.38f * gr, g *= 0.58f + 0.42f * gr, b *= 0.52f + 0.48f * gr;
       put(&px[((size_t)y * N + x) * 4], r, g, b);
     }
-  return px;
 }
 
-uint8_t *bw_tex_view(void) {
+/* rows y0 to y1 of the view (a function of the place alone, as the lane) */
+static void view_rows(uint8_t *px, int y0, int y1) {
   /* the big window's view out of the workshop: a deep blue evening over snowy hills, a big moon, pines, the village's
    * lit windows, a sleigh's trail of stars, snow falling; u across, v up */
   const int W = BW_VIEW_TEX_W, H = BW_VIEW_TEX_H;
-  uint8_t *px = malloc((size_t)W * H * 4);
-  for (int y = 0; y < H; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < W; x++) {
       float u = (float)x / W, v = 1 - (float)y / H, asp = (float)W / H;
       float r = lerp(0.16f, 0.04f, v), g = lerp(0.24f, 0.07f, v), b = lerp(0.52f, 0.26f, v);
@@ -685,5 +675,94 @@ uint8_t *bw_tex_view(void) {
       }
       put(&px[((size_t)y * W + x) * 4], r, g, b);
     }
+}
+
+/* ── baked ahead ─────────────────────────────────────────────────────────────────────────────────────────────────
+ * The textures that take longest are made under the loading screen before the alley is built (bw_tex_prebake_step,
+ * a band of rows at a time, a few tens of milliseconds a frame), and kept until their bw_tex_ call takes them. Each is
+ * a function of nothing but the pixel's place (and an ornament's arguments), so made ahead or made then, in one go or
+ * in bands, it is the same to the bit. A texture asked for before it is baked is made whole, as before. */
+const float BW_SEAT_ORNAMENT[4][3] = { { 0.80f, 0.05f, 0.06f }, { 0.06f, 0.22f, 0.85f }, { 0.05f, 0.55f, 0.14f }, { 0.95f, 0.65f, 0.04f } };
+#define ORN_ROWS(k) \
+  static void orn##k##_rows(uint8_t *px, int r0, int r1) { \
+    ornament_rows(px, r0, r1, BW_SEAT_ORNAMENT[k][0], BW_SEAT_ORNAMENT[k][1], BW_SEAT_ORNAMENT[k][2], k); \
+  }
+ORN_ROWS(0)
+ORN_ROWS(1)
+ORN_ROWS(2)
+ORN_ROWS(3)
+static void brushed0_rows(uint8_t *px, int r0, int r1) { brushed_rows(px, r0, r1, false); }
+static void brushed1_rows(uint8_t *px, int r0, int r1) { brushed_rows(px, r0, r1, true); }
+enum { PB_APPROACH, PB_BRUSHED0, PB_BRUSHED1, PB_KICK, PB_CURTAIN, PB_LANE, PB_VIEW, PB_NIGHT, PB_WALL, PB_FLOOR, PB_WINDOW, PB_CEILING,
+       PB_RUG, PB_ORN, PB_COUNT = PB_ORN + 4 };
+static const struct { void (*rows)(uint8_t *px, int r0, int r1); int w, h; } PB_DEF[PB_COUNT] = {
+  { approach_rows, BW_APPROACH_TEX_W, BW_APPROACH_TEX_H }, { brushed0_rows, BW_BRUSHED_TEX, BW_BRUSHED_TEX },
+  { brushed1_rows, BW_BRUSHED_TEX, BW_BRUSHED_TEX }, { kick_rows, BW_KICK_TEX_W, BW_KICK_TEX_H }, { curtain_rows, BW_CURTAIN_TEX, BW_CURTAIN_TEX },
+  { lane_rows, BW_LANE_TEX_W, BW_LANE_TEX_H }, { view_rows, BW_VIEW_TEX_W, BW_VIEW_TEX_H },
+  { night_rows, BW_PANEL_TEX_W, BW_PANEL_TEX_H }, { wall_rows, BW_WALL_TEX, BW_WALL_TEX },
+  { floor_rows, BW_FLOOR_TEX, BW_FLOOR_TEX }, { window_rows, BW_WINDOW_TEX_W, BW_WINDOW_TEX_H },
+  { ceiling_rows, BW_CEIL_TEX, BW_CEIL_TEX }, { rug_rows, BW_RUG_TEX, BW_RUG_TEX },
+  { orn0_rows, BW_BALL_TEX_W, BW_BALL_TEX_H }, { orn1_rows, BW_BALL_TEX_W, BW_BALL_TEX_H },
+  { orn2_rows, BW_BALL_TEX_W, BW_BALL_TEX_H }, { orn3_rows, BW_BALL_TEX_W, BW_BALL_TEX_H },
+};
+static struct { uint8_t *px; int rows; bool taken; } PB[PB_COUNT];
+
+static uint8_t *pixels(int w, int h) {
+  uint8_t *px = malloc((size_t)w * h * 4);
+  if (!px) CW_FATAL("elfbowl: out of memory making a texture");
+  return px;
+}
+/* texture k: the one baked ahead (once), or made now */
+static uint8_t *pb_get(int k) {
+  if (!PB[k].taken && PB[k].px && PB[k].rows == PB_DEF[k].h) {
+    uint8_t *px = PB[k].px;
+    PB[k].px = NULL, PB[k].taken = true;
+    return px;
+  }
+  uint8_t *px = pixels(PB_DEF[k].w, PB_DEF[k].h);
+  PB_DEF[k].rows(px, 0, PB_DEF[k].h);
+  return px;
+}
+
+bool bw_tex_prebake_step(double budget_ms, int *done, int *total) {
+  CW_PROFILE_SCOPE("elfbowl.prebake");
+  uint64_t t0 = cw_profile_now_ns();
+  for (int k = 0; k < PB_COUNT; k++) {
+    if (PB[k].taken) continue;
+    if (!PB[k].px) PB[k].px = pixels(PB_DEF[k].w, PB_DEF[k].h);
+    bool over = false;
+    while (PB[k].rows < PB_DEF[k].h && !over) {
+      PB_DEF[k].rows(PB[k].px, PB[k].rows, PB[k].rows + 1);
+      PB[k].rows++;
+      over = (double)(cw_profile_now_ns() - t0) / 1e6 >= budget_ms;
+    }
+    if (over) break;
+  }
+  /* the bar: the rows made of all of them */
+  int d = 0, t = 0;
+  for (int k = 0; k < PB_COUNT; k++) t += PB_DEF[k].h, d += PB[k].taken ? PB_DEF[k].h : PB[k].rows;
+  if (done) *done = d;
+  if (total) *total = t;
+  return d == t;
+}
+
+uint8_t *bw_tex_approach(void) { return pb_get(PB_APPROACH); }
+uint8_t *bw_tex_brushed(bool rough_map) { return pb_get(rough_map ? PB_BRUSHED1 : PB_BRUSHED0); }
+uint8_t *bw_tex_kick(void) { return pb_get(PB_KICK); }
+uint8_t *bw_tex_curtain(void) { return pb_get(PB_CURTAIN); }
+uint8_t *bw_tex_lane(void) { return pb_get(PB_LANE); }
+uint8_t *bw_tex_view(void) { return pb_get(PB_VIEW); }
+uint8_t *bw_tex_night(void) { return pb_get(PB_NIGHT); }
+uint8_t *bw_tex_wall(void) { return pb_get(PB_WALL); }
+uint8_t *bw_tex_floor(void) { return pb_get(PB_FLOOR); }
+uint8_t *bw_tex_window(void) { return pb_get(PB_WINDOW); }
+uint8_t *bw_tex_ceiling(void) { return pb_get(PB_CEILING); }
+uint8_t *bw_tex_rug(void) { return pb_get(PB_RUG); }
+/* a seat's ornament (BW_SEAT_ORNAMENT[seed], seed 0 to 3) is baked ahead; any other is made now */
+uint8_t *bw_tex_ornament(float cr, float cg, float cb, int seed) {
+  if (seed >= 0 && seed < 4 && cr == BW_SEAT_ORNAMENT[seed][0] && cg == BW_SEAT_ORNAMENT[seed][1] && cb == BW_SEAT_ORNAMENT[seed][2])
+    return pb_get(PB_ORN + seed);
+  uint8_t *px = pixels(BW_BALL_TEX_W, BW_BALL_TEX_H);
+  ornament_rows(px, 0, BW_BALL_TEX_H, cr, cg, cb, seed);
   return px;
 }

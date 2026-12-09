@@ -25,6 +25,7 @@
 
 #include "cartwheel/audio.h"
 #include "cartwheel/core.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/input.h"
 #include "cartwheel/pipeline.h"
@@ -43,6 +44,7 @@
 #include "game.h"
 #include "project.h"
 #include "sound.h"
+#include "tex.h"
 #include "view.h"
 
 #ifndef ELFBOWL_AUTOPILOT
@@ -771,23 +773,43 @@ static void draw_page(int index, cw_vec2 canvas, void *u) {
 
 /* ── start up ───────────────────────────────────────────────────────── */
 
+/* The warm-up, a step a frame under the loading screen. Its first call shares the frame of init: it only finds the
+ * scene's nodes. Then the HUD font's glyphs and the slowest textures (tex.c), about 20 ms of them a frame, in the order
+ * the alley used to make them in one go, and then the alley a part a frame (view_build_step, nine parts). The bar:
+ * the glyphs a tenth, the textures half, the parts the rest. */
 static bool warmup(void *u) {
   (void)u;
-  static int steps;
-  if (!G.built && steps == 0) {
+  enum { FIRST = 32, LAST = 126, PARTS = 9, BAR = 1000 };
+  static int phase, glyph = FIRST, parts;
+  int done = 0, total = 1;
+  switch (phase) {
+  case 0: {
     cw_node root = cw_tree_root(cw_scene_app_tree());
     G.camera = cw_node_get(root, "Main/Camera");
     if (!cw_node_valid(G.camera)) CW_FATAL("elfbowl: the scene has no Camera");
     view_init(cw_node_get(root, "Main"));
     view_camera(G.camera);
-    cw_font_preload_range(G.font, 32, 126);
+    phase = 1;
+    break;
   }
-  cw_loading_set(++steps, 9, CW_LOAD_TEXTURES);
-  if (view_build_step()) {
-    G.built = true;
-    return true;
+  case 1: {
+    uint64_t t0 = cw_profile_now_ns();
+    while (glyph <= LAST && (double)(cw_profile_now_ns() - t0) / 1e6 < 20) cw_font_preload_range(G.font, glyph, glyph), glyph++;
+    if (glyph > LAST) phase = 2;
+    break;
   }
-  return false;
+  case 2:
+    if (bw_tex_prebake_step(20, &done, &total)) phase = 3;
+    break;
+  default:
+    parts++;
+    if (view_build_step()) G.built = true;
+    break;
+  }
+  if (phase >= 3) done = total = 1;
+  int bar = BAR / 10 * (glyph - FIRST) / (LAST - FIRST + 1) + (phase >= 2 ? BAR / 2 * done / total : 0) + (BAR * 2 / 5) * parts / PARTS;
+  cw_loading_set(bar, BAR, CW_LOAD_TEXTURES);
+  return G.built;
 }
 
 static void init(void *u) {

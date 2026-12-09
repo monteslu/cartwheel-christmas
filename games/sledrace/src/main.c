@@ -60,18 +60,35 @@ static cw_shell_setting SETTINGS[2] = {
 
 /* ── starting things ───────────────────────────────────────────────── */
 
-static void build_hill(int hill) {
-  sim_build_hill(&GS.hill_data, hill);
-  /* SLED_FLAT=1 (the jump gate's control): every kicker flattened, so nobody leaves the snow */
-  const char *flat = ENV("SLED_FLAT");
-  if (flat && atoi(flat))
-    for (int r = 0; r < GS.hill_data.ramps; r++) GS.hill_data.ramp[r].h = 0;
-  world_build(&GS.hill_data);
+/* A hill is built in HILL_PARTS parts, one a frame under a loading screen (a few tens of milliseconds each, where the
+ * whole was a frame of a quarter of a second): its course and what stands on it, the WORLD_BUILD_PARTS of its
+ * drawing (world.c), then its snow. In order, they are the one go build_hill makes. */
+static void build_hill_part(int hill, int part) {
+  CW_PROFILE_SCOPE("sled.build_hill");
+  if (part == 0) {
+    sim_build_hill(&GS.hill_data, hill);
+    /* SLED_FLAT=1 (the jump gate's control): every kicker flattened, so nobody leaves the snow */
+    const char *flat = ENV("SLED_FLAT");
+    if (flat && atoi(flat))
+      for (int r = 0; r < GS.hill_data.ramps; r++) GS.hill_data.ramp[r].h = 0;
+    return;
+  }
+  if (part <= WORLD_BUILD_PARTS) {
+    world_build_part(&GS.hill_data, part - 1);
+    return;
+  }
   fx_build(&GS.hill_data);
   attract_built = false;
 }
+static void build_hill(int hill) {
+  for (int p = 0; p < HILL_PARTS; p++) build_hill_part(hill, p);
+}
 
-void game_build_hill(int hill) { build_hill(hill), GS.hill = hill; }
+/* the warm-up's (warm.c): part of a hill, the hill the game shows once its last part is built */
+void game_build_hill_part(int hill, int part) {
+  build_hill_part(hill, part);
+  if (part == HILL_PARTS - 1) GS.hill = hill;
+}
 
 /* the line-up: people on the front row in their seat's colours, computer kids behind */
 static void lineup(void) {
@@ -98,16 +115,17 @@ static void lineup(void) {
   view_setup(GS.players);
 }
 
-/* Another hill is built under a loading screen (cw_loading_begin), never in a frame of play: building its meshes and
- * sending them to the GPU takes tens of milliseconds. Its programs were all made at the start (warm.c), so the
+/* Another hill is built under a loading screen (cw_loading_begin), never in a frame of play, a part a frame (building
+ * its meshes and sending them to the GPU took a frame of a quarter of a second in one go). Its programs were all made at the start (warm.c), so the
  * screen is up for a few frames. */
 static int loading_hill = -1, loading_step;
 static void enter_lineup(int hill);
 static bool hill_step(void *user) {
   (void)user;
-  cw_loading_set(loading_step, 2, CW_LOAD_MESHES);
+  cw_loading_set(loading_step, HILL_PARTS + 1, CW_LOAD_MESHES);
   if (loading_step++ == 0) return false; /* (the screen is shown before the frame that builds) */
-  build_hill(loading_hill);
+  build_hill_part(loading_hill, loading_step - 2); /* a part a frame */
+  if (loading_step - 1 < HILL_PARTS) return false;
   enter_lineup(loading_hill);
   loading_hill = -1;
   return true;
@@ -606,12 +624,7 @@ static void init(void *user) {
   }
   a_accept = cw_action_find("ui_accept"), a_back = cw_action_find("ui_back");
   a_ui_left = cw_action_find("ui_left"), a_ui_right = cw_action_find("ui_right"), a_ui_up = cw_action_find("ui_up"), a_ui_down = cw_action_find("ui_down");
-  world_init();
-  racers_init();
-  view_init();
-  fx_init();
-  hud_init();
-  audio_init();
+  /* the world, the racers, the views, the effects, the HUD and the sounds are made in the warm-up (warm.c) */
   GS.ph = PH_ATTRACT;
   builds_init();
   cw_debug_i32("sled.phase", &d_phase);

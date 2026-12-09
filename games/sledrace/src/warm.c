@@ -22,33 +22,69 @@
 #include "cartwheel/render3d.h"
 
 static cw_node kept[HILLS];
-static int n_kept, stage;
+static int n_kept;
 static bool finished, busy;
 
 static uint64_t finish_frame = (uint64_t)-1;
 bool warm_busy(void) { return busy; }
 uint64_t warm_frame(void) { return finish_frame; }
 
+/* The warm-up's steps, one a frame, each a few tens of milliseconds at most (a frame that runs for long is a window
+ * that cannot be redrawn: it looks locked up). In the order the game always made these things in: what init made
+ * (the snow's materials, the racers' models, the views and effects, the HUD and its glyphs, the sounds), then
+ * Lantern Ridge and Pinewood Run, each kept (not in a test), then Cocoa Bend and the title's race. A test (no spread
+ * warm-up) runs every step in its first frame, as it ran init. */
+enum { W_START, W_WORLD, W_RACERS, W_VIEW, W_HUD, W_GLYPHS, W_HUD_REST, W_AUDIO, W_HILL_2, W_HILL_1, W_HILL_0, W_ATTRACT, W_DONE };
+static int warm_parts(int ph) {
+  switch (ph) {
+  case W_WORLD: return WORLD_INIT_PARTS;
+  case W_RACERS: return RACERS_INIT_PARTS;
+  case W_HILL_2: case W_HILL_1: return cw_is_deterministic_run() ? 0 : HILL_PARTS;
+  case W_HILL_0: { /* Cocoa Bend, unless the game shows it already: decided once, before its first part */
+    static int parts = -1;
+    if (parts < 0) parts = GS.hill != 0 || !GS.hill_data.n ? HILL_PARTS : 0;
+    return parts;
+  }
+  default: return 1;
+  }
+}
+static int wphase, wpart, steps_done;
 bool warm_step(void *user) {
   (void)user;
-  enum { STEPS = 4 };
-  switch (stage) {
-    case 0: /* (the loading screen shows before the first hill is built) */
-      break;
-    case 1:
-    case 2:
-      if (!cw_is_deterministic_run()) {
-        game_build_hill(HILLS - stage);
-        kept[n_kept++] = world_hill_keep();
-      }
-      break;
-    case 3:
-      game_attract_setup();
-      break;
+  CW_PROFILE_SCOPE("sled.warm_step");
+  int glyphs = 0, glyphs_all = 1;
+  /* (a phase with no parts left is passed in the same call) */
+  while (wphase < W_DONE && wpart >= warm_parts(wphase)) wphase++, wpart = 0;
+  switch (wphase) {
+  case W_START: /* (the loading screen shows before the first part is made) */
+    break;
+  case W_WORLD: world_init_part(wpart); break;
+  case W_RACERS: racers_init_part(wpart); break;
+  case W_VIEW:
+    view_init();
+    fx_init();
+    break;
+  case W_HUD: hud_init_fonts(); break;
+  case W_GLYPHS:
+    if (!hud_glyphs_step(20, &glyphs, &glyphs_all)) wpart--; /* (the same part again, until every glyph is baked) */
+    break;
+  case W_HUD_REST: hud_init_rest(); break;
+  case W_AUDIO: audio_init(); break;
+  case W_HILL_2:
+  case W_HILL_1:
+    game_build_hill_part(wphase == W_HILL_2 ? 2 : 1, wpart);
+    if (wpart == HILL_PARTS - 1) kept[n_kept++] = world_hill_keep();
+    break;
+  case W_HILL_0: game_build_hill_part(0, wpart); break;
+  case W_ATTRACT: game_attract_setup(); break;
   }
-  stage++;
-  cw_loading_set(stage, STEPS, CW_LOAD_MESHES);
-  return stage >= STEPS;
+  if (wphase < W_DONE) wpart++, steps_done++;
+  while (wphase < W_DONE && wpart >= warm_parts(wphase)) wphase++, wpart = 0;
+  /* the bar: the steps made of about all there are (the glyphs' steps depend on the machine: counted as twelve) */
+  int all = 1 + WORLD_INIT_PARTS + RACERS_INIT_PARTS + 4 + 12 + 3 * HILL_PARTS + 1;
+  int d = steps_done > all - 1 ? all - 1 : steps_done;
+  cw_loading_set(wphase >= W_DONE ? all : d, all, CW_LOAD_MESHES);
+  return wphase >= W_DONE;
 }
 
 /* ── the drawables of the game's own nodes ── */
@@ -146,6 +182,166 @@ static t3_vec3 centre_of(t3_object *o, float *r) {
   return c;
 }
 
+/* The rungs: a preset, and what Auto's step under it caps (cartwheel/quality.h: High; High with shadows Medium; Medium;
+ * Medium with ambient occlusion off; Low; Low with effects Very Low; Very Low) */
+static const struct { cw_quality q; int8_t cap[CW_GFX_ENGINE_COUNT]; bool caps, shadows; } RUNG[] = {
+  { CW_QUALITY_HIGH, { 0 }, false, true },
+  { CW_QUALITY_HIGH, { -1, -1, CW_GFX_SHADOWS_MEDIUM, -1, -1, -1 }, true, false },
+  { CW_QUALITY_ULTRA, { 0 }, false, false },
+  { CW_QUALITY_MEDIUM, { 0 }, false, false },
+  { CW_QUALITY_MEDIUM, { -1, CW_GFX_SSAO_OFF, -1, -1, -1, -1 }, true, false },
+  { CW_QUALITY_LOW, { 0 }, false, true },
+  { CW_QUALITY_LOW, { -1, -1, -1, -1, CW_QUALITY_VERY_LOW, -1 }, true, false },
+  { CW_QUALITY_VERY_LOW, { 0 }, false, true },
+};
+enum { RUNGS = sizeof RUNG / sizeof RUNG[0] };
+
+/* What warm_finish draws, as a list of renders made a few at a time: a loading phase (cw_loading_begin) runs
+ * finish_step once a frame under the loading screen, as many renders a call as fit in about 25 ms, where all of them
+ * in one frame held the window still for a second or two. They are the same renders in the same order. */
+static struct {
+  int w, h, rung, view, item, slice, bite, programs;
+  bool rung_on, shadow_on;
+  cw_node sun, cam;
+  t3_vec3 cam_p;
+  uint32_t saved;
+  cw_quality q0;
+  int renders, renders_all;
+} F;
+
+static void finish_begin(void) {
+  /* small pictures and small shadow maps: a program and a pipeline are made for a format, never for a size, and a
+   * slow GPU (or a software one) draws these two hundred renders in the time of a few frames */
+  cw_drawable_size(&F.w, &F.h);
+  F.w = F.w / 16 > 64 ? F.w / 16 : 64, F.h = F.h / 16 > 36 ? F.h / 16 : 36;
+  F.sun = cw_node_get(world_level(), "Sun");
+  prune_kept();
+  n_items = 0;
+  t3_scene *sc = cw_render3d_scene(cw_scene_app_tree());
+  if (sc) t3_object_traverse(cw_node3d_object(world_level()), collect, NULL);
+  /* the first of each kind, for the shadow maps */
+  qsort(items, (size_t)n_items, sizeof *items, by_key);
+  int firsts = 0;
+  for (int i = 0; i < n_items; i++) {
+    items[i].first = !i || items[i].key != items[i - 1].key;
+    if (items[i].first && items[i].o->cast_shadow) firsts++;
+  }
+  for (int i = 0; i < n_items; i++) items[i].o->visible = true, items[i].o->frustum_culled = false;
+  fx_warm(true);
+  F.cam = view_camera(0);
+  F.cam_p = cw_node3d_global_position(F.cam);
+  F.saved = cw_quality_saved();
+  F.q0 = cw_quality_get();
+  F.rung = 0, F.view = 4, F.item = 0, F.rung_on = F.shadow_on = false;
+  F.renders = 0, F.renders_all = 0;
+  cw_render3d_stats st;
+  cw_render3d_get_stats(cw_scene_app_tree(), &st);
+  F.programs = st.programs;
+  for (int r = 0; r < RUNGS; r++) F.renders_all += 4 + (RUNG[r].shadows ? firsts : 0);
+}
+
+/* the next render (or the setting change before it); false once there are none left */
+static bool finish_next(void) {
+  if (F.rung >= RUNGS) return false;
+  if (!F.rung_on) {
+    cw_quality_set(RUNG[F.rung].q, false);
+    if (RUNG[F.rung].caps && !cw_quality_scope_push("warm", RUNG[F.rung].cap)) {
+      F.renders += 4 + (RUNG[F.rung].shadows ? 1 : 0); /* (the bar only) */
+      F.rung++;
+      return true;
+    }
+    F.rung_on = true, F.view = 4, F.item = 0, F.shadow_on = false, F.slice = 0, F.bite = 1;
+    return true;
+  }
+  /* A rung's settings make every material's program again (its shadows, its effects): in one render that was a frame of
+   * half a second. So the first of each kind is drawn alone first, a bite of kinds a render, as the engine's shader
+   * phase reveals a scene: one kind while each render still makes a program, doubling up to sixteen while none come. */
+  if (F.slice < n_items) {
+    cw_render3d_stats st;
+    for (int i = 0; i < n_items; i++) items[i].o->visible = false;
+    int shown = 0;
+    while (F.slice < n_items && shown < F.bite) {
+      if (items[F.slice].first) items[F.slice].o->visible = true, shown++;
+      F.slice++;
+    }
+    view_setup(4);
+    world_lod_shadows(4);
+    cw_node_set(F.sun, "shadow_size", cw_val_int(256));
+    draw(F.w, F.h);
+    for (int i = 0; i < n_items; i++) items[i].o->visible = true;
+    cw_render3d_get_stats(cw_scene_app_tree(), &st);
+    F.bite = st.programs != F.programs ? 1 : F.bite < 16 ? F.bite * 2 : 16;
+    F.programs = st.programs;
+    return true;
+  }
+  if (F.view >= 1) {
+    view_setup(F.view);
+    world_lod_shadows(F.view);
+    cw_node_set(F.sun, "shadow_size", cw_val_int(256));
+    draw(F.w, F.h);
+    F.view--, F.renders++;
+    return true;
+  }
+  if (RUNG[F.rung].shadows) {
+    /* each kind of caster alone, from beside it: inside the sun's nearest cascade whatever the Shadows setting */
+    if (!F.shadow_on) {
+      for (int i = 0; i < n_items; i++) items[i].o->visible = false;
+      F.shadow_on = true;
+    }
+    while (F.item < n_items && (!items[F.item].first || !items[F.item].o->cast_shadow)) F.item++;
+    if (F.item < n_items) {
+      item *it = &items[F.item++];
+      float rad;
+      t3_vec3 c = centre_of(it->o, &rad);
+      float d = rad * 1.6f + 2.0f;
+      it->o->visible = true;
+      cw_node3d_set_position(F.cam, (t3_vec3){ c.x + d * 0.5f, c.y + d * 0.45f, c.z + d * 0.75f });
+      cw_node3d_look_at(F.cam, c, (t3_vec3){ 0, 1, 0 });
+      draw(F.w, F.h);
+      it->o->visible = false;
+      F.renders++;
+      return true;
+    }
+    for (int i = 0; i < n_items; i++) items[i].o->visible = true;
+    cw_node3d_set_position(F.cam, F.cam_p);
+  }
+  if (RUNG[F.rung].caps) cw_quality_scope_pop();
+  F.rung++, F.rung_on = false;
+  return true;
+}
+
+static void finish_end(void) {
+  /* the settings as they were: the player's saved choice, or the preset (or Auto's rung) they were on, which is
+   * the engine's start (High, or the host's preferred preset) until Auto steps */
+  if (F.saved) cw_quality_restore(F.saved);
+  else cw_quality_set(F.q0, false);
+  view_setup(1);
+  world_lod_shadows(0);
+  for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
+  fx_warm(false);
+  free(items);
+  items = NULL, n_items = cap_items = 0;
+  busy = false;
+  for (int k = 0; k < n_kept; k++)
+    if (cw_node_valid(kept[k])) cw_node_free(kept[k]);
+  n_kept = 0;
+}
+
+static bool finish_step(void *user) {
+  (void)user;
+  CW_PROFILE_SCOPE("sled.warm_finish");
+  uint64_t t0 = cw_profile_now_ns();
+  bool more = true;
+  while ((more = finish_next()) && (double)(cw_profile_now_ns() - t0) / 1e6 < 25) {}
+  cw_loading_set(F.renders < F.renders_all ? F.renders : F.renders_all - 1, F.renders_all, CW_LOAD_SCENE);
+  if (more) return false;
+  finish_end();
+  cw_loading_set(F.renders_all, F.renders_all, CW_LOAD_SCENE);
+  return true;
+}
+
+/* the first update after the warm-up: the renders above, as a loading phase of their own (a test, or the control
+ * SLED_WARM_SKIP=1, makes none of them) */
 void warm_finish(void) {
   if (finished) return;
   finished = true;
@@ -153,77 +349,9 @@ void warm_finish(void) {
   const char *skip = getenv("SLED_WARM_SKIP");
   if (!cw_is_deterministic_run() && !(skip && atoi(skip))) {
     busy = true;
-    cw_tree *t = cw_scene_app_tree();
-    /* small pictures and small shadow maps: a program and a pipeline are made for a format, never for a size, and a
-     * slow GPU (or a software one) draws these two hundred renders in the time of a few frames */
-    int w, h;
-    cw_drawable_size(&w, &h);
-    w = w / 16 > 64 ? w / 16 : 64, h = h / 16 > 36 ? h / 16 : 36;
-    cw_node sun = cw_node_get(world_level(), "Sun");
-    prune_kept();
-    n_items = 0;
-    t3_scene *sc = cw_render3d_scene(t);
-    if (sc) t3_object_traverse(cw_node3d_object(world_level()), collect, NULL);
-    /* the first of each kind, for the shadow maps */
-    qsort(items, (size_t)n_items, sizeof *items, by_key);
-    for (int i = 0; i < n_items; i++) items[i].first = !i || items[i].key != items[i - 1].key;
-    for (int i = 0; i < n_items; i++) items[i].o->visible = true, items[i].o->frustum_culled = false;
-    fx_warm(true);
-    cw_node cam = view_camera(0);
-    t3_vec3 cam_p = cw_node3d_global_position(cam);
-    uint32_t saved = cw_quality_saved();
-    cw_quality q0 = cw_quality_get();
-    /* the rungs: a preset, and what Auto's step under it caps (cartwheel/quality.h: High; High with shadows Medium;
-     * Medium; Medium with ambient occlusion off; Low; Low with effects Very Low; Very Low) */
-    static const struct { cw_quality q; int8_t cap[CW_GFX_ENGINE_COUNT]; bool caps, shadows; } RUNG[] = {
-      { CW_QUALITY_HIGH, { 0 }, false, true },
-      { CW_QUALITY_HIGH, { -1, -1, CW_GFX_SHADOWS_MEDIUM, -1, -1, -1 }, true, false },
-      { CW_QUALITY_ULTRA, { 0 }, false, false },
-      { CW_QUALITY_MEDIUM, { 0 }, false, false },
-      { CW_QUALITY_MEDIUM, { -1, CW_GFX_SSAO_OFF, -1, -1, -1, -1 }, true, false },
-      { CW_QUALITY_LOW, { 0 }, false, true },
-      { CW_QUALITY_LOW, { -1, -1, -1, -1, CW_QUALITY_VERY_LOW, -1 }, true, false },
-      { CW_QUALITY_VERY_LOW, { 0 }, false, true },
-    };
-    for (int r = 0; r < (int)(sizeof RUNG / sizeof RUNG[0]); r++) {
-      cw_quality_set(RUNG[r].q, false);
-      if (RUNG[r].caps && !cw_quality_scope_push("warm", RUNG[r].cap)) continue;
-      for (int v = 4; v >= 1; v--) {
-        view_setup(v);
-        world_lod_shadows(v);
-        cw_node_set(sun, "shadow_size", cw_val_int(256));
-        draw(w, h);
-      }
-      if (RUNG[r].shadows) {
-        /* each kind of caster alone, from beside it: inside the sun's nearest cascade whatever the Shadows setting */
-        for (int i = 0; i < n_items; i++) items[i].o->visible = false;
-        for (int i = 0; i < n_items; i++) {
-          if (!items[i].first || !items[i].o->cast_shadow) continue;
-          float rad;
-          t3_vec3 c = centre_of(items[i].o, &rad);
-          float d = rad * 1.6f + 2.0f;
-          items[i].o->visible = true;
-          cw_node3d_set_position(cam, (t3_vec3){ c.x + d * 0.5f, c.y + d * 0.45f, c.z + d * 0.75f });
-          cw_node3d_look_at(cam, c, (t3_vec3){ 0, 1, 0 });
-          draw(w, h);
-          items[i].o->visible = false;
-        }
-        for (int i = 0; i < n_items; i++) items[i].o->visible = true;
-        cw_node3d_set_position(cam, cam_p);
-      }
-      if (RUNG[r].caps) cw_quality_scope_pop();
-    }
-    /* the settings as they were: the player's saved choice, or the preset (or Auto's rung) they were on, which is
-     * the engine's start (High, or the host's preferred preset) until Auto steps */
-    if (saved) cw_quality_restore(saved);
-    else cw_quality_set(q0, false);
-    view_setup(1);
-    world_lod_shadows(0);
-    for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
-    fx_warm(false);
-    free(items);
-    items = NULL, n_items = cap_items = 0;
-    busy = false;
+    finish_begin();
+    cw_loading_begin(finish_step, NULL);
+    return;
   }
   for (int k = 0; k < n_kept; k++)
     if (cw_node_valid(kept[k])) cw_node_free(kept[k]);

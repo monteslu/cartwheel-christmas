@@ -17,14 +17,31 @@ typedef struct { char text[40]; uint32_t color; int t; } toast;
 static toast TO[MAX_PLAYERS];
 static cw_texture hill_img[HILLS + 1];
 
-void hud_init(void) {
+/* The HUD in three calls under the loading screen: hud_init_fonts, then hud_glyphs_step until it is done (the two
+ * fonts' printable glyphs, a glyph at a time in the order one go bakes them: the same atlas), then hud_init_rest. */
+void hud_init_fonts(void) {
   const cw_font_desc fd = { .mode = CW_FONT_SDF, .sdf_padding = 10 };
   F = cw_font_load("fonts/Fredoka-Bold.ttf", &fd);
   FT = cw_font_load("fonts/TitanOne-Regular.ttf", &fd);
   if (!F.id || !FT.id) CW_FATAL("sledrace: a font did not load");
   cw_prompt_set_font(F);
-  cw_font_preload_range(F, 32, 126);
-  cw_font_preload_range(FT, 32, 126);
+}
+bool hud_glyphs_step(double budget_ms, int *done, int *total) {
+  CW_PROFILE_SCOPE("sled.hud_glyphs");
+  enum { FIRST = 32, LAST = 126, PER = LAST - FIRST + 1, ALL = 2 * PER };
+  static int next;
+  uint64_t t0 = cw_profile_now_ns();
+  while (next < ALL) {
+    int c = FIRST + next % PER;
+    cw_font_preload_range(next < PER ? F : FT, c, c);
+    next++;
+    if ((double)(cw_profile_now_ns() - t0) / 1e6 >= budget_ms) break;
+  }
+  if (done) *done = next;
+  if (total) *total = ALL;
+  return next >= ALL;
+}
+void hud_init_rest(void) {
   flash_init(&fm_count, "countdown");
   flash_init(&fm_toast, "toast");
   flash_init(&fm_boost, "boost");

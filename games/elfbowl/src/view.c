@@ -2,6 +2,7 @@
  * (dress.c) round it. Lengths are the simulation's px (bowl.h) until the last moment, VW() turns them into render
  * units, so every number here reads against the original's. */
 #include "view.h"
+#include "cartwheel/profile.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -261,6 +262,8 @@ void view_init(cw_node root) {
 static t3_material *M_lane, *M_app, *M_gut, *M_cap, *M_kick, *M_pit, *M_curtain, *M_trim, *M_maskbox, *M_bar;
 
 bool view_build_step(void) {
+  static const char *const PART[] = { "elfbowl.alley0", "elfbowl.alley1", "elfbowl.alley2", "elfbowl.alley3", "elfbowl.alley4", "elfbowl.alley5", "elfbowl.alley6", "elfbowl.alley7", "elfbowl.alley8", "elfbowl.alley9" };
+  CW_PROFILE_SCOPE(PART[V.step < 9 ? V.step : 9]);
   switch (V.step++) {
   case 0:
     V.alley = cw_node_new("Node3D", "Alley");
@@ -315,17 +318,20 @@ bool view_build_step(void) {
   case 4:
     return false;
   case 5: {
-    /* the elves on the spots and the crowd, and the workshop's dressing */
+    /* the elves on the spots and the crowd, then (a step of its own) the workshop's dressing */
     elves_init(V.alley);
+    return false;
+  }
+  case 6: {
     dress_build(V.alley);
     elves_set_raise(V.raise_px);
     dress_set_raise(V.raise_px);
     return false;
   }
-  case 6: {
+  case 7: {
     /* the ball: layer 2, so the lane's mirror (the probe) leaves it out */
     /* the ball: a glass ornament in each seat's colour (view_ball_seat picks the bowler's) */
-    static const float SEAT[4][3] = { { 0.80f, 0.05f, 0.06f }, { 0.06f, 0.22f, 0.85f }, { 0.05f, 0.55f, 0.14f }, { 0.95f, 0.65f, 0.04f } };
+    const float (*SEAT)[3] = BW_SEAT_ORNAMENT;
     for (int k = 0; k < 4; k++) V.ball_m[k] = lacquer(texture(bw_tex_ornament(SEAT[k][0], SEAT[k][1], SEAT[k][2], k), BW_BALL_TEX_W, BW_BALL_TEX_H, false), 1, 1, 1, 0.16f, 1, 0.02f);
     for (int k = 0; k < 4; k++) V.ball_m[k]->metalness = 0.25f;
     t3_retain(V.ball_m[0]);
@@ -369,7 +375,7 @@ bool view_build_step(void) {
     V.rake = piece(V.alley, "Rake", gb_geometry(&r), standard(0.06f, 0.06f, 0.07f, 0.5f, 0.4f), true, true);
     return false;
   }
-  case 7: {
+  case 8: {
     /* the lamps over our lane (their shadows: the ball's and the pins'), the deck lamp under the masking panel, a
      * lamp over each lane beside ours, and the warm light that swells over the deck */
     const t3_color warm = { 1.0f, 0.90f, 0.78f };

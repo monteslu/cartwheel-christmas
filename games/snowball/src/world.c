@@ -2,6 +2,7 @@
  * scene file (assets/scenes/main.cwscene) holds the camera, the sun, the cool fill, the sky and the post stack; the
  * yard, its dressing, the snowmen, the snowballs, the stars and the gifts are built here from models.c. */
 #include <math.h>
+#include "cartwheel/profile.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -367,7 +368,34 @@ static void dressing(const sim *s) {
   }
 }
 
-void world_init(cw_node root) {
+/* The yard is built in four steps, one a frame under the loading screen (the app's warm-up), in the order one go
+ * would build it: the models' textures and materials, the ground and the forts, the dressing, then the snowmen and
+ * everything that moves. */
+static void world_init_begin(cw_node root);
+static void world_init_end(void);
+static sim init_sim; /* the forts' and the dressing's layout (a round's start) */
+static int init_step;
+bool world_init_step(cw_node root) {
+  CW_PROFILE_SCOPE("snowball.world_init");
+  switch (init_step++) {
+  case 0:
+    world_init_begin(root);
+    return false;
+  case 1:
+    ground();
+    sim_init(&init_sim, MAXP, 1);
+    forts(&init_sim);
+    return false;
+  case 2:
+    dressing(&init_sim);
+    return false;
+  default:
+    world_init_end();
+    return true;
+  }
+}
+
+static void world_init_begin(cw_node root) {
   memset(&W, 0, sizeof W);
   models_init();
   W.camera = cw_node_get(root, "Camera");
@@ -380,11 +408,9 @@ void world_init(cw_node root) {
   W.yard = t3_group_new();
   cw_node3d_set_object(W.node, W.yard);
   t3_release(W.yard);
-  ground();
-  sim tmp;
-  sim_init(&tmp, MAXP, 1);
-  forts(&tmp);
-  dressing(&tmp);
+}
+
+static void world_init_end(void) {
   for (int i = 0; i < MAXP; i++) {
     model_snowman(&W.sm[i], i);
     t3_object_add(W.yard, W.sm[i].root);
