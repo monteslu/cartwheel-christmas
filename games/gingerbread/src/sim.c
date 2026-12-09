@@ -199,6 +199,11 @@ static void board_init(sim_board *bd, float half_w) {
   sd.material.friction = 0.9f;
   b2Polygon top = b2MakeRoundedBox(half_w - 0.02f, 0.08f, 0.02f);
   b2CreatePolygonShape(bd->plate, &sd, &top);
+  /* the piped border round the board's edge: a little lip that stops a piece sliding off its foot */
+  for (int e = -1; e <= 1; e += 2) {
+    b2Polygon lip = b2MakeOffsetRoundedBox(0.02f, 0.03f, (b2Vec2){ (float)e * (half_w - 0.03f), 0.1f + 0.01f }, b2Rot_identity, 0.02f);
+    b2CreatePolygonShape(bd->plate, &sd, &lip);
+  }
   b2BodyDef cd = b2DefaultBodyDef();
   cd.position = (b2Pos){ 0, -0.45f };
   bd->counter = b2CreateBody(bd->world, &cd);
@@ -644,7 +649,7 @@ void sim_judge(sim_game *g, int b) {
   sim_targets(g, H, C);
   int hs = 0, cs = 0, ss = 0;
   for (int k = 0; k < 3; k++) hs += bd->height >= H[k], cs += bd->candy >= C[k];
-  ss = (bd->roof_on_top ? 1 : 0) + (bd->walls_up >= 2 ? 1 : 0) + (bd->lost <= (g->mode == MODE_TOGETHER ? 2 : 1) ? 1 : 0);
+  ss = (bd->roof_on_top ? 1 : 0) + (bd->walls_up >= 2 ? 1 : 0) + (bd->lost <= (g->mode == MODE_TOGETHER ? 5 : 3) ? 1 : 0);
   bd->stars[0] = hs, bd->stars[1] = cs, bd->stars[2] = ss;
 }
 

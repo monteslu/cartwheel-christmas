@@ -476,8 +476,10 @@ static void build_board(int slot, float half_w, uint32_t ribbon) {
     gb_quad_facing(&lip, rim, uv, mx * 3, 1, mz * 3);
   }
   float loop[64][3];
-  for (int i = 0; i < np; i++) loop[i][0] = pts[i][0] * 0.985f, loop[i][1] = BOARD_TOP + 0.005f, loop[i][2] = pts[i][2] * 0.985f;
-  gb_pipe(&ice, (const float (*)[3])loop, np, 0.03f, 0.25f, true);
+  /* over the simulation's lip (sim.c): its ends at half_w - 0.03, as high */
+  float f = (half_w - 0.03f) / hw;
+  for (int i = 0; i < np; i++) loop[i][0] = pts[i][0] * f, loop[i][1] = BOARD_TOP + 0.018f, loop[i][2] = pts[i][2] * 0.97f;
+  gb_pipe(&ice, (const float (*)[3])loop, np, 0.042f, 0.25f, true);
   t3_retain(ribbon_m[slot < BOARDS ? slot : SEATS]), t3_retain(gold_m), t3_retain(frost_m), t3_retain(pipe_m);
   (void)ribbon;
   piece(n, "Drum", gb_geometry(&drum), ribbon_m[slot < BOARDS ? slot : SEATS], false, true);

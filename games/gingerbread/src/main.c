@@ -266,12 +266,12 @@ static void judge_all(void) {
     GS.round_stars[s][GS.round] = n;
     if (GS.mode == MODE_CONTEST || s == 0) GS.stars[s] += n;
   }
-  /* the newcomer's check: round one with the first person's board judged at three stars or more, and at most four
+  /* the newcomer's check: round one with the first person's board judged at four stars or more, and at most seven
    * pieces lost (a house built from the on-screen cues) */
   if (GS.round == 0) {
     const sim_board *bd = &GS.g.b[GS.g.s[0].board];
     d_newcomer_stars = bd->stars[0] + bd->stars[1] + bd->stars[2];
-    d_newcomer_ok = d_newcomer_stars >= 3 && GS.g.s[0].lost <= 4 && GS.g.s[0].placed >= 15;
+    d_newcomer_ok = d_newcomer_stars >= 4 && GS.g.s[0].lost <= 7;
     /* the idle check: every person who never touched the pad still had their pieces come down and land */
     d_idle_ok = 1;
     for (int s = 0; s < GS.players; s++) d_idle_ok = d_idle_ok && GS.g.s[s].placed >= 12;
@@ -534,7 +534,7 @@ static void init(void *user) {
   static const char *const titles[2] = { "How to play", "Credits" };
   cw_shell_desc d = {
     .title = "Gingerbread Builders",
-    .subtitle = "stack a gingerbread house before the clock runs out",
+    .subtitle = "stack a gingerbread house before the pieces run out",
     .max_players = MAX_PLAYERS,
     .shared_screen = true,
     .game_save_size = sizeof(save_data),

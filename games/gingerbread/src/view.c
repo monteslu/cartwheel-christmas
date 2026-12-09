@@ -58,7 +58,9 @@ void view_judge(const sim_game *g, int b, float t) {
   float k = fminf(1, t / 0.7f);
   k = k * k * (3 - 2 * k);
   float td = fit(w, h, fov), ty = -1.2f + h * 0.5f;
-  cx += (bx - cx) * k * 0.2f, cy += (ty - cy) * k * 0.2f, dist += (td - dist) * k * 0.2f;
+  (void)k;
+  const float e = 0.07f; /* about half a second to settle on the next house */
+  cx += (bx - cx) * e, cy += (ty - cy) * e, dist += (td - dist) * e;
   place(cx, cy, dist, 0.12f, fov);
 }
 

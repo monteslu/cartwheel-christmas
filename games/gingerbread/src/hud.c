@@ -274,7 +274,7 @@ static void play_hud(const sim_game *g, float size) {
   for (int s = 0; s < g->seats; s++) {
     float x;
     if (g->mode == MODE_CONTEST) {
-      cw_vec2 p;
+      cw_vec2 p = cw_v2(cv.x * 0.5f, 0);
       project((t3_vec3){ seat_board_x(g, s), 3, 0 }, &p);
       x = p.x;
     } else x = cv.x * ((float)s + 0.5f) / (float)g->seats;
@@ -283,7 +283,7 @@ static void play_hud(const sim_game *g, float size) {
     panel(g, s, x, w, size);
   }
   /* the counter's front: the clock in the middle, under each person's board the buttons and the words */
-  cw_vec2 front;
+  cw_vec2 front = cw_v2(0, cv.y * 0.85f);
   project((t3_vec3){ 0, 0, 1.9f }, &front);
   float fy = front.y + size * 0.5f;
   {
@@ -294,7 +294,7 @@ static void play_hud(const sim_game *g, float size) {
     cw_r2d_round_rect((cw_rect){ cx - size * 3.4f, cy - size * 0.3f, size * 6.8f, size * 1.9f }, size * 0.8f, 12, cw_rgba(1.0f, 0.96f, 0.88f, 0.96f));
     bool late = g->time_left < 10 && g->state == R_PLAY;
     text_plainf(FT, t, cx, cy - size * 0.05f, size * 1.25f, late ? cw_rgba(0.62f, 0.06f, 0.08f, 1) : INK, CW_ALIGN_CENTER);
-    char r[16];
+    char r[24];
     snprintf(r, sizeof r, "Round %d", GS.round + 1);
     textf(F, r, cx, cy - size * 1.5f, size * 0.85f, CREAM, CW_ALIGN_CENTER);
   }
@@ -308,7 +308,7 @@ static void play_hud(const sim_game *g, float size) {
     if (!st->human) continue;
     /* the buttons: all of them early in the first round, then only what matters now */
     float py = cv.y - size * 1.4f;
-    if (g->mode == MODE_CONTEST && g->boards == 4 && (s == 1 || s == 2)) py -= size * 2.3f; /* (clear of the clock) */
+    if (fabsf(p.x - cv.x * 0.5f) < size * 7.5f) py -= size * 2.3f; /* (clear of the clock) */
     if (GS.round == 0 && g->time < 14)
       prompt_pill(g->players > 2 ? "{move_left|move_right} {turn_right} {drop}" : "{move_left|move_right} move  {turn_right} turn  {drop} drop", s, p.x, py, size * 0.8f, 1);
     else if (st->icing > 0 && g->b[st->board].height > 1.4f)
@@ -343,7 +343,7 @@ static void play_hud(const sim_game *g, float size) {
     float f = g->count_t - floorf(g->count_t);
     float k = f < 0.25f ? smooth01(f / 0.25f) : 1 - smooth01((f - 0.6f) / 0.4f);
     float v = flash_feed(&fm_count, k);
-    char t[8];
+    char t[16];
     snprintf(t, sizeof t, "%d", n);
     textf(FT, t, cv.x * 0.5f, cv.y * 0.3f, size * 5 * (0.7f + 0.3f * v), cw_rgba(1, 0.92f, 0.6f, fmaxf(0.0f, v)), CW_ALIGN_CENTER);
   } else if (g->state == R_PLAY && g->time < 1.2f) {
@@ -422,7 +422,7 @@ static void judging(float size) {
     if (!project(elves_card(k), &p)) continue;
     float appear = fminf(1, fmaxf(0, (t - 0.5f - 0.35f * (float)k) / 0.3f));
     if (appear <= 0) continue;
-    float s = size * 1.1f;
+    float s = size * 1.35f;
     if (k == 0) ruler_icon(p.x, p.y - s * 0.5f, s * 1.3f);
     else if (k == 1) gum_icon(p.x, p.y - s * 0.5f, s * 0.5f, 0xe8233a);
     else bow_icon(p.x, p.y - s * 0.5f, s * 1.1f);
