@@ -240,7 +240,7 @@ static void tick_intro(void) {
 /* the cues: the good spot for each person's piece (shown as a twinkle with the help on, and always in round one) */
 static void cues(void) {
   g_help = GS.round == 0 || GS.set_help == 0 || env_int("GB_HELP", 0);
-  for (int s = 0; s < SEATS; s++) g_cue_x[s] = 99, g_cue_turn[s] = 0;
+  for (int s = 0; s < SEATS; s++) g_cue_x[s] = 99, g_cue_turn[s] = 0, GS.g.s[s].help_x = 99;
   if (!g_help) return;
   for (int s = 0; s < GS.g.seats; s++) {
     sim_seat *st = &GS.g.s[s];
@@ -256,6 +256,7 @@ static void cues(void) {
       last_id[s] = p->id;
     }
     g_cue_x[s] = cx[s];
+    st->help_x = cx[s];
     g_cue_turn[s] = (p->turn % 2) != (ct[s] % 2) ? 1.0f : 0.0f;
   }
 }

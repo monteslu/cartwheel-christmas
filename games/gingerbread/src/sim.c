@@ -243,6 +243,7 @@ void sim_round_init(sim_game *g, int mode, int round, int players, int cpu_level
     st->human = s < g->players;
     st->piece = -1;
     st->icing = 2;
+    st->help_x = 99;
     st->left = mode == MODE_TOGETHER ? (PIECES[g->round] * 2 + g->seats - 1) / g->seats : PIECES[g->round];
     st->level = cpu_level;
     st->rng = mix32(seed ^ (uint32_t)(s + 1) * 0x9e3779b9u);
@@ -363,6 +364,8 @@ static void steer(sim_game *g, int s, const sim_input *in, float dt) {
     if (!overlaps(bd->world, p->kind, p->x, p->y, na)) p->turn = nt, p->a = na, st->events |= EV_TURN;
   }
   float target = clampf(in->steer, -1, 1) * STEER_SPEED;
+  /* the builder's help: let go within a hand's width of the good spot and the piece eases onto it */
+  if (st->human && st->help_x < 90 && in->steer == 0 && fabsf(st->help_x - p->x) < 0.25f) target = clampf((st->help_x - p->x) * 6, -1.2f, 1.2f);
   p->vx += (target - p->vx) * fminf(1, dt * 14);
   float lim = bd->half_w + 0.7f, dx = p->vx * dt;
   if (p->x + dx > lim) dx = lim - p->x, p->vx = 0;

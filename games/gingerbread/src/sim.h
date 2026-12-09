@@ -101,6 +101,7 @@ typedef struct {
   float lane_x;                /* where its pieces come down (Together: each seat its own part of the wide board) */
   int icing;
   int left;                    /* pieces still to come this round (the tray of pieces) */
+  float help_x;                /* the builder's help: the good spot a person's piece eases onto when let go near it (99 none) */
   int placed, lost, candy_placed, roofs_placed;
   uint32_t events;
   /* the computer elf's plan */
