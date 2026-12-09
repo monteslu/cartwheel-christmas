@@ -1,0 +1,15 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "The Snowy Meadow on a blue morning: a kid lays track round the firs ahead of the little steam engine" },
+    { "path": "shot-2.jpg", "label": "The Frozen River at noon: two kids build a trestle bridge while the train chuffs up behind them" },
+    { "path": "shot-3.jpg", "label": "Mountain Pass in the afternoon: four kids lay the track to a tunnel through the mountain" },
+    { "path": "shot-4.jpg", "label": "The Switch Yard: the switch thrown, the train takes the loop past the station to pick up a toy wagon" },
+    { "path": "shot-5.jpg", "label": "The North Pole at dusk: the last stop, with its striped pole and lights" },
+    { "path": "shot-6.jpg", "label": "All aboard: the train at the station, the stars won and an award for every kid" }
+  ]
+}

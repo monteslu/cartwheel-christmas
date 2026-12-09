@@ -90,7 +90,7 @@ static t3_vec3 stand_at(const sim_game *G, int i) {
     for (int r = 0; r < ROWS; r++)
       if (G->L.t[r][G->L.w - 1].terrain == T_GOAL) gr = r;
     t3_vec3 g = tile_pos(G->L.w - 2, gr);
-    float x = g.x - 1.5f + ((float)i - 1.5f) * 1.5f, z = g.z + 2.4f + (float)(i % 2) * 0.5f;
+    float x = g.x - 2.0f + ((float)i - 1.5f) * 2.4f, z = g.z + 2.4f + (float)(i % 2) * 0.6f;
     return (t3_vec3){ x, world_ground(x, z), z };
   }
   t3_vec3 c = tile_pos(s->c, s->r);
