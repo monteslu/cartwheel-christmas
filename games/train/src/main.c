@@ -161,8 +161,10 @@ static void attract_tick(void) {
   sim_game_tick(A, in);
 }
 
+static void publish(void);
 static void menu_update(cw_shell_screen screen, void *user) {
   (void)user;
+  publish(); /* (the menus' frames too: a test reads the phase on the title and the join) */
   if (screen == CW_SHELL_TITLE || screen == CW_SHELL_JOIN || screen == CW_SHELL_PAGE) attract_tick();
 #ifdef TRAIN_AUTO
   static int title_ticks;
