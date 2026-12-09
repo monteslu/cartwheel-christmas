@@ -256,7 +256,7 @@ void track_init(void) {
   ring_geo = ring_geometry();
   for (int i = 0; i < SEATS + 2; i++) {
     uint32_t col = i < SEATS ? KIDS[i].color : i == SEATS ? 0xffd45a : 0xff4040;
-    m_ghost[i] = glow_mat(col, i == SEATS ? 0.6f : 0.5f, false);
+    m_ghost[i] = glow_mat(col, i == SEATS ? 0.6f : 0.62f, false);
     m_xray[i] = glow_mat(col, 0.45f, true);
     m_ring[i] = glow_mat(col, 0.85f, false);
   }
