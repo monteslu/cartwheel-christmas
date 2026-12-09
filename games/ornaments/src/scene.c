@@ -7,6 +7,7 @@
  * flash), and a warm light in front of the tree grows with them. Presentation only: nothing here feeds the rules. */
 #include "game.h"
 
+#include "cartwheel/gi.h"
 #include "geo.h"
 #include "tex.h"
 #include "tree_layout.h"
@@ -14,7 +15,7 @@
 #define SPR_MAX 64
 #define GLITTER_MAX 900
 #define DOTS_PER 9
-#define RAIL_Y 3.02f
+#define RAIL_Y 3.2f
 #define HELD_DROP 0.10f /* the held ornament's loop under the hook */
 
 enum { S_FREE, S_HANG, S_FALL, S_POP, S_DUMP };
@@ -341,7 +342,7 @@ static void build_tree(int i) {
     wire->base.cast_shadow = false, wire->base.receive_shadow = true;
     t3_object_add(o, wire);
     t3_release(wire);
-    t3_geometry *bg = bulb_geometry(0.0034f);
+    t3_geometry *bg = bulb_geometry(0.0044f);
     t3_material *bm = t3_mesh_basic_material_new(0xffffff);
     T->bulbs = t3_instanced_mesh_new(bg, bm, TL_BULBS);
     T->bulbs->mesh.base.cast_shadow = false, T->bulbs->mesh.base.frustum_culled = false;
@@ -407,7 +408,7 @@ static void build_tree(int i) {
   snprintf(nm, sizeof nm, "Glow%d", i);
   T->glow = cw_node_new("OmniLight3D", nm);
   cw_node_add_child(V.root, T->glow);
-  cw_node_set(T->glow, "color", cw_val_color(1.0f, 0.78f, 0.5f, 1));
+  cw_node_set(T->glow, "color", cw_val_color(1.0f, 0.62f, 0.32f, 1));
   cw_node_set(T->glow, "energy", cw_val_float(0));
   cw_node_set(T->glow, "range", cw_val_float(6));
   for (int r = 0; r < ORN_ROWS; r++)
@@ -553,16 +554,8 @@ void scene_init(void) {
     }
     gb_tube(&h, (const float (*)[3])pts, 14, 0.0035f, 6);
     V.hooks = imesh(V.root, "Hooks", gb_geometry(&h), gold(), ORN_SEATS, true);
-    /* the little star that carries it, glowing gold */
-    gb st = { 0 };
-    float sp[10][2];
-    for (int k = 0; k < 10; k++) {
-      float a = 1.5707963f + (float)k * 0.6283185f, r = k % 2 ? 0.034f : 0.08f;
-      sp[k][0] = cosf(a) * r, sp[k][1] = sinf(a) * r;
-    }
-    gb_prism(&st, (const float (*)[2])sp, 10, -0.012f, 0.012f);
-    /* (the prism stands along y: turned to face the room where it is drawn) */
-    V.carrier = imesh(V.root, "Carriers", gb_geometry(&st), glow(0xffc23a, 3.0f), ORN_SEATS, false);
+    /* a little fairy light: a glowing gold bead the hook hangs from (bloom gives it its halo) */
+    V.carrier = imesh(V.root, "Carriers", t3_sphere_geometry_new(0.032f, 16, 12), glow(0xffc23a, 4.0f), ORN_SEATS, false);
   }
   /* the guide down the hook's column, the ring where it will land, the hint's arrow */
   {
@@ -631,6 +624,8 @@ void scene_layout(int trees) {
     cw_node_set(T->glow, "visible", cw_val_bool(on));
   }
   elves_layout(trees, tree_x);
+  /* the room in the ornaments: captured again for this layout (and as a tree is lit), never every frame */
+  { cw_node pr = cw_node_get(V.level, "Probe"); if (cw_node_valid(pr)) cw_reflection_probe_update(pr); }
   /* the camera: every tree whole, from the floor in front of them to over the stars, with room over them for the HUD */
   float fov = 34.0f * 3.14159265f / 180.0f;
   cw_vec2 cv = cw_r2d_canvas_size();
@@ -765,6 +760,7 @@ static void play_event(int i, const orn_tree *t, const orn_ev *e) {
       break;
     }
     case OEV_DONE:
+      { cw_node pr = cw_node_get(V.level, "Probe"); if (cw_node_valid(pr)) cw_reflection_probe_update(pr); }
       hud_toast(i, "Tree lit!", 0xfff0a0);
       audio_sfx(SFX_LIT, 0.9f, 1, i);
       elves_cheer(i, 3);
@@ -784,14 +780,16 @@ void scene_tick(const orn_night *n) {
       T->toss_t = 0;
       elves_toss(i);
     }
-    int pops = 0;
+    int pops = 0, chained = 0;
     while (T->evi < t->nev && t->ev[T->evi].at <= T->clk) {
       const orn_ev *e = &t->ev[T->evi++];
       if (e->type == OEV_POP) pops++;
+      if (e->type == OEV_CHAIN) chained = 1;
       play_event(i, t, e);
     }
     if (pops) {
       audio_sfx(SFX_POP, 0.8f, 1.0f + 0.03f * (float)pops, i);
+      if (!t->done && !chained) hud_toast(i, pops >= 5 ? "Super pop!" : pops >= 4 ? "Big pop!" : "Pop!", pops >= 4 ? 0xffd24a : 0xfff4e0);
       elves_cheer(i, 1);
       if (i < GS.players && GS.ph == PH_NIGHT) cw_input_rumble(i, 0.15f, 0.35f, 90);
     }
@@ -822,7 +820,7 @@ void scene_tick(const orn_night *n) {
 static int nb[7], nc[7], nth;
 static void put_ornament(int kind, t3_vec3 hook, float hang, float sw, float scale, bool thread) {
   if (kind < 1 || kind > 6) return;
-  scale *= 1.15f; /* the models are sized to the grid; drawn a little bigger, they fill the tree */
+  scale *= 1.12f; /* the models are sized to the grid; drawn a little bigger, they fill the tree */
   float top = TL_KIND_TOP[kind] * scale;
   /* the loop's top hangs hang metres under the hook, the ornament swung sw about the hook */
   float sx = sinf(sw), cx = cosf(sw);
@@ -903,7 +901,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
     if (!t->done) {
       float bob = 0.02f * sinf(V.t * 2.6f + (float)i);
       hk.y += bob;
-      im_set(V.carrier, nhooks, v3(hk.x, hk.y + 0.1f, hk.z), t3_quat_multiply(t3_quat_from_axis_angle(v3(0, 0, 1), 0.3f * sinf(V.t * 1.7f + (float)i)), t3_quat_from_axis_angle(v3(1, 0, 0), 1.5707963f)), v3(1, 1, 1));
+      im_set(V.carrier, nhooks, v3(hk.x, hk.y + 0.055f, hk.z), t3_quat_multiply(t3_quat_from_axis_angle(v3(0, 0, 1), 0.3f * sinf(V.t * 1.7f + (float)i)), t3_quat_from_axis_angle(v3(1, 0, 0), 1.5707963f)), v3(1, 1, 1));
       im_set(V.hooks, nhooks++, hk, t3_quat_from_axis_angle(v3(0, 1, 0), 0), v3(1.4f, 1.4f, 1.4f));
       /* the held one: tossed up from the elf's hands (or swapped with the next one), then on the hook */
       float tu = clampf((float)T->toss_t / 15.0f, 0, 1), su = clampf((float)T->swap_t / 14.0f, 0, 1);
@@ -970,7 +968,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
       float sk = T->stage_k[st];
       t3_color c = BC[k % 5];
       float breathe = 1 + 0.18f * sinf(V.t * (0.8f + 0.13f * (float)(k % 7)) + (float)k * 1.3f);
-      float b = 0.09f + sk * (2.4f + 0.9f * T->done_k) * breathe; /* (unlit: coloured glass in the dark) */
+      float b = 0.22f + sk * (4.0f + 1.5f * T->done_k) * breathe; /* (unlit: coloured glass in the dark) */
       t3_instanced_mesh_set_color_at(T->bulbs, k, (t3_color){ c.r * b + 0.012f, c.g * b + 0.012f, c.b * b + 0.014f });
     }
     if (T->bulbs->instance_color) T->bulbs->instance_color->version++;
@@ -989,7 +987,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
     lk /= ORN_STAGES;
     lights_sum += lk;
     star_sum += star;
-    cw_node_set(T->glow, "energy", cw_val_float(lk * (5.0f + 4.0f * T->done_k)));
+    cw_node_set(T->glow, "energy", cw_val_float(lk * (6.0f + 3.0f * T->done_k)));
   }
   flash_feed(&V.fm_star, star_sum); /* (once a frame: the brightest star) */
   flash_feed(&V.fm_lights, lights_sum / (float)(V.trees > 0 ? V.trees : 1));
@@ -1010,11 +1008,14 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
     float lf = V.G[out].life / V.G[out].max, s = V.G[out].size * (lf < 0.3f ? lf / 0.3f : 1);
     im_set(V.glitter, out, V.G[out].p, t3_quat_from_axis_angle(v3(0, 0, 1), V.G[out].spin * V.G[out].life), v3(s, s, s));
     t3_instanced_mesh_set_color_at(V.glitter, out, V.G[out].c);
-    gl += lf;
+    { float px = 0.028f * s * 245.0f; gl += px * px * fminf(1.0f, lf * 2.0f); } /* its area on screen (px), lit as it fades */
     out++;
   }
   V.gn = out;
-  flash_feed(&V.fm_glitter, fminf(1, gl / 150.0f));
+  { /* the glitter as a flash: its lit area against a sixth of the screen (the Harding area), as the meter judges a flash */
+    cw_vec2 cv = cw_r2d_canvas_size();
+    flash_feed(&V.fm_glitter, fminf(1, gl / fmaxf(1, cv.x * cv.y / 6.0f)));
+  }
   im_done(V.glitter, out);
   elves_sync(n, dt);
   /* the grounding check: every stand on the floor, every present on the skirt (1.2 cm of felt), every elf on its soles */

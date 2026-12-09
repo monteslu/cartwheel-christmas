@@ -68,7 +68,7 @@ void warm_finish(void) {
       if (RUNG[r].caps) cw_quality_scope_pop();
     }
     if (saved) cw_quality_restore(saved);
-    else cw_quality_set(cw_quality_is_auto() ? CW_QUALITY_HIGH : q0, false);
+    else cw_quality_set(q0, false); /* (Auto, when on, keeps choosing from the rung it was on) */
     busy = false;
   }
   scene_warm(false);

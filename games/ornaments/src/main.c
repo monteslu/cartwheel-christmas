@@ -24,7 +24,7 @@ static cw_action a_left, a_right, a_drop, a_down, a_swap, a_accept, a_back;
 static int32_t d_phase, d_state, d_night, d_nights_done, d_games_done, d_ticks, d_players, d_trees, d_results_t, d_end_reason;
 static int32_t d_lights[ORN_SEATS], d_done_tick[ORN_SEATS], d_place[ORN_SEATS], d_drops[ORN_SEATS], d_pops[ORN_SEATS], d_chain[ORN_SEATS];
 static int32_t d_stars[ORN_SEATS], d_col[ORN_SEATS], d_hint_col[ORN_SEATS], d_hint_show[ORN_SEATS], d_held[ORN_SEATS], d_dumps[ORN_SEATS];
-static int32_t d_newcomer_ok, d_newcomer_s, d_cpu_slowest_s;
+static int32_t d_newcomer_ok, d_newcomer_s, d_cpu_slowest_s, d_game_trees, d_last_end;
 static uint32_t d_hash;
 static int games_left = -1;
 static bool auto_started;
@@ -37,7 +37,7 @@ const seat_def SEATS[ORN_SEATS] = {
   { "Mira", 0xf5c21b, 0xf2c230, 0x1e9a3a },
 };
 
-typedef struct { int32_t best_stars, games, nights_lit, tuned; } save_data;
+typedef struct { int32_t best_stars, games, nights_lit, unused; } save_data;
 
 int env_int(const char *n, int def) {
   const char *v = cw_test_env(n);
@@ -209,6 +209,7 @@ static void end_night(void) {
     cw_shell_save_commit();
   }
   d_nights_done++;
+  d_last_end = N->end_reason; /* how the last night ended (orn.end_reason is the night now) */
   GS.ph = PH_NIGHT_RESULTS, GS.ph_t = 0;
   audio_music(MUS_RESULTS);
   audio_sfx(SFX_CHEER, 0.7f, 1, -1);
@@ -287,6 +288,7 @@ static void tick_results(bool final) {
 static void publish(void) {
   const orn_night *N = GS.ph == PH_ATTRACT ? &g_attract : &GS.N;
   d_phase = GS.ph, d_state = N->state, d_night = GS.night, d_players = GS.players, d_trees = N->trees, d_results_t = GS.ph_t;
+  d_game_trees = GS.trees; /* (the game's, kept after it ends: orn.trees is the attract night's then) */
   d_hash = N->hash, d_end_reason = N->end_reason;
   for (int i = 0; i < ORN_SEATS; i++) {
     const orn_tree *t = &N->t[i];
@@ -321,6 +323,7 @@ static void render(void *user, double alpha) {
   (void)user;
   double now = cw_time();
   float fdt = last_render > 0 ? fminf((float)(now - last_render), 0.1f) : 1.0f / 60;
+  if (cw_is_deterministic_run()) fdt = 1.0f / 60; /* (a test run: the same picture on every host, whatever its clock) */
   last_render = now;
   const orn_night *N = GS.ph == PH_ATTRACT ? &g_attract : &GS.N;
   scene_draw(N, (float)alpha, fdt);
@@ -375,14 +378,7 @@ static void init(void *user) {
   d.title_items[0] = titles[0], d.title_items[1] = titles[1];
   for (int s = 0; s < MAX_PLAYERS; s++) d.seat_names[s] = SEATS[s].name, d.seat_colors[s] = cw_hex((SEATS[s].color << 8) | 0xff);
   cw_shell_init(&d);
-  {
-    save_data *sv = cw_shell_game_save();
-    if (sv && !sv->tuned && !cw_is_deterministic_run()) {
-      if (cw_quality_is_auto()) cw_quality_set(CW_QUALITY_HIGH, false);
-      sv->tuned = 1;
-      cw_shell_save_commit();
-    }
-  }
+  /* Auto picks the graphics from the start (a player's saved choice wins): no rung forced here */
   a_accept = cw_action_find("ui_accept"), a_back = cw_action_find("ui_back");
   scene_init();
   hud_init();
@@ -398,8 +394,10 @@ static void init(void *user) {
   cw_debug_i32("orn.ticks", &d_ticks);
   cw_debug_i32("orn.players", &d_players);
   cw_debug_i32("orn.trees", &d_trees);
+  cw_debug_i32("orn.game_trees", &d_game_trees);
   cw_debug_i32("orn.results_t", &d_results_t);
   cw_debug_i32("orn.end_reason", &d_end_reason);
+  cw_debug_i32("orn.last_end", &d_last_end);
   cw_debug_i32("orn.newcomer_ok", &d_newcomer_ok);
   cw_debug_i32("orn.newcomer_s", &d_newcomer_s);
   cw_debug_i32("orn.cpu_slowest_s", &d_cpu_slowest_s);

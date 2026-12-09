@@ -14,7 +14,7 @@ far = 60
 [node name="Key" parent="." type="DirectionalLight3D"]
 rotation = vec3(-0.75, -0.42, 0)
 color = color(1.0, 0.86, 0.68, 1)
-energy = 2.2
+energy = 1.35
 shadow = true
 shadow_size = 2048
 shadow_extent = 7
@@ -25,10 +25,10 @@ shadow_normal_bias = 0.02
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.04, 0.025, 0.03, 1)
 ambient_color = color(1.0, 0.82, 0.66, 1)
-ambient_energy = 0.45
+ambient_energy = 0.28
 sky_color = color(0.95, 0.82, 0.7, 1)
 ground_color = color(0.5, 0.3, 0.18, 1)
-hemi_energy = 0.75
+hemi_energy = 0.5
 
 ; the fire's glow from off to the left, and a cool spill from the windows
 [node name="Fire" parent="." type="OmniLight3D"]
@@ -52,8 +52,8 @@ box_projection = true
 blend_distance = 1
 ambient = false
 resolution = 256
-update_mode = EVERY_N_FRAMES
-update_every = 8
+update_mode = ON_DEMAND
+
 near = 0.1
 far = 40
 
@@ -62,8 +62,8 @@ msaa = 4
 tonemap = AGX
 exposure = 1.1
 bloom = true
-bloom_intensity = 0.09
-bloom_threshold = 1.4
+bloom_intensity = 0.14
+bloom_threshold = 1.2
 bloom_knee = 0.5
 ssao = true
 ssao_radius = 0.35

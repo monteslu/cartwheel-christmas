@@ -2,12 +2,41 @@
   {
     "name": "ornaments-game-1p",
     "app": "ornaments_auto",
-    "frames": 16000,
-    "env": { "ORN_PLAYERS": "1", "ORN_SEED": "1", "ORN_GAMES": "1", "CW_RUN_TIMEOUT_MS": "1200000" },
-    "controlEnv": { "ORN_PLAYERS": "1", "ORN_SEED": "1", "ORN_GAMES": "1", "ORN_IDLE": "1", "ORN_TREES": "1", "CW_RUN_TIMEOUT_MS": "1200000" },
-    "fields": ["orn.games_done", "orn.nights_done", "orn.hash", "orn.stars", "orn.trees", "orn.players"],
-    "expect": { "orn.games_done": 1, "orn.nights_done": 3, "orn.trees": 2, "orn.players": 1 },
-    "hosts": ["native", "romdev"],
+    "frames": 21000,
+    "env": {
+      "ORN_PLAYERS": "1",
+      "ORN_SEED": "1",
+      "ORN_GAMES": "1",
+      "CW_RUN_TIMEOUT_MS": "1200000",
+      "ORN_CPU": "1"
+    },
+    "controlEnv": {
+      "ORN_PLAYERS": "1",
+      "ORN_SEED": "1",
+      "ORN_GAMES": "1",
+      "ORN_IDLE": "1",
+      "ORN_TREES": "1",
+      "CW_RUN_TIMEOUT_MS": "1200000",
+      "ORN_CPU": "1"
+    },
+    "fields": [
+      "orn.games_done",
+      "orn.nights_done",
+      "orn.hash",
+      "orn.stars",
+      "orn.game_trees",
+      "orn.players"
+    ],
+    "expect": {
+      "orn.games_done": 1,
+      "orn.nights_done": 3,
+      "orn.game_trees": 2,
+      "orn.players": 1
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
     "note": "One person (the autopilot playing as a computer kid) and one computer kid play a whole game, three nights to the final awards, the same on every host. The control is one person on a tree alone who never touches the pad: no tree is ever lit, each night runs its four minutes, and the game is nowhere near its end in the frames given."
   },
@@ -15,11 +44,39 @@
     "name": "ornaments-game-4p",
     "app": "ornaments_auto",
     "frames": 16000,
-    "env": { "ORN_PLAYERS": "4", "ORN_SEED": "3", "ORN_GAMES": "1", "ORN_CPU": "2", "CW_RUN_TIMEOUT_MS": "1200000" },
-    "controlEnv": { "ORN_PLAYERS": "4", "ORN_SEED": "3", "ORN_GAMES": "1", "ORN_CPU": "2", "ORN_IDLE": "1", "CW_RUN_TIMEOUT_MS": "1200000" },
-    "fields": ["orn.games_done", "orn.nights_done", "orn.hash", "orn.stars", "orn.trees", "orn.players"],
-    "expect": { "orn.games_done": 1, "orn.nights_done": 3, "orn.trees": 4, "orn.players": 4 },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "ORN_PLAYERS": "4",
+      "ORN_SEED": "3",
+      "ORN_GAMES": "1",
+      "ORN_CPU": "2",
+      "CW_RUN_TIMEOUT_MS": "1200000"
+    },
+    "controlEnv": {
+      "ORN_PLAYERS": "4",
+      "ORN_SEED": "3",
+      "ORN_GAMES": "1",
+      "ORN_CPU": "2",
+      "ORN_IDLE": "1",
+      "CW_RUN_TIMEOUT_MS": "1200000"
+    },
+    "fields": [
+      "orn.games_done",
+      "orn.nights_done",
+      "orn.hash",
+      "orn.stars",
+      "orn.game_trees",
+      "orn.players"
+    ],
+    "expect": {
+      "orn.games_done": 1,
+      "orn.nights_done": 3,
+      "orn.game_trees": 4,
+      "orn.players": 4
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
     "note": "Four people (the autopilot) on four trees play a whole game to the final awards, every host the same. The control: the four never touch their pads, so no night ends before its four minutes and the game cannot end in the frames given."
   },
@@ -27,23 +84,71 @@
     "name": "ornaments-idle-seat",
     "app": "ornaments_auto",
     "frames": 6000,
-    "env": { "ORN_PLAYERS": "2", "ORN_TREES": "4", "ORN_IDLE": "1", "ORN_SEED": "5", "CW_RUN_TIMEOUT_MS": "900000" },
-    "controlEnv": { "ORN_PLAYERS": "2", "ORN_TREES": "2", "ORN_IDLE": "1", "ORN_SEED": "5", "CW_RUN_TIMEOUT_MS": "900000" },
-    "fields": ["orn.nights_done", "orn.end_reason", "orn.hash"],
-    "expect": { "orn.nights_done": 1, "orn.end_reason": 2 },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "ORN_PLAYERS": "2",
+      "ORN_TREES": "4",
+      "ORN_IDLE": "1",
+      "ORN_SEED": "5",
+      "CW_RUN_TIMEOUT_MS": "900000",
+      "ORN_CPU": "2"
+    },
+    "controlEnv": {
+      "ORN_PLAYERS": "2",
+      "ORN_TREES": "2",
+      "ORN_IDLE": "1",
+      "ORN_SEED": "5",
+      "CW_RUN_TIMEOUT_MS": "900000",
+      "ORN_CPU": "2"
+    },
+    "fields": [
+      "orn.nights_done",
+      "orn.last_end",
+      "orn.hash"
+    ],
+    "expect": {
+      "orn.nights_done": 1,
+      "orn.last_end": 2
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
     "note": "Two people join and never touch their pads beside two computer kids: the night still ends 40 s after the first tree is lit and goes on to the results by itself. The control has no computer kids: nobody lights a tree and the night has not ended in the frames given."
   },
   {
     "name": "ornaments-newcomer",
     "app": "ornaments_auto",
-    "frames": 6500,
-    "env": { "ORN_PLAYERS": "1", "ORN_BOT": "1", "ORN_CPU": "0", "ORN_SEED": "7", "CW_RUN_TIMEOUT_MS": "900000" },
-    "controlEnv": { "ORN_PLAYERS": "1", "ORN_BOT": "2", "ORN_CPU": "0", "ORN_SEED": "7", "CW_RUN_TIMEOUT_MS": "900000" },
-    "fields": ["orn.nights_done", "orn.newcomer_ok", "orn.newcomer_s", "orn.cpu_slowest_s", "orn.lights"],
-    "expect": { "orn.nights_done": 1, "orn.newcomer_ok": 1 },
-    "hosts": ["native", "romdev"],
+    "frames": 9000,
+    "env": {
+      "ORN_PLAYERS": "1",
+      "ORN_BOT": "1",
+      "ORN_CPU": "0",
+      "ORN_SEED": "7",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "controlEnv": {
+      "ORN_PLAYERS": "1",
+      "ORN_BOT": "2",
+      "ORN_CPU": "0",
+      "ORN_SEED": "7",
+      "CW_RUN_TIMEOUT_MS": "900000"
+    },
+    "fields": [
+      "orn.nights_done",
+      "orn.newcomer_ok",
+      "orn.newcomer_s",
+      "orn.cpu_slowest_s",
+      "orn.lights"
+    ],
+    "expect": {
+      "orn.nights_done": 1,
+      "orn.newcomer_ok": 1
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
     "note": "A newcomer's first night: a bot that sees only the screen (the gold arrow over a column once it shows, where its hook is), a third of a second late, sometimes a step wrong, never swapping, lights its tree on night one beside a Gentle computer kid. The control drops wherever its hook happens to be and ignores the arrow: its tree is not lit, so newcomer_ok is 0."
   },

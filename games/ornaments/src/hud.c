@@ -185,7 +185,8 @@ static void night_hud(float size) {
       int left = N->count_ticks, n = (left + 59) / 60;
       float u = 1 - (float)((left - 1) % 60) / 60.0f;
       snprintf(w, sizeof w, "%d", n);
-      a = sm(u / 0.25f) * (1 - sm((u - 0.75f) / 0.25f) * 0.6f);
+      /* each number swells from where the last eased to: the light rises and falls once a second, never a blink */
+      a = left > ORN_COUNT_TICKS - 60 ? sm(u / 0.25f) * (1 - sm((u - 0.75f) / 0.25f) * 0.6f) : 0.4f + 0.6f * sm(u / 0.25f) - 0.6f * sm((u - 0.75f) / 0.25f);
       char night[24];
       snprintf(night, sizeof night, "Night %d", GS.night + 1);
       text(night, cv.x * 0.5f, cv.y * 0.3f, size * 1.6f, hexc(0xfff0c0, 1), CW_ALIGN_CENTER);
@@ -194,7 +195,8 @@ static void night_hud(float size) {
       a = 1 - sm(((float)N->tick - 20.0f) / 30.0f);
     }
     a = flash_feed(&fm_count, a);
-    if (a > 0.02f) textf(FT, w, cv.x * 0.5f, cv.y * 0.38f, size * (3.2f + 0.6f * a), (cw_color){ 1, 0.85f, 0.3f, a }, CW_ALIGN_CENTER);
+    /* solid always (a see-through number loses its outline against the room): it swells and eases in size only */
+    if (a > 0.02f) textf(FT, w, cv.x * 0.5f, cv.y * 0.38f, size * (2.2f + 1.6f * a), (cw_color){ 1, 0.85f, 0.3f, 1 }, CW_ALIGN_CENTER);
   } else flash_feed(&fm_count, 0);
 }
 

@@ -28,7 +28,7 @@ const want = (n) => !only.length || only.includes(n);
 const n3 = noise3(23), n3b = noise3(5);
 
 // ── the grid the rules play on (src/rules.h): 7 columns, 7 branches, branch 0 at the top ──
-const COLS = 7, ROWS = 7, DX = 27, DY = 31, Y6 = 74;
+const COLS = 7, ROWS = 7, DX = 26, DY = 31, Y6 = 92;
 const ROW_LO = [2, 2, 1, 1, 0, 0, 0];
 const valid = (r, c) => c >= ROW_LO[r] && c <= COLS - 1 - ROW_LO[r];
 const colX = (c) => (c - 3) * DX;
@@ -40,10 +40,10 @@ const HANG = 19; // a hook's thread starts this far over the ornament's middle: 
 // rim (where its row of ornaments hangs, and its string of lights) and narrows as it climbs in under the tier above,
 // its rim drooping into rounded branch tips. Seen from the front the tree steps in at every branch, a storybook fir.
 const RIM_UP = HANG;
-const TIERS = [{ rim: 50, R: 117, row: 7, lobes: 17 }];
+const TIERS = [{ rim: 62, R: 124, row: 7, lobes: 17 }];
 for (let r = ROWS - 1; r >= 0; r--) {
   const half = (3 - ROW_LO[r]) * DX;
-  const R = half + 26 + (r === 6 ? 8 : r === 5 ? 4 : r === 3 ? 6 : r === 1 ? 4 : 0);
+  const R = half + 32 + (r === 6 ? 6 : r === 5 ? 3 : r === 3 ? 5 : r === 1 ? 3 : 0);
   TIERS.push({ rim: rowY(r) + RIM_UP, R, row: r, lobes: 9 + (3 - ROW_LO[r]) * 2 });
 }
 const tier = ({ rim, R, lobes }, i) => (p) => {
@@ -58,7 +58,7 @@ const tier = ({ rim, R, lobes }, i) => (p) => {
   const cap = p[1] - (rim + H) - (r / R) * 6;
   return smax(smax(side, under, 4), cap, 8);
 };
-const tipCone = roundCone([0, rowY(0) + RIM_UP + 18, 0], [0, 336, 0], 26, 2.5);
+const tipCone = roundCone([0, rowY(0) + RIM_UP + 18, 0], [0, 354, 0], 26, 2.5);
 const boughs = (() => {
   const fs = TIERS.map(tier);
   return (p) => {
@@ -90,7 +90,7 @@ const trunk = roundCone([0, 10, 0], [0, 230, 0], 13, 6);
 const stand = (p) => smax(roundBox([0, 22, 0], [46, 22, 46], 8)(p), -roundBox([0, 46, 0], [38, 6, 38], 4)(p), 3);
 const standBand = (p) => smax(roundBox([0, 24, 0], [47.5, 6, 47.5], 3)(p), -roundBox([0, 24, 0], [45, 9, 45], 2)(p), 1);
 const starTop = (p) => {
-  const c = [0, 350, 4];
+  const c = [0, 368, 4];
   const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2];
   const a = Math.atan2(x, y), r = Math.hypot(x, y);
   const k = (((a / TAU) * 5) % 1 + 1) % 1, spike = Math.abs(k - 0.5) * 2;
@@ -278,7 +278,7 @@ async function main() {
     const needles = g.material('needles', [0.08, 0.35, 0.14], 0.85), wood = g.material('wood', [0.35, 0.2, 0.1], 0.9);
     const gold = g.material('gold', [1, 0.78, 0.3], 0.3, 1), red = g.material('stand', [0.7, 0.05, 0.06], 0.5);
     console.log('tree:');
-    await part(g, root, 'Boughs', boughs, [-160, 30, -160], [160, 340, 160], 2.2, needles, needleCol, 0.9);
+    await part(g, root, 'Boughs', boughs, [-160, 30, -160], [160, 362, 160], 2.2, needles, needleCol, 0.9);
     await part(g, root, 'Trunk', trunk, [-20, 0, -20], [20, 240, 20], 1.5, wood, null, 0.3);
     await part(g, root, 'Stand', stand, [-56, -2, -56], [56, 50, 56], 1.5, red, null, 0.3);
     await part(g, root, 'StandBand', standBand, [-56, 14, -56], [56, 34, 56], 1.0, gold, null, 0.2);
@@ -289,7 +289,7 @@ async function main() {
       console.log(`  Needles: ${m.idx.length / 3} triangles`);
       g.node({ name: 'Needles', mesh: g.mesh('Needles', rebase(m, [0, 0, 0], S), needles) }, root);
     }
-    await part(g, root, 'Star', starTop, [-28, 322, -6], [28, 378, 14], 0.6, gold, null, 0.15);
+    await part(g, root, 'Star', starTop, [-28, 340, -6], [28, 396, 14], 0.6, gold, null, 0.15);
     g.write(join(OUT, 'tree.glb'));
     // where things hang, on the boughs as sculpted: each ornament in front of the boughs behind it, its thread from
     // the underside of its branch's rim
@@ -362,8 +362,8 @@ async function main() {
     header.push(`#define TL_BULBS ${bulbs.length}\nstatic const float TL_BULB[TL_BULBS][5] = {\n${bulbs.map((b) => `  { ${b.slice(0, 3).map(f).join(', ')}, ${b[3]}, ${b[4]} },`).join('\n')}\n};`);
     header.push(`/* the gold beads a lit branch earns: x, y, z, its stage, how far along its tier's swags (0..1); by stage */\n#define TL_BEADS ${beads.length}\nstatic const float TL_BEAD[TL_BEADS][5] = {\n${beads.map((b) => `  { ${b.slice(0, 3).map(f).join(', ')}, ${b[3]}, ${b[4].toFixed(3)}f },`).join('\n')}\n};`);
     header.push(`/* the red bows: x, y, z and the way each faces (radians about y from +z) */\n#define TL_BOWS ${bows.length}\nstatic const float TL_BOW[TL_BOWS][4] = {\n${bows.map((b) => `  { ${b.slice(0, 3).map(f).join(', ')}, ${b[3].toFixed(3)}f },`).join('\n')}\n};`);
-    header.push(`#define TL_STAR_X 0.0f\n#define TL_STAR_Y ${f(350)}\n#define TL_STAR_Z ${f(4)}`);
-    header.push(`#define TL_TOP ${f(380)}\n#define TL_WIDTH ${f(2 * TIERS[0].R)}`);
+    header.push(`#define TL_STAR_X 0.0f\n#define TL_STAR_Y ${f(368)}\n#define TL_STAR_Z ${f(4)}`);
+    header.push(`#define TL_TOP ${f(396)}\n#define TL_WIDTH ${f(2 * TIERS[0].R)}`);
     header.push(`/* how far in front of the boughs a falling ornament passes */\n#define TL_FRONT_Z ${f(Math.max(...slots.map((s) => s[2])) + 12)}`);
   }
   if (want('ornaments')) {
