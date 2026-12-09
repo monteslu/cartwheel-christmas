@@ -228,3 +228,15 @@ void fx_update(const sim *s, float dt) {
   if (on && !cw_voice_is_playing(S.belt)) S.belt = cw_audio_play(S.belt_loop, &(cw_play_desc){ .bus = cw_shell_sfx_bus(), .loop = true, .volume = 0.18f, .fade_in = 0.5f });
   if (!on && cw_voice_is_playing(S.belt)) cw_voice_stop(S.belt, 0.4f);
 }
+
+/* the warm-up (warm.c): every particle system emitting in the middle of the floor, so its programs and pipelines are
+ * made under the loading screen at every graphics rung; off: stopped again */
+void fx_warm(bool on) {
+  for (int k = 0; k < FX_KINDS; k++)
+    for (int i = 0; i < NB; i++) {
+      cw_node n = F.sys[k][i];
+      if (on) cw_node3d_set_position(n, (t3_vec3){ -2.0f + 0.8f * (float)k, 1.0f, 1.0f });
+      cw_node_set(n, "emitting", cw_val_bool(on));
+      if (on) cw_particles_restart(n);
+    }
+}

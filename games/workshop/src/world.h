@@ -53,6 +53,7 @@ cw_sound fx_menu_sound(int which); /* 0 move, 1 select, 2 back */
 void fx_burst(int kind, t3_vec3 at); /* FX_* */
 enum { FX_DUST, FX_SPARKS, FX_MIST, FX_CONFETTI, FX_SMOKE, FX_SPARKLE, FX_POOF, FX_KINDS };
 void fx_mist_color(int color);
+void fx_warm(bool on);
 extern int32_t g_fx_rumbles;
 
 #endif

@@ -19,14 +19,15 @@ import { readImage } from '../deps/cartwheel-engine/tools/lib/png.mjs';
 const argv = process.argv.slice(2);
 const control = argv.includes('--control');
 if (control && !process.env.WS_PROGCTL_BUILT) {
-  // the control cart: the first line of the table for the workshop's painted wood (a state drawn on every station) left out
+  // the control cart: the table's lines for the workshop's lacquered wood (drawn on every station) left out
   const dir = join(ROOT, 'out/progctl/programs');
   mkdirSync(dir, { recursive: true });
   const src = readFileSync(join(ROOT, 'games/workshop/programs/workshop.txt'), 'utf8');
   const lines = src.split('\n');
-  const DROP = lines.find((l) => /^physical\+map\+vcol/.test(l) && /cc/.test(l) && !/xplain|depth/.test(l));
-  if (!DROP) { console.error('FAIL control: the table has no physical+map+vcol line to take out'); process.exit(1); }
-  writeFileSync(join(dir, 'workshop_progctl.txt'), lines.filter((l) => l !== DROP).join('\n').replace(/^# closure:.*$/m, '') + '\n# closure: off\n');
+  // every light count of it (three.c draws a light count with the smallest program that covers it)
+  const DROP = lines.filter((l) => l.startsWith('physical+map+vcol+rep+shadow+cc+'));
+  if (!DROP.length) { console.error('FAIL control: the table has no physical+map+vcol+rep+shadow+cc line to take out'); process.exit(1); }
+  writeFileSync(join(dir, 'workshop_progctl.txt'), lines.filter((l) => !DROP.includes(l)).join('\n').replace(/^# closure:.*$/m, '') + '\n# closure: off\n');
   const run = (cmd, args, env = {}) => {
     const r = spawnSync(cmd, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...env } });
     if (r.status !== 0) { console.error(`FAIL control: ${cmd} ${args.join(' ')} exited ${r.status}`); process.exit(1); }
@@ -35,7 +36,7 @@ if (control && !process.env.WS_PROGCTL_BUILT) {
   const tree = join(ROOT, 'build/cart-wgpu');
   run('cmake', ['-B', tree, `-DWS_PROGRAMS_CONTROL=${join(dir, 'workshop_progctl.txt')}`]);
   try { run('ninja', ['-C', tree, 'workshop_progctl']); } finally { spawnSync('cmake', ['-B', tree, '-UWS_PROGRAMS_CONTROL'], { cwd: ROOT, stdio: 'ignore' }); }
-  console.log(`control: left out "${DROP}"`);
+  console.log(`control: left out ${DROP.length} line(s): ${DROP[0]} ...`);
   process.env.WS_PROGCTL_BUILT = '1';
 }
 if (!process.env.CW_GPU_SUITE_INNER) {
