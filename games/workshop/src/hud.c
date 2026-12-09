@@ -196,14 +196,14 @@ static void audit(const char *s, float x, float y, float w, float h, float size,
   e->x0 = x / audit_cs.x, e->y0 = y / audit_cs.y, e->x1 = (x + w) / audit_cs.x, e->y1 = (y + h) / audit_cs.y;
   e->px = size * 1080.0f / audit_cs.y, e->c = c, e->o = o, e->ow = size > 0 ? ow / size : 0, e->covered = false;
 }
-/* the contrast gate's control: every HUD word in pale cream with no outline */
+/* the contrast gate's control: every HUD word a dusky mid tone with no outline (unreadable on the dark panels and the light cards alike) */
 static bool low_contrast(void) {
   static int v = -1;
   if (v < 0) { const char *e = cw_test_env("WS_LOW_CONTRAST"); if (e) v = *e && strcmp(e, "0") != 0; }
   return v > 0;
 }
 static cw_text_metrics text(cw_font f, const char *s, float x, float y, float size, cw_color c, cw_text_align al, float outline) {
-  if (low_contrast()) c = rgba(0.93f, 0.9f, 0.82f, c.a), outline = 0;
+  if (low_contrast()) c = rgba(0.5f, 0.42f, 0.38f, c.a), outline = 0;
   cw_text_style st = { .size = size, .color = c, .align = al, .own_backdrop = outline > 0, .outline_width = outline,
                        .outline_color = rgba(0.2f, 0.05f, 0.03f, c.a * 0.9f) };
   cw_text_metrics m = cw_font_measure(f, s, &st);
@@ -215,7 +215,7 @@ static cw_text_metrics text(cw_font f, const char *s, float x, float y, float si
 static cw_vec2 audited_prompt(cw_font f, const char *s, int seat, cw_vec2 p, float size, cw_color c, cw_text_align al) {
   cw_vec2 sz = cw_prompt_text_size(f, s, seat, size);
   float ox = al == CW_ALIGN_CENTER ? -sz.x * 0.5f : al == CW_ALIGN_RIGHT ? -sz.x : 0;
-  if (low_contrast()) c = rgba(0.93f, 0.9f, 0.82f, c.a);
+  if (low_contrast()) c = rgba(0.5f, 0.42f, 0.38f, c.a);
   audit(s, p.x + ox, p.y, sz.x, sz.y, size, c, rgba(0, 0, 0, 0), 0);
   return cw_prompt_text(f, s, seat, p, size, c, al);
 }

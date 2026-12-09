@@ -11,6 +11,7 @@ G="$ROOT/games/workshop"; OUT="$ROOT/out/art/workshop"; ART="$G/art"
 CARTS="${ART_CARTS:-$ROOT/build/cart-wgpu/carts}"
 FONT="$G/assets/fonts/TitanOne-Regular.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
+[ -n "${ROMDEV_URL:-}" ] && export ROMDEV_PORT="${ROMDEV_URL##*:}"  # the romdev server this run was given
 shot() { node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" "workshop-art-$(basename "$3" .png)" node "$ROOT/scripts/romdev-shot.mjs" "$@"; }
 
 if [ "${1:-}" != --compose-only ]; then

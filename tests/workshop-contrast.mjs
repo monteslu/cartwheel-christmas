@@ -2,7 +2,7 @@
 // countdown, the button bubbles, the CPU tags, the end banner, the results) holds 4.5:1 against what it sits on, 3:1
 // from 42 px at 1080 lines. The game notes each text it draws (the debug field hud.contrast: its box, colour, outline
 // and size) and the frame of that very look says what is behind it (tests/lib/contrast.mjs). A night on each layout
-// with people and computer elves, through the results; GL and WebGPU. The control draws every word pale cream with no
+// with people and computer elves, through the results; GL and WebGPU. The control draws every word a dusky mid tone with no
 // outline (WS_LOW_CONTRAST=1): it must fail.
 //
 //   node tests/workshop-contrast.mjs [--gpu gl|webgpu|gl,webgpu] [--out out/workshop-contrast]
@@ -63,12 +63,12 @@ for (const gpu of gpusArg(process.argv)) {
   else if (uniq.length) { failed++; console.log(`FAIL workshop contrast ${gpu}: ${uniq.length} text(s) under the rule of ${judged} judged:\n  ${uniq.slice(0, 30).join('\n  ')}`); }
   else console.log(`ok   workshop contrast ${gpu}: ${judged} texts judged, every one at the rule or better`);
 }
-// the control: every word pale cream
+// the control: every word a dusky mid tone
 {
   const r = { tag: "n1", env: "WS_SEATS=c1,c2 WS_NIGHT=1 WS_SEED=3 WS_SECS=40", frames: [700, 1500] };
   const rows = (await run('gl', r, ' WS_LOW_CONTRAST=1')).filter((m) => !m.skip);
   const pills = rows.filter((m) => !m.ok);
-  if (pills.length) console.log(`ok   control (every word pale cream) fails as it must: ${pills.slice(0, 3).map((m) => `"${m.text}" ${m.ratio.toFixed(2)}:1`).join(', ')}`);
-  else { failed++; console.log(`FAIL control: every word pale cream passed (${rows.length} texts judged)`); }
+  if (pills.length) console.log(`ok   control (every word a dusky mid tone) fails as it must: ${pills.slice(0, 3).map((m) => `"${m.text}" ${m.ratio.toFixed(2)}:1`).join(', ')}`);
+  else { failed++; console.log(`FAIL control: every word a dusky mid tone passed (${rows.length} texts judged)`); }
 }
 process.exit(failed ? 1 : 0);
