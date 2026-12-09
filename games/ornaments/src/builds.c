@@ -23,8 +23,8 @@ static void note(const char *kind, const char *what, int what_len) {
   d_builds++;
   bool loading = cw_loading_active() || !g_live;
   if (!loading) d_late++;
-  char line[160];
-  int n = snprintf(line, sizeof line, "%llu %c %s %.*s q%d ph%d\n", (unsigned long long)cw_frame_index(), loading ? 'L' : '-', kind, what_len > 96 ? 96 : what_len, what, (int)cw_quality_get(), GS.ph);
+  char line[512];
+  int n = snprintf(line, sizeof line, "%llu %c %s %.*s q%d ph%d\n", (unsigned long long)cw_frame_index(), loading ? 'L' : '-', kind, what_len > 400 ? 400 : what_len, what, (int)cw_quality_get(), GS.ph);
   if (n <= 0) return;
   if (n >= (int)sizeof line) n = (int)sizeof line - 1;
   size_t have = strlen(d_log);
@@ -55,6 +55,13 @@ static const char *label_of(const void *desc, int *len) {
   *len = 5;
   return "(3d)"; /* three.c names none of its own */
 }
+enum { MODS = 1024 };
+static struct { uintptr_t h; char what[160]; } mods[MODS];
+static const char *mod_what(uint32_t h) {
+  for (int i = 0; i < MODS; i++)
+    if (mods[i].h == h && h) return mods[i].what;
+  return "?";
+}
 void *__wrap_wgpuDeviceCreateShaderModule(void *dev, const void *desc) {
   const desc_head *h = desc;
   const wgsl_source *w = h ? h->next : NULL;
@@ -70,7 +77,17 @@ void *__wrap_wgpuDeviceCreateShaderModule(void *dev, const void *desc) {
                    z && strstr(c, "@fragment") ? " fs" : "", z && strstr(c, "@vertex") ? " vs" : "",
                    z && strstr(c, "bindMatrix") ? " skin" : "", z && strstr(c, "instanceMatrix") ? " inst" : "", z && strstr(c, "morph") ? " morph" : "");
   note("module", what, k);
-  return __real_wgpuDeviceCreateShaderModule(dev, desc);
+  void *m = __real_wgpuDeviceCreateShaderModule(dev, desc);
+  /* kept by its handle, so a pipeline names the program it draws with */
+  static int nm;
+  if (nm < MODS) {
+    static const char *W[] = { "map", "normal", "emissive", "envMap", "fog", "clearcoat", "sheen", "color", "alpha", "shadow", "opacity", "lights", "position", "uv" };
+    int o = snprintf(mods[nm].what, sizeof mods[nm].what, "%.*s", k, what);
+    for (int i = 0; z && i < (int)(sizeof W / sizeof W[0]) && o < (int)sizeof mods[nm].what - 12; i++)
+      if (strstr(c, W[i])) o += snprintf(mods[nm].what + o, sizeof mods[nm].what - (size_t)o, " %s", W[i]);
+    mods[nm].h = (uintptr_t)m, nm++;
+  }
+  return m;
 }
 /* what a render pipeline is for, read from its descriptor (webgpu.h, 32-bit: the multisample count at 80, the depth
  * state at 72, the fragment state at 92 with its target count at 24 and targets at 28, a target's format at 4, the cull
@@ -86,12 +103,19 @@ static void pipe_what(const void *desc, char *out, int cap) {
     memcpy(&nt, fr + 24, 4), memcpy(&tg, fr + 28, 4);
     if (nt && tg) memcpy(&fmt, (const uint8_t *)(uintptr_t)tg + 4, 4);
   }
-  snprintf(out, (size_t)cap, "s%u c%u fmt%u n%u d%u vm%u", samples, cull, fmt, nt, dfmt, vmod);
+  uint32_t fmod = 0, blend = 0;
+  if (frag) {
+    memcpy(&fmod, (const uint8_t *)(uintptr_t)frag + 4, 4);
+    uint32_t tg;
+    memcpy(&tg, (const uint8_t *)(uintptr_t)frag + 28, 4);
+    if (nt && tg) memcpy(&blend, (const uint8_t *)(uintptr_t)tg + 8, 4);
+  }
+  snprintf(out, (size_t)cap, "s%u c%u fmt%u n%u d%u b%d vm[%s] fm[%s]", samples, cull, fmt, nt, dfmt, blend != 0, mod_what(vmod), mod_what(fmod));
 }
 void *__wrap_wgpuDeviceCreateRenderPipeline(void *dev, const void *desc) {
   int len;
   const char *label = label_of(desc, &len);
-  char what[160];
+  char what[400];
   if (len == 5 && !memcmp(label, "(3d)", 4)) {
     pipe_what(desc, what, sizeof what);
     label = what, len = (int)strlen(what);

@@ -10,6 +10,7 @@
 //   hitches  frames of play over --max-hitch ms (default 33.4) are reported; with --timing on (a GPU to itself) they fail.
 //
 //   node tests/ornaments-hitch.mjs [--gpu gl|webgpu|gl,webgpu] [--players 1,4] [--timing on] [--max-hitch 33.4]
+//   ORN_HITCH_ENV="ORN_NO_PROBE=1" node tests/ornaments-hitch.mjs ...   the game's test switches for an experiment
 //   node tests/ornaments-hitch.mjs --control
 //       the same play with the warm-up's last step left out (ORN_WARM_SKIP=1), which must build after loading and fail.
 import { copyFileSync, rmSync } from 'node:fs';
@@ -41,7 +42,7 @@ async function run(gpu, players) {
   const fresh = join(dirname(cart), `fresh-${process.pid}-${gpu}-${players}.wasc`); /* a first play: no save from an earlier run */
   copyFileSync(cart, fresh);
   const loaded = await call('loadMedia', { platform: 'wasmcart', path: fresh, gpuPower: 'low-power', wgpu: gpu === 'webgpu', gpuTiming: gpu === 'webgpu',
-    ...(control ? { firstCommand: 'env ORN_WARM_SKIP=1' } : {}) }, session);
+    ...(control ? { firstCommand: 'env ORN_WARM_SKIP=1' } : process.env.ORN_HITCH_ENV ? { firstCommand: 'env ' + process.env.ORN_HITCH_ENV } : {}) }, session);
   if (loaded.gpu && loaded.gpu !== gpu) throw new Error(`asked for ${gpu}, the cart runs on ${loaded.gpu}`);
   const out = { frames: [], adapter: loaded.gpuAdapter ? loaded.gpuAdapter.device : loaded.glRenderer || '' };
   try {
