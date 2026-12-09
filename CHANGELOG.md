@@ -2,6 +2,14 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.17.2
+
+- **Starlight Sleigh's town is made in its first frame again**, not under the loading screen: made there, its star drew
+  with a state none of the game's program tables holds, so it was left undrawn and an error was logged. Its songs and
+  effects are still made in small steps under the loading screen.
+- The cart smoke test runs Jingle Pins, Sled Dash and Starlight Sleigh long enough to get past their loading screens,
+  which now take more frames (0.17.1's release run stopped at that check, so this release carries its carts).
+
 ## 0.17.1
 
 - **Loading never looks stuck**: Sled Dash, Starlight Sleigh, Snowpal Scramble and Jingle Pins no longer hold the

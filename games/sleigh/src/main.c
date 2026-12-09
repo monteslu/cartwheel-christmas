@@ -313,8 +313,8 @@ static void title_world(void) {
   G.map_scroll = 12;
 }
 
-/* the town: made at the end of the warm-up (warmup), so the shader phase draws it; the first tick finds it made */
-static bool world_loaded; /* world_init has run (the warm-up runs it a frame before the rest) */
+/* the town: made in the first tick (ensure_world) */
+static bool world_loaded; /* world_init has run */
 static void load_world(void) {
   if (world_loaded) return;
   world_loaded = true;
@@ -1076,27 +1076,14 @@ static void tick_hook(void *user, double dt) {
   fixed_update(user, dt);
 }
 
-/* The warm-up, under the loading screen: the songs and the effects, about 20 ms of them a frame (audio.c), then in a
- * frame of its own each the town's models and the town behind the title, so the shader phase that follows draws it
- * and its programs are made there, not in the first frame of the title. */
+/* The warm-up, under the loading screen: the songs and the effects, about 20 ms of them a frame (audio.c). The town is
+ * made in the first tick, as before (made in the warm-up, the shader phase drew a state no program table holds). */
 static bool warmup(void *user) {
   (void)user;
   int done, total;
-  static bool sounds;
-  if (!sounds) {
-    sounds = audio_init_step(20, &done, &total);
-    cw_loading_set(done, total + 1, CW_LOAD_ASSETS);
-    return false;
-  }
-  static int step;
-  if (step++ == 0) {
-    load_world();
-    cw_loading_set(1, 2, CW_LOAD_MESHES);
-    return false;
-  }
-  ensure_world();
-  cw_loading_set(2, 2, CW_LOAD_MESHES);
-  return true;
+  bool sounds = audio_init_step(20, &done, &total);
+  cw_loading_set(done, total, CW_LOAD_ASSETS);
+  return sounds;
 }
 
 cw_app_desc cw_main(int argc, char **argv) {
