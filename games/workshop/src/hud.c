@@ -424,7 +424,7 @@ static void draw_clock(const sim *s, cw_vec2 cs) {
   (void)total;
   float f = s->state == ST_COUNT ? 0 : 1 - (float)s->clock / (float)(s->clock + s->state_ticks + 1);
   if (s->state == ST_END) f = 1;
-  float x0 = r.x + 40 * u, x1 = r.x + 200 * u, y = r.y + 62 * u;
+  float x0 = r.x + 34 * u, x1 = r.x + 150 * u, y = r.y + 62 * u; /* the moon clear of the widest time, 0:00 */
   for (int k = 0; k < 9; k++) cw_r2d_circle(cw_v2(x0 + (x1 - x0) * (float)k / 8, y + 22 * u), 2.5f * u, 6, rgba(1, 0.9f, 0.6f, 0.5f));
   cw_r2d_circle(cw_v2(x1 + 22 * u, y - 10 * u), 26 * u, 20, rgba(1, 0.96f, 0.8f, 1));
   cw_r2d_circle(cw_v2(x1 + 32 * u, y - 16 * u), 24 * u, 20, rgba(0.06f, 0.1f, 0.28f, 1));

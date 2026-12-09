@@ -28,7 +28,7 @@ if [ "${1:-}" != --compose-only ]; then
   shot "$AUTO" 2400 "$OUT/play-2.png" WS_PLAY=2:c1,c2,c1,c0 WS_SEED=3
   shot "$AUTO" 2100 "$OUT/play-3.png" WS_PLAY=3:c2,c1,c1,c2 WS_SEED=4
   shot "$GAME" 240 "$OUT/play-ready.png" WS_PLAY=1:p,c0
-  shot "$AUTO" 2520 "$OUT/play-results.png" WS_PLAY=1:c1,c2,c1 WS_SEED=7 WS_SECS=30
+  shot "$AUTO" 3000 "$OUT/play-results.png" WS_PLAY=1:c1,c2,c1 WS_SEED=7 WS_SECS=30
 fi
 [ "${1:-}" = --shots-only ] && exit 0
 
