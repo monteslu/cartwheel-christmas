@@ -15,7 +15,7 @@ far = 120
 ; the lamp over the counter: warm, from above and in front, a little to the left; its shadows ground every piece
 [node name="Key" parent="." type="DirectionalLight3D"]
 position = vec3(-4, 14, 10)
-rotation = vec3(-0.95, -0.32, 0)
+rotation = vec3(-1.22, -0.28, 0)
 color = color(1.0, 0.86, 0.7, 1)
 energy = 3.2
 shadow = true

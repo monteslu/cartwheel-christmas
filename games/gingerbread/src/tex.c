@@ -391,27 +391,29 @@ void gt_tiles(uint8_t **albedo, uint8_t **normal) {
   free(hf);
 }
 
-/* the wall over the tiles: deep cranberry paper with a cream trellis and little gold stars */
+
 uint8_t *gt_wallpaper(void) {
+  /* deep pine green paper with pairs of cream pinstripes and a little gold star between them, softly mottled */
   const int N = GT_WALLPAPER;
   uint8_t *a = img(N, N);
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = (float)y / N;
-      float n = 0.92f + 0.1f * tnoise(u, v, 30, 2.0f);
-      float r = 0.42f * n, g = 0.08f * n, b = 0.1f * n;
-      float d1 = fabsf(tri01(u * 6 + v * 6) - 0.5f), d2 = fabsf(tri01(u * 6 - v * 6) - 0.5f);
-      float trel = smooth(0.03f, 0.0f, fminf(d1, d2) - 0.47f + 0.03f) * 0.0f + smooth(0.485f, 0.5f, fmaxf(d1, d2));
-      r = lerp(r, 0.86f, trel * 0.5f), g = lerp(g, 0.72f, trel * 0.5f), b = lerp(b, 0.56f, trel * 0.5f);
-      float su = fmodf(u * 6 + 0.5f, 1) - 0.5f, sv = fmodf(v * 6, 1) - 0.5f;
-      float sd = sqrtf(su * su + sv * sv), sa = atan2f(sv, su), arm = 0.09f + 0.05f * cosf(sa * 5);
-      if (sd < arm) r = 0.9f, g = 0.7f, b = 0.3f;
+      float n = 0.9f + 0.12f * tnoise(u, v, 24, 2.0f);
+      float r = 0.13f * n, g = 0.3f * n, b = 0.24f * n;
+      float s = fmodf(u * 6, 1);
+      float pin = smooth(0.012f, 0.004f, fabsf(s - 0.03f)) + smooth(0.012f, 0.004f, fabsf(s - 0.09f));
+      r = lerp(r, 0.9f, pin * 0.8f), g = lerp(g, 0.84f, pin * 0.8f), b = lerp(b, 0.7f, pin * 0.8f);
+      float su = s - 0.56f, sv = fmodf(v * 6 + (fmodf(floorf(u * 6), 2) * 0.5f), 1) - 0.5f;
+      float sd = sqrtf(su * su + sv * sv * 0.36f) * 6.0f, sa = atan2f(sv, su), arm = 0.32f + 0.17f * cosf(sa * 5);
+      float st = smooth(arm, arm - 0.05f, sd);
+      r = lerp(r, 0.86f, st * 0.85f), g = lerp(g, 0.68f, st * 0.85f), b = lerp(b, 0.3f, st * 0.85f);
       put(&a[((size_t)y * N + x) * 4], r, g, b);
     }
   return a;
 }
 
-/* a cabinet door under the counter: sage painted wood, a raised panel, a little wear at the edges */
+/* a cabinet door under the counter: cream painted wood, a raised panel, a little wear at the edges */
 void gt_cabinet(uint8_t **albedo, uint8_t **normal) {
   const int N = GT_CABINET;
   float *hf = malloc(sizeof(float) * N * N);
@@ -424,9 +426,9 @@ void gt_cabinet(uint8_t **albedo, uint8_t **normal) {
       float h = 0.3f + 0.4f * (1 - frame) * 0 + (e < 0.02f ? -0.4f : 0) - frame * 0.25f + panel * 0.35f;
       float gr = fbm3(u * 3, v * 60, 4, 3);
       float k = 0.92f + 0.08f * gr;
-      float r = 0.48f * k, g = 0.6f * k, b = 0.5f * k;
+      float r = 0.9f * k, g = 0.85f * k, b = 0.76f * k;
       float wear = smooth(0.01f, 0.0f, e) * 0.5f;
-      r = lerp(r, 0.7f, wear), g = lerp(g, 0.6f, wear), b = lerp(b, 0.45f, wear);
+      r = lerp(r, 0.7f, wear), g = lerp(g, 0.62f, wear), b = lerp(b, 0.5f, wear);
       hf[y * N + x] = h;
       put(&a[((size_t)y * N + x) * 4], r, g, b);
     }

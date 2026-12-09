@@ -36,7 +36,7 @@ void view_tick(const sim_game *g, float dt, bool snap) {
     top = fmaxf(top, g->b[b].top + 0.8f);
   }
   /* the bakers beside the boards */
-  if (g->mode == MODE_CONTEST) x1 += 1.0f;
+  if (g->mode == MODE_CONTEST) x1 += 1.5f, x0 -= 0.4f;
   else x0 -= 1.6f, x1 += 1.6f;
   for (int s = 0; s < g->seats; s++)
     if (g->s[s].piece >= 0) top = fmaxf(top, g->b[g->s[s].board].p[g->s[s].piece].y + 0.9f);
@@ -54,10 +54,10 @@ void view_tick(const sim_game *g, float dt, bool snap) {
 void view_judge(const sim_game *g, int b, float t) {
   float bx = board_x(g, b), hw = g->b[b].half_w;
   float top = fmaxf(3.0f, g->b[b].height + 1.4f);
-  float h = (top + 0.6f) * 1.1f, w = 2 * hw + 2.6f;
+  float h = (top + 1.6f) * 1.1f, w = 2 * hw + 2.6f; /* the judges' feet at the foot of the picture, the house's top under the HUD's words */
   float k = fminf(1, t / 0.7f);
   k = k * k * (3 - 2 * k);
-  float td = fit(w, h, fov), ty = -0.3f + h * 0.5f;
+  float td = fit(w, h, fov), ty = -1.2f + h * 0.5f;
   cx += (bx - cx) * k * 0.2f, cy += (ty - cy) * k * 0.2f, dist += (td - dist) * k * 0.2f;
   place(cx, cy, dist, 0.12f, fov);
 }

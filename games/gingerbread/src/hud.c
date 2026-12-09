@@ -145,10 +145,14 @@ static void piece_icon(int kind, int variant, float x, float y, float s) {
 }
 /* a piping bag (the icing count) */
 static void bag_icon(float x, float y, float s, float a) {
-  cw_r2d_triangle(cw_v2(x - s * 0.35f, y - s * 0.4f), cw_v2(x + s * 0.35f, y - s * 0.4f), cw_v2(x, y + s * 0.45f), cw_rgba(0.97f, 0.95f, 0.9f, a));
-  cw_r2d_rect((cw_rect){ x - s * 0.3f, y - s * 0.4f, s * 0.6f, s * 0.08f }, cw_rgba(0.85f, 0.2f, 0.25f, a));
-  cw_r2d_circle(cw_v2(x, y - s * 0.5f), s * 0.12f, 10, cw_rgba(0.85f, 0.2f, 0.25f, a));
-  cw_r2d_circle(cw_v2(x, y + s * 0.5f), s * 0.08f, 8, cw_rgba(0.8f, 0.82f, 0.86f, a));
+  /* a piping bag: a cream cone outlined in chocolate, red ticking, a steel nozzle, a curl of icing over its top */
+  cw_r2d_triangle(cw_v2(x - s * 0.44f, y - s * 0.46f), cw_v2(x + s * 0.44f, y - s * 0.46f), cw_v2(x, y + s * 0.56f), cw_rgba(0.35f, 0.16f, 0.05f, a));
+  cw_r2d_triangle(cw_v2(x - s * 0.34f, y - s * 0.38f), cw_v2(x + s * 0.34f, y - s * 0.38f), cw_v2(x, y + s * 0.4f), cw_rgba(0.98f, 0.95f, 0.88f, a));
+  cw_r2d_line(cw_v2(x - s * 0.1f, y - s * 0.38f), cw_v2(x - s * 0.02f, y + s * 0.3f), s * 0.07f, cw_rgba(0.85f, 0.2f, 0.25f, a));
+  cw_r2d_line(cw_v2(x + s * 0.12f, y - s * 0.38f), cw_v2(x + s * 0.03f, y + s * 0.3f), s * 0.07f, cw_rgba(0.85f, 0.2f, 0.25f, a));
+  cw_r2d_triangle(cw_v2(x - s * 0.08f, y + s * 0.42f), cw_v2(x + s * 0.08f, y + s * 0.42f), cw_v2(x, y + s * 0.62f), cw_rgba(0.62f, 0.66f, 0.72f, a));
+  cw_r2d_circle(cw_v2(x, y - s * 0.55f), s * 0.17f, 12, cw_rgba(0.35f, 0.16f, 0.05f, a));
+  cw_r2d_circle(cw_v2(x, y - s * 0.55f), s * 0.11f, 12, cw_rgba(0.85f, 0.2f, 0.25f, a));
 }
 /* a little house: walls, a roof, a door (the mode and round cards) */
 static void house_icon(float x, float y, float w, float h, uint32_t roof) {
@@ -228,14 +232,23 @@ static void panel(const sim_game *g, int s, float x, float w, float size) {
   star_outlined(sx, y + h * 0.5f, size * 0.62f, true, 0);
   snprintf(t, sizeof t, "%d", total);
   text_plainf(FT, t, sx + size * 0.8f, y + h * 0.5f - size * 0.72f, size * 1.15f, INK, CW_ALIGN_LEFT);
-  /* the next piece, in a little round window */
-  float nx = x + w * 0.5f - size * 3.6f;
-  cw_r2d_circle(cw_v2(nx, y + h * 0.5f), size * 0.95f, 24, cw_rgba(0.42f, 0.2f, 0.08f, 1));
-  if (st->left > 0 || st->piece >= 0) piece_icon(st->next_kind, s, nx, y + h * 0.5f, size * (st->next_kind == PK_SLAB || st->next_kind == PK_ROOF ? 0.62f : 1.05f));
-  /* pieces left and the icing bags */
+  /* the next piece, in a round window ringed in chocolate */
+  float nx = x - w * 0.5f + size * 7.4f, cy = y + h * 0.5f;
+  cw_r2d_circle(cw_v2(nx, cy), size * 1.02f, 28, cw_rgba(0.42f, 0.2f, 0.08f, 1));
+  cw_r2d_circle(cw_v2(nx, cy), size * 0.88f, 28, cw_rgba(0.99f, 0.9f, 0.74f, 1));
+  if (st->left > 0 || st->piece >= 0) {
+    float pts[16][2], ext = 0.1f;
+    int pn = sim_outline(st->next_kind, 0, 0, 0, pts);
+    for (int k = 0; k < pn; k++) for (int j = 0; j < pn; j++) ext = fmaxf(ext, fmaxf(fabsf(pts[k][0] - pts[j][0]), fabsf(pts[k][1] - pts[j][1])));
+    piece_icon(st->next_kind, s, nx, cy, size * 1.45f / ext);
+  }
+  /* pieces left: a little stack of gingerbread and the count */
+  float lx = nx + size * 1.5f;
+  for (int k = 0; k < 3; k++) cw_r2d_round_rect((cw_rect){ lx, cy + size * (0.25f - 0.32f * (float)k), size * 0.75f, size * 0.26f }, size * 0.08f, 4, k % 2 ? cw_rgba(0.72f, 0.42f, 0.18f, 1) : cw_rgba(0.62f, 0.34f, 0.13f, 1));
   snprintf(t, sizeof t, "%d", st->left);
-  text_plainf(F, t, nx + size * 1.15f, y + h * 0.5f - size * 0.62f, size * 0.95f, INK, CW_ALIGN_LEFT);
-  for (int k = 0; k < st->icing && k < 4; k++) bag_icon(x + w * 0.5f - size * (0.6f + 0.0f), y + size * (0.55f + 0.6f * (float)k), size * 0.55f, 1);
+  text_plainf(F, t, lx + size * 0.95f, cy - size * 0.6f, size * 0.95f, INK, CW_ALIGN_LEFT);
+  /* the icing bags it has */
+  for (int k = 0; k < st->icing && k < 3; k++) bag_icon(x + w * 0.5f - size * (0.55f + 0.7f * (float)k), cy, size * 0.8f, 1);
 }
 
 static void toasts(const sim_game *g, int s, float size, float y) {
@@ -297,9 +310,9 @@ static void play_hud(const sim_game *g, float size) {
     float py = cv.y - size * 1.4f;
     if (g->mode == MODE_CONTEST && g->boards == 4 && (s == 1 || s == 2)) py -= size * 2.3f; /* (clear of the clock) */
     if (GS.round == 0 && g->time < 14)
-      prompt_pill(g->seats > 2 ? "{move_left|move_right} {turn_right} {drop}" : "{move_left|move_right} move  {turn_right} turn  {drop} drop", s, p.x, py, size * 0.8f, 1);
+      prompt_pill(g->players > 2 ? "{move_left|move_right} {turn_right} {drop}" : "{move_left|move_right} move  {turn_right} turn  {drop} drop", s, p.x, py, size * 0.8f, 1);
     else if (st->icing > 0 && g->b[st->board].height > 1.4f)
-      prompt_pill(g->seats > 2 ? "{ice} ice" : "{ice} ice it!", s, p.x, py, size * 0.8f, 1);
+      prompt_pill(g->players > 2 ? "{ice} ice" : "{ice} ice it!", s, p.x, py, size * 0.8f, 1);
     /* the twinkle over a good spot for the piece coming down, and the turn hint */
     if (g_cue_x[s] < 90 && st->piece >= 0) {
       const sim_board *bd = &g->b[st->board];
@@ -440,7 +453,8 @@ static void judging(float size) {
     int seat = 0;
     for (int s = 0; s < g->seats; s++)
       if (g->s[s].board == GS.judge_board) { seat = s; break; }
-    const char *who = g->mode == MODE_TOGETHER ? "Our house" : g->s[seat].human ? BAKERS[seat].name : "CPU";
+    static const char *const ELF[SEATS] = { "The red elf", "The blue elf", "The green elf", "The gold elf" };
+    const char *who = g->mode == MODE_TOGETHER ? "Our house" : g->s[seat].human ? BAKERS[seat].name : ELF[seat];
     textf(F, who, cv.x * 0.5f, cv.y * 0.05f, size * 1.2f, hexc(g->mode == MODE_TOGETHER ? 0xffe6b0 : BAKERS[seat].color, 1), CW_ALIGN_CENTER);
   }
   if (GS.judge_t == 1) memset(last_star_seen, 0, sizeof last_star_seen), audio_play(SND_CARD, 0.7f, 1);
@@ -455,7 +469,10 @@ static void results(float size) {
     if (GS.stars[s] > GS.stars[best]) best = s;
   char t[48];
   if (GS.mode == MODE_TOGETHER) snprintf(t, sizeof t, "%d stars together!", GS.stars[0]);
-  else snprintf(t, sizeof t, "%s wins!", g->s[best].human ? BAKERS[best].name : "CPU");
+  else {
+    static const char *const ELF[SEATS] = { "The red elf", "The blue elf", "The green elf", "The gold elf" };
+    snprintf(t, sizeof t, "%s wins!", g->s[best].human ? BAKERS[best].name : ELF[best]);
+  }
   textf(FT, t, cv.x * 0.5f, cv.y * 0.06f, size * 2.3f, cw_rgba(1, 0.92f, 0.6f, 1), CW_ALIGN_CENTER);
   for (int s = 0; s < g->seats; s++) {
     cw_vec2 p;

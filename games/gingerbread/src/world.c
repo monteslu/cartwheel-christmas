@@ -1,4 +1,4 @@
-/* The kitchen: a long butcher-block counter over sage cabinets, cream tiles with a row of holly behind it, cranberry
+/* The kitchen: a long butcher-block counter over cream cabinets, cream tiles with a row of holly behind it, pine green
  * paper above, a big window onto a snowy night with a wreath and a garland of lights, shelves of candy jars and cookie
  * tins, three pendant lamps, a little Christmas tree, a plate of gingerbread people and a mixing bowl at the ends; on the
  * counter the cake boards (frosted, a ribbon in each baker's colour round the drum) and the stand mixer that rattles
@@ -125,6 +125,14 @@ static void build_room(void) {
     quad(&b, -14, 0 + lift * 0, COUNTER_Z0, 14, 0, COUNTER_Z1, 0.25f, false, 0, 50, 0);
     quad(&b, -14, -0.09f, COUNTER_Z1, 14, 0, COUNTER_Z1, 0.25f, true, 0, 0, 50);
     piece(kitchen, "Counter", gb_geometry(&b), m, false, true);
+    /* the floor: the same wood, darker and wider boards */
+    gt_counter(&a, &n);
+    t3_texture *fa = tex(a, GT_COUNTER, GT_COUNTER, true), *fn = tex(n, GT_COUNTER, GT_COUNTER, false);
+    t3_material *fm = mapped(fa, fn, 0.6f);
+    fm->color = (t3_color){ 0.42f, 0.3f, 0.24f };
+    gb f = { 0 };
+    quad(&f, -16, -1.6f, COUNTER_Z1 - 0.1f, 16, -1.6f, 9, 0.12f, false, 0, 50, 0);
+    piece(kitchen, "Floor", gb_geometry(&f), fm, false, true);
   }
   /* the cabinets under it: doors with brass knobs, a dark toe kick */
   {
@@ -143,7 +151,7 @@ static void build_room(void) {
     quad(&frame, -14, -1.6f, COUNTER_Z1 - 0.07f, 14, -0.09f, COUNTER_Z1 - 0.07f, 1, true, 0, 0, 50);
     piece(kitchen, "Cabinets", gb_geometry(&b), m, false, true);
     piece(kitchen, "Knobs", gb_geometry(&k), standard(0xd9a441, 0.3f, 1), false, true);
-    piece(kitchen, "CabinetFrame", gb_geometry(&frame), standard(0x3e4f44, 0.7f, 0), false, true);
+    piece(kitchen, "CabinetFrame", gb_geometry(&frame), standard(0x8a7a66, 0.7f, 0), false, true);
   }
   /* the tiles behind the counter, the rail over them, the paper above */
   {
@@ -464,9 +472,6 @@ static void build_board(int slot, float half_w, uint32_t ribbon) {
     gb_quad_facing(&drum, q, uv, mx * 3, 0.035f, mz * 3);
     float l[4][3] = { { pts[i][0] * 1.01f, 0.07f, pts[i][2] * 1.01f }, { pts[j][0] * 1.01f, 0.07f, pts[j][2] * 1.01f }, { pts[j][0] * 1.01f, 0.088f, pts[j][2] * 1.01f }, { pts[i][0] * 1.01f, 0.088f, pts[i][2] * 1.01f } };
     gb_quad_facing(&lip, l, uv, mx * 3, 0.08f, mz * 3);
-    float t[4][3] = { { 0, BOARD_TOP - 0.002f, 0 }, { 0, BOARD_TOP - 0.002f, 0 }, { pts[j][0], BOARD_TOP - 0.002f, pts[j][2] }, { pts[i][0], BOARD_TOP - 0.002f, pts[i][2] } };
-    float tuv[4][2] = { { 0, 0 }, { 0, 0 }, { pts[j][0] * 0.5f, pts[j][2] * 0.5f }, { pts[i][0] * 0.5f, pts[i][2] * 0.5f } };
-    gb_quad_facing(&top, t, tuv, 0, 50, 0);
     float rim[4][3] = { { pts[i][0] * 1.01f, 0.088f, pts[i][2] * 1.01f }, { pts[j][0] * 1.01f, 0.088f, pts[j][2] * 1.01f }, { pts[j][0], BOARD_TOP - 0.002f, pts[j][2] }, { pts[i][0], BOARD_TOP - 0.002f, pts[i][2] } };
     gb_quad_facing(&lip, rim, uv, mx * 3, 1, mz * 3);
   }
@@ -477,7 +482,17 @@ static void build_board(int slot, float half_w, uint32_t ribbon) {
   (void)ribbon;
   piece(n, "Drum", gb_geometry(&drum), ribbon_m[slot < BOARDS ? slot : SEATS], false, true);
   piece(n, "Lip", gb_geometry(&lip), gold_m, false, true);
-  piece(n, "Frosting", gb_geometry(&top), frost_m, false, true);
+  gb_free(&top);
+  {
+    t3_vec2 sp[64];
+    for (int i = 0; i < np; i++) sp[i] = (t3_vec2){ pts[i][0], -pts[i][2] };
+    t3_shape *sh = t3_shape_new(sp, np);
+    t3_geometry *g = t3_shape_geometry_new(sh, 1);
+    t3_release(sh);
+    t3_geometry_rotate_x(g, -1.5707964f);
+    t3_geometry_translate(g, 0, BOARD_TOP - 0.002f, 0);
+    piece(n, "Frosting", g, frost_m, false, true);
+  }
   piece(n, "Border", gb_geometry(&ice), pipe_m, false, true);
   cw_node_set(n, "visible", cw_val_bool(false));
 }
@@ -520,7 +535,11 @@ void world_init(void) {
   cw_node_add_child(level, boards_root);
   uint8_t *a, *n;
   gt_frosting(&a, &n);
-  frost_m = mapped(tex(a, GT_FROST, GT_FROST, true), tex(n, GT_FROST, GT_FROST, false), 0.55f);
+  {
+    t3_texture *fa = tex(a, GT_FROST, GT_FROST, true), *fn = tex(n, GT_FROST, GT_FROST, false);
+    fa->repeat = fn->repeat = (t3_vec2){ 0.7f, 0.7f };
+    frost_m = mapped(fa, fn, 0.55f);
+  }
   gold_m = standard(0xd9b04a, 0.3f, 1);
   pipe_m = t3_mesh_physical_material_new(0xffffff);
   pipe_m->color = srgb(0xfbf8f2), pipe_m->roughness = 0.42f, pipe_m->clearcoat = 0.25f, pipe_m->clearcoat_roughness = 0.35f;

@@ -186,7 +186,7 @@ static void make_podium(void) {
   cw_node_add_child(E.root, E.podium);
   t3_object *grp = t3_group_new();
   static const float H[3] = { 0.75f, 0.55f, 0.4f }, X[3] = { 0, -1.25f, 1.25f };
-  static const uint32_t C[3] = { 0xf6d36b, 0xdfe5ee, 0xe9a26b };
+  static const uint32_t C[3] = { 0xf2c43a, 0xd8dee8, 0xe08a48 };
   for (int k = 0; k < 3; k++) {
     t3_geometry *g = t3_cylinder_geometry_new(0.55f, 0.58f, H[k], 40, 1, false);
     t3_geometry_translate(g, X[k], H[k] * 0.5f, 0);
