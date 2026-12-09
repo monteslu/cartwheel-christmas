@@ -78,7 +78,8 @@ const hurryBot = (hurry) => `(() => {
     if (st === 3) {
       stars[f['elves.star']] = 1;
       if ((wait += 4) < 190) return { ports: [{}], hold: 4 };
-      return { ports: [{ south: true }], hold: 4 };
+      // a press and a let-go (held on, the power meter would only go on filling)
+      return { ports: [t.frame % 8 < 4 ? { south: true } : {}], hold: 4 };
     }
     return { ports: [{}], hold: 4 };
   };
