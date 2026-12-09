@@ -2,7 +2,7 @@
   {
     "name": "carols-sync",
     "script": "tests/carols-sync.mjs",
-    "note": "romdev, GL and WebGPU: a carol sung by the computer with one part heard alone (the handbells, then the melody), the host's audio recorded over the very frames the game's song clock is read on: at least 85% of that part's notes have an onset within 45 ms of their chart time and the median offset is within 25 ms. The control (the chart moved 150 ms) must fail."
+    "note": "romdev, GL and WebGPU: a carol sung by the computer with one part heard alone (the handbells, then the low voice), the host's audio recorded over the very frames the game's song clock is read on: at least 75% of that part's notes have an onset within 45 ms of their chart time and the median offset is within 25 ms. The control (the chart moved 150 ms) must fail."
   },
   {
     "name": "carols-play",

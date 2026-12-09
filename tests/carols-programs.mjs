@@ -25,7 +25,7 @@ if (control && !process.env.CAROLS_PROGCTL_BUILT) {
   mkdirSync(dir, { recursive: true });
   const src = readFileSync(join(ROOT, 'games/carols/programs/carols.txt'), 'utf8').split('\n');
   /* the states the houses' walls draw with: the commonest material on screen */
-  const drop = src.filter((l) => /^physical\+fog\+l\d+\+xcluster_csm$/.test(l) || /^standard\+fog\+l\d+\+xcluster_csm$/.test(l));
+  const drop = src.filter((l) => /^standard\+fog\+l\d+\+xcluster_csm(_plain)?$/.test(l));
   if (!drop.length) { console.error('FAIL control: no house-wall state in the table to take out'); process.exit(1); }
   writeFileSync(join(dir, 'carols_progctl.txt'), src.filter((l) => !drop.includes(l)).join('\n').replace(/^# closure:.*$/m, '') + '\n# closure: off\n');
   const run = (cmd, args) => {

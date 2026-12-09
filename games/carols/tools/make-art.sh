@@ -14,18 +14,18 @@ OUT="$ROOT/out/art/carols"; ART="$ROOT/games/carols/art"; FONT="$ROOT/games/caro
 CART="$ROOT/build/cart-wgpu/carts/carols_auto.wasc"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 shot() { node "$ROOT/scripts/romdev-shot.mjs" "$CART" "$@"; }
-KEY="${CAROLS_ART_KEY:-2700}"          # the first house's door open, the family out
+KEY="${CAROLS_ART_KEY:-2130}"          # the first house's door open, the family out
 if [ "${1:-}" != --compose-only ]; then
   [ -f "$CART" ] || { echo "no $CART: scripts/build.sh carols_auto" >&2; exit 1; }
   if [ -z "${CW_SUITE_LOCK_HELD:-}" ]; then
     exec node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" carols-art "$0" "$@"
   fi
-  shot "$KEY" "$OUT/key.png" --size 3840x2160 --cmd "art 1" --cmd "artcam ${CAROLS_ART_CAM:-0.6 1.6 7.4 0.2 2.5 -3 44}" CAROLS_SONG=0 CAROLS_CPU=2
-  shot "$KEY" "$OUT/icon-key.png" --size 3840x2160 --cmd "art 1" --cmd "artcam ${CAROLS_ART_ICON_CAM:--1.25 1.0 3.1 -1.4 0.95 1.0 40}" CAROLS_SONG=0 CAROLS_CPU=2
+  shot "$KEY" "$OUT/key.png" --size 3840x2160 --cmd "art 1" CAROLS_SONG=0 CAROLS_CPU=2
+  shot "$KEY" "$OUT/icon-key.png" --size 3840x2160 --cmd "art 1" --cmd "artcam ${CAROLS_ART_ICON_CAM:--1.1 1.02 3.2 -1.25 0.88 1.0 36}" CAROLS_SONG=0 CAROLS_CPU=2
   shot 1500 "$OUT/shot-1.png" CAROLS_SONG=0 CAROLS_PEOPLE=1 CAROLS_CPU=2
-  shot 2560 "$OUT/shot-2.png" CAROLS_SONG=0 CAROLS_CPU=2
+  shot 2125 "$OUT/shot-2.png" CAROLS_SONG=0 CAROLS_CPU=2
   shot 1900 "$OUT/shot-3.png" CAROLS_SONG=1 CAROLS_PEOPLE=2 CAROLS_CPU=2 CAROLS_FEW=0
-  shot 7300 "$OUT/shot-4.png" CAROLS_SONG=3 CAROLS_CPU=2
+  shot 4560 "$OUT/shot-4.png" CAROLS_SONG=3 CAROLS_CPU=2
 fi
 convert -size 2600x760 xc:none -font "$FONT" -pointsize 300 -gravity center \
   -stroke '#141a3a' -strokewidth 36 -fill '#141a3a' -annotate +0+20 'Lantern Choir' \

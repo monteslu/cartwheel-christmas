@@ -173,7 +173,11 @@ static void draw_lane(int p, cw_vec2 cv, const cn_game *g, float ms, float S) {
     cw_r2d_rect((cw_rect){ x0 + 4, y - (bar ? 2 : 1), L.w - 8, bar ? 4 : 2 }, cw_rgba(1, 1, 1, bar ? 0.22f : 0.1f));
   }
   /* the ring round the lantern: the caroler's colour, a soft swell on a sung note (never a flash) */
-  float flare = clamp01((choir_glow(p) - 1) / 1.2f);
+  /* the ring's glow: the lantern's flare smoothed over most of a second, so a caroler singing along keeps a steady
+   * glow that swells as they sing and fades when they stop (never a blink a note) */
+  static float glow_s[NP];
+  glow_s[p] += (clamp01((choir_glow(p) - 1) / 1.2f) - glow_s[p]) * (TICK / 0.6f);
+  float flare = clamp01(glow_s[p] * 1.6f);
   ring_max += flare * 0.8f; /* (the four lanterns' light together) */
   float fl = fm_ring.strobe ? ring_shown : flare * 0.8f; /* (the flash control strobes every ring) */
   glow(L.ring, L.r * (1.8f + 0.8f * fl), lighter(col, 0.5f, 1));

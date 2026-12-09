@@ -1,8 +1,8 @@
 // Lantern Choir against the photosensitive flash rules (WCAG 2.3.1, the Harding thresholds) on romdev, GL and WebGPU,
 // two ways over the same carol sung by the computer (the count-in, a whole house with its lantern flares, the Together
 // chords, the stars and the door opening, the walk to the next house):
-//   - the game's flash meters (src/flash.c) on each effect that changes the light on screen as drawn (the lantern rings,
-//     the words, the house bar's swell): at most 3 flashes a second each; the control (CAROLS_STROBE=1: every effect
+//   - the game's flash meters (src/flash.c) on each effect that changes the light on screen as drawn (the four
+//     lanterns' light together, the house bar's swell): at most 3 flashes a second each; the control (CAROLS_STROBE=1: every effect
 //     an 8 Hz strobe) must exceed it;
 //   - romdev's frame flash check (frame({op:'flash'})) on the pictures themselves, with its own 8 Hz strobe control.
 //
