@@ -1,0 +1,68 @@
+[
+  {
+    "name": "gingerbread-game-1p",
+    "app": "gingerbread_auto",
+    "frames": 23400,
+    "env": { "GB_PLAYERS": "1", "GB_MODE": "0", "GB_SEED": "1", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "controlEnv": { "GB_PLAYERS": "1", "GB_MODE": "0", "GB_SEED": "2", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "fields": ["gb.games_done", "gb.rounds_done", "gb.hash", "gb.stars", "gb.placed", "gb.lost"],
+    "expect": { "gb.games_done": 1, "gb.rounds_done": 3 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "A whole game of three rounds: one person (the autopilot building like a computer elf) and three computer elves, each round to the judges, then the podium: the game ends, and every host reaches the same state hash, stars and pieces. The control is another seed: another game."
+  },
+  {
+    "name": "gingerbread-game-4p",
+    "app": "gingerbread_auto",
+    "frames": 23400,
+    "env": { "GB_PLAYERS": "4", "GB_MODE": "0", "GB_SEED": "3", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "controlEnv": { "GB_PLAYERS": "4", "GB_MODE": "0", "GB_SEED": "4", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "fields": ["gb.games_done", "gb.rounds_done", "gb.hash", "gb.stars", "gb.players"],
+    "expect": { "gb.games_done": 1, "gb.rounds_done": 3, "gb.players": 4 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "A whole game with four people on four boards, the mixer shaking round three, to the podium; every host the same. The control is another seed."
+  },
+  {
+    "name": "gingerbread-together",
+    "app": "gingerbread_auto",
+    "frames": 8400,
+    "env": { "GB_PLAYERS": "3", "GB_MODE": "1", "GB_SEED": "5", "GB_ROUNDS": "1", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "controlEnv": { "GB_PLAYERS": "3", "GB_MODE": "1", "GB_SEED": "6", "GB_ROUNDS": "1", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "fields": ["gb.games_done", "gb.hash", "gb.stars", "gb.boards", "gb.seats"],
+    "expect": { "gb.games_done": 1, "gb.boards": 1, "gb.seats": 3 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "Together: three people build one big house on the wide board, judged once, to the podium. The control is another seed."
+  },
+  {
+    "name": "gingerbread-idle-seat",
+    "app": "gingerbread_auto",
+    "frames": 8400,
+    "env": { "GB_PLAYERS": "2", "GB_MODE": "0", "GB_IDLE": "1", "GB_SEED": "7", "GB_ROUNDS": "1", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "controlEnv": { "GB_PLAYERS": "2", "GB_MODE": "0", "GB_IDLE": "1", "GB_SEED": "7", "GB_ROUNDS": "1", "GB_LOOPS": "1", "GB_NO_IDLE_READY": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "fields": ["gb.games_done", "gb.idle_ok", "gb.placed", "gb.hash"],
+    "expect": { "gb.games_done": 1, "gb.idle_ok": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "Two people join and never touch their pads: their pieces still come down and land (at least twelve each), so the round reaches the judges and the podium. The control holds an idle person's piece in the air until they touch the pad (GB_NO_IDLE_READY=1): nothing of theirs lands, idle_ok is 0."
+  },
+  {
+    "name": "gingerbread-newcomer",
+    "app": "gingerbread_auto",
+    "frames": 8400,
+    "env": { "GB_PLAYERS": "1", "GB_MODE": "0", "GB_BOT": "1", "GB_SEED": "9", "GB_ROUNDS": "1", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "controlEnv": { "GB_PLAYERS": "1", "GB_MODE": "0", "GB_BOT": "2", "GB_SEED": "9", "GB_ROUNDS": "1", "GB_LOOPS": "1", "CW_RUN_TIMEOUT_MS": "1800000" },
+    "fields": ["gb.games_done", "gb.newcomer_ok", "gb.newcomer_stars", "gb.lost"],
+    "expect": { "gb.games_done": 1, "gb.newcomer_ok": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "A newcomer's first round: a bot that sees only the screen (the gold twinkle over a good spot, the turn hint over the piece), a third of a second late and a little wrong, steers each piece there and drops it, and its house is judged three stars or more with at most four pieces lost. The control steers away from the twinkle: it loses pieces and stars, so newcomer_ok is 0."
+  },
+  { "name": "gingerbread-wobble", "script": "tests/gingerbread-wobble.mjs", "note": "romdev, GL and WebGPU: the core moment as a frame burst. A crooked roof put on a little house slides off and crumbles (gb.lost rises, frames kept and looked at); an iced tower stands through the mixer while the same tower unglued falls. The controls: the roof put on straight stays (nothing lost), and the unglued tower must fall." },
+  { "name": "gingerbread-flash", "script": "tests/gingerbread-flash.mjs", "note": "romdev, GL and WebGPU: a round with the countdown, the words that pop up, the mixer's warning and the judges' stars, the flash meter of each effect held to at most 3 flashes a second; the control (GB_STROBE=1) must fail." },
+  { "name": "gingerbread-contrast", "script": "tests/gingerbread-contrast.mjs", "note": "romdev, GL and WebGPU: every text the game draws (panels, clock, prompts, words, round card, judges, awards) at 4.5:1 against what it sits on in the frame (3:1 from 42 px at 1080 lines); the control draws the panel names without their outline (GB_TEXT_OLD=1) and must fail." },
+  { "name": "gingerbread-grounding", "script": "tests/gingerbread-grounding.mjs", "note": "romdev: every prop in the kitchen stands on what it stands on (counter, shelves, plate); the control lifts them (GB_LIFT=1) and must fail." },
+  { "name": "gingerbread-programs", "script": "tests/gingerbread-programs.mjs", "note": "romdev, GL and WebGPU: the release cart loaded unseeded, played with a pad through the title, the join, the mode card and a round to the judges, the preset switched through every one; fails on any state with no program or the red banner. Its control (--control) builds from the table with one line taken out and must fail." },
+  { "name": "gingerbread-hitch", "script": "tests/gingerbread-hitch.mjs", "note": "romdev, GL and WebGPU: the release cart loaded unseeded and played with pads to the judges with the preset switched through every one: nothing built on the GPU after the loading screen (gb.builds_late). The control (--control) leaves the warm-up's last step out (GB_WARM_SKIP=1) and must build in play." }
+]
