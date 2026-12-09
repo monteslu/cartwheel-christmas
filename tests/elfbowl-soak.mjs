@@ -7,7 +7,8 @@
 // Control: ELFBOWL_SOAK_BREAK=1 (computer bowlers who never let go of the ball) must fail it: no game finishes.
 // On GL and on WebGPU.
 //
-//   node tests/elfbowl-soak.mjs [--gpu gl|webgpu|gl,webgpu] [--frames N]
+//   node tests/elfbowl-soak.mjs [--gpu gl|webgpu|gl,webgpu] [--frames N] [--no-control | --control-only]
+//   (on a slow GPU lane run the soak and its control in separate GPU-lock holds)
 import { call, openCart, gpusArg } from './lib/romdev.mjs';
 
 const argv = process.argv.slice(2);
@@ -48,6 +49,7 @@ async function soak(gpu, control) {
 
 let failed = 0;
 for (const gpu of gpusArg()) {
+  if (!process.argv.includes('--control-only')) {
   const s = await soak(gpu, false);
   const f = s.last;
   if (!(s.games >= 1) || !(s.after >= 8)) s.bad.push(`${s.games} games finished, ${s.after} balls after the first (${f['game.balls']} balls, state ${f['game.state']})`);
@@ -56,6 +58,8 @@ for (const gpu of gpusArg()) {
   if (s.grew > 8 << 20) s.bad.push(`wasm memory grew ${(s.grew / 1048576).toFixed(1)} MB after the first game`);
   if (s.bad.length) { failed++; console.log(`FAIL elfbowl-soak [${gpu}]: ${s.bad.join('; ')}`); }
   else console.log(`ok   elfbowl-soak [${gpu}]: ${FRAMES} frames, ${s.games} whole game(s) of two computer bowlers and ${s.after} balls into the next, ${f['game.balls']} balls, ${f['game.strikes']} strikes, ${f['game.spares']} spares, ${f['elves.voices']} elf voices, ${f['elves.cheers']} cheers, memory +${(s.grew / 1048576).toFixed(1)} MB`);
+  }
+  if (process.argv.includes('--no-control')) continue;
   const c = await soak(gpu, true);
   if (c.games >= 1) { failed++; console.log(`FAIL elfbowl-soak control [${gpu}]: bowlers who never throw finished ${c.games} games`); }
   else console.log(`ok   elfbowl-soak control [${gpu}]: bowlers who never throw finish nothing (${c.last['game.balls']} balls), as they must`);

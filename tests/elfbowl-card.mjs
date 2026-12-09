@@ -11,7 +11,8 @@
 //
 // Control: ELFBOWL_SCORE_BROKEN=1 (a strike's bonus forgets its second ball) must fail. On GL and WebGPU.
 //
-//   node tests/elfbowl-card.mjs [--gpu gl|webgpu|gl,webgpu] [--shots]
+//   node tests/elfbowl-card.mjs [--gpu gl|webgpu|gl,webgpu] [--shots] [--no-control | --control-only]
+//   (two whole games a run: on a slow GPU lane run the game and its control in separate GPU-lock holds)
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { call, openCart, gpusArg, ROOT } from './lib/romdev.mjs';
@@ -71,9 +72,12 @@ for (const gpu of gpusArg()) {
   const dir = join(ROOT, 'out/elfbowl-card', gpu);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
+  if (!process.argv.includes('--control-only')) {
   const a = judge(await play(gpu, false, shots ? dir : null));
   if (a.bad.length) failed++, console.log(`FAIL elfbowl-card [${gpu}]: ${a.bad.join('; ')}`);
   else console.log(`ok   elfbowl-card [${gpu}]: two games of ten frames, ${a.strikes} strikes and ${a.spares} spares, totals ${a.totals.join(' and ')}: every frame of both cards is the rules'`);
+  }
+  if (process.argv.includes('--no-control')) continue;
   const c = judge(await play(gpu, true, null));
   if (c.bad.length) console.log(`ok   elfbowl-card [${gpu}] control fails as it must: ${c.bad.slice(0, 2).join('; ')}`);
   else failed++, console.log(`FAIL elfbowl-card [${gpu}] control: the broken scoring passed`);

@@ -2,6 +2,18 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.10.0
+
+- **Jingle Pins**: a solid ball throws the elves about like cartoon pins: they fly up off the deck spinning end over
+  end, arms and legs flailing and hats popping off, rattle off the side walls and each other and drop into the pit
+  with a "whee!" and a puff of snow, then hop back up giggling with their hats back on; the camera pulls back to hold
+  the scatter and the pad rumbles on a big one. The ball reaches the elves fast and hits hard; the line covers just the
+  lane, turns smoothly on the stick or the d-pad (eased in and out, slower on a light push) and the curve keeps its
+  bend at the new speed, with the guide line redrawn to match. The results show every bowler's whole card, ten frames
+  and the last frame's fill balls. A game of computer bowlers alone can be set up and restarted from any pad. Score
+  card inks deepened so every mark reads. The program table holds the states a preset switch and the new clear
+  kickback guard need, so no draw is left out.
+
 ## 0.9.1
 
 - Launchers show every game by its name: Starlight Sleigh's cart had no title and Jingle Pins' cart was titled
