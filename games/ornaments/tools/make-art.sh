@@ -20,9 +20,9 @@ if [ "${1:-}" != --compose-only ]; then
     A play-3.png --size 1920x1080 --env "ORN_PLAYERS=1 ORN_TREES=1 ORN_BOT=1 ORN_SEED=4" --until cue.hint_show:0:1 --after 10
   A play-4.png --size 1920x1080 --env "ORN_PLAYERS=3 ORN_CPU=2 ORN_SEED=5 ORN_NIGHT=2" --until orn.phase::2 --after 100
   # key frames, no HUD: one tree glowing as a line pops (the cover), two trees in the room (the title), a branch close up
-  A key-0.png --size 3840x2160 --env "ORN_PLAYERS=1 ORN_TREES=1 ORN_CPU=2 ORN_SEED=4 ORN_NO_HUD=1" --cam "cam 0 2.0 4.9 0 2.0 0.45 52" --until orn.lights:0:8 --after 30
-  A key-1.png --size 3840x2160 --env "ORN_PLAYERS=2 ORN_CPU=2 ORN_SEED=7 ORN_NO_HUD=1" --cam "cam 0 2.05 7.4 0 2.15 0.4 40" --until orn.lights:0:8 --after 30
-  A key-3.png --size 1920x1080 --env "ORN_PLAYERS=1 ORN_TREES=1 ORN_CPU=2 ORN_SEED=4 ORN_NO_HUD=1" --cam "cam 0 1.95 6.0 0 1.95 0.4 40" --until orn.lights:0:8 --after 40
+  A key-0.png --size 3840x2160 --env "ORN_PLAYERS=1 ORN_TREES=1 ORN_CPU=2 ORN_SEED=4 ORN_NO_HUD=1" --cam "cam 0 1.95 4.9 0 1.92 0.45 52" --until orn.lights:0:8 --after 20
+  A key-1.png --size 3840x2160 --env "ORN_PLAYERS=2 ORN_CPU=2 ORN_SEED=7 ORN_NO_HUD=1" --cam "cam 0 1.95 7.4 0 1.98 0.4 40" --until orn.lights:0:8 --after 30
+  A key-3.png --size 1920x1080 --env "ORN_PLAYERS=1 ORN_TREES=1 ORN_CPU=2 ORN_SEED=4 ORN_NO_HUD=1" --cam "cam 0 1.9 6.6 0 1.98 0.4 40" --until orn.lights:0:8 --after 14
 fi
 # the logo: the title in warm gold over a deep red rim and a dark outline, a soft shadow
 convert -size 3000x900 xc:none -font "$FONT" -pointsize 400 -gravity center \

@@ -37,6 +37,7 @@ void gb_channel(gb *b, float cx, float cy, float r, float a0, float a1, float z0
 void gb_ellipsoid(gb *b, float cx, float cy, float cz, float rx, float ry, float rz, int segs);
 void gb_lathe(gb *b, float cx, float cy, float cz, const float (*p)[2], int n, int segs);
 void gb_quad_facing(gb *b, const float p[4][3], const float uv[4][2], float tx, float ty, float tz);
+void gb_disc(gb *b, float cx, float cy, float cz, float r, int segs);
 t3_geometry *gb_geometry(gb *b); /* builds (bounds computed) and frees the builder's arrays */
 
 #endif

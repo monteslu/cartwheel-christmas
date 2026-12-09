@@ -24,7 +24,7 @@ static void note(const char *kind, const char *what, int what_len) {
   bool loading = cw_loading_active() || !g_live;
   if (!loading) d_late++;
   char line[160];
-  int n = snprintf(line, sizeof line, "%llu %c %s %.*s\n", (unsigned long long)cw_frame_index(), loading ? 'L' : '-', kind, what_len > 96 ? 96 : what_len, what);
+  int n = snprintf(line, sizeof line, "%llu %c %s %.*s q%d ph%d\n", (unsigned long long)cw_frame_index(), loading ? 'L' : '-', kind, what_len > 96 ? 96 : what_len, what, (int)cw_quality_get(), GS.ph);
   if (n <= 0) return;
   if (n >= (int)sizeof line) n = (int)sizeof line - 1;
   size_t have = strlen(d_log);
@@ -72,9 +72,30 @@ void *__wrap_wgpuDeviceCreateShaderModule(void *dev, const void *desc) {
   note("module", what, k);
   return __real_wgpuDeviceCreateShaderModule(dev, desc);
 }
+/* what a render pipeline is for, read from its descriptor (webgpu.h, 32-bit: the multisample count at 80, the depth
+ * state at 72, the fragment state at 92 with its target count at 24 and targets at 28, a target's format at 4, the cull
+ * mode at 64, the vertex module at 20): the samples, the colour and depth formats, the cull, which program */
+static void pipe_what(const void *desc, char *out, int cap) {
+  const uint8_t *d = desc;
+  uint32_t samples, cull, vmod, ds, frag, fmt = 0, dfmt = 0, nt = 0;
+  memcpy(&samples, d + 80, 4), memcpy(&cull, d + 64, 4), memcpy(&vmod, d + 20, 4), memcpy(&ds, d + 72, 4), memcpy(&frag, d + 92, 4);
+  if (ds) memcpy(&dfmt, (const uint8_t *)(uintptr_t)ds + 4, 4);
+  if (frag) {
+    const uint8_t *fr = (const uint8_t *)(uintptr_t)frag;
+    uint32_t tg;
+    memcpy(&nt, fr + 24, 4), memcpy(&tg, fr + 28, 4);
+    if (nt && tg) memcpy(&fmt, (const uint8_t *)(uintptr_t)tg + 4, 4);
+  }
+  snprintf(out, (size_t)cap, "s%u c%u fmt%u n%u d%u vm%u", samples, cull, fmt, nt, dfmt, vmod);
+}
 void *__wrap_wgpuDeviceCreateRenderPipeline(void *dev, const void *desc) {
   int len;
   const char *label = label_of(desc, &len);
+  char what[160];
+  if (len == 5 && !memcmp(label, "(3d)", 4)) {
+    pipe_what(desc, what, sizeof what);
+    label = what, len = (int)strlen(what);
+  }
   note("pipeline", label, len);
   return __real_wgpuDeviceCreateRenderPipeline(dev, desc);
 }

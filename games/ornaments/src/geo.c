@@ -326,3 +326,14 @@ void gb_quad_facing(gb *b, const float p[4][3], const float uv[4][2], float tx, 
     for (int k = 0; k < 4; k++) n[k * 3] = -n[k * 3], n[k * 3 + 1] = -n[k * 3 + 1], n[k * 3 + 2] = -n[k * 3 + 2];
   face_normals(b, i0);
 }
+
+/* a flat disc in the xy plane facing +z, centred on (cx, cy, cz): a fan of segs triangles */
+void gb_disc(gb *b, float cx, float cy, float cz, float r, int segs) {
+  grow(b, segs + 1, segs * 3);
+  int c = vtx(b, cx, cy, cz, 0, 0, 1, 0.5f, 0.5f);
+  for (int k = 0; k < segs; k++) {
+    float a = 6.2831853f * (float)k / (float)segs;
+    vtx(b, cx + r * cosf(a), cy + r * sinf(a), cz, 0, 0, 1, 0.5f + 0.5f * cosf(a), 0.5f + 0.5f * sinf(a));
+  }
+  for (int k = 0; k < segs; k++) tri(b, c, c + 1 + k, c + 1 + (k + 1) % segs);
+}

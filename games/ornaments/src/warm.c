@@ -10,6 +10,8 @@
  * ORN_WARM_SKIP=1 leaves warm_finish out (the control of tests/ornaments-hitch.mjs). */
 #include "game.h"
 
+#include "cartwheel/gi.h"
+
 static int stage;
 static bool finished, busy;
 static uint64_t finish_frame = (uint64_t)-1;
@@ -44,7 +46,7 @@ void warm_finish(void) {
     busy = true;
     int w, h;
     cw_drawable_size(&w, &h);
-    w = w / 16 > 64 ? w / 16 : 64, h = h / 16 > 36 ? h / 16 : 36;
+    /* at the drawable's own size: a pass chain sized by the picture (bloom's levels) builds what a smaller one would not */
     uint32_t saved = cw_quality_saved();
     cw_quality q0 = cw_quality_get();
     static const struct { cw_quality q; int8_t cap[CW_GFX_ENGINE_COUNT]; bool caps; } RUNG[] = {
@@ -63,6 +65,7 @@ void warm_finish(void) {
       for (int trees = 4; trees >= 2; trees -= 2) {
         scene_layout(trees);
         scene_warm(true);
+        { cw_node pr = cw_node_get(scene_level(), "Probe"); if (cw_node_valid(pr)) cw_reflection_probe_update(pr); } /* (its capture: a cube target of its own) */
         draw(w, h);
       }
       if (RUNG[r].caps) cw_quality_scope_pop();

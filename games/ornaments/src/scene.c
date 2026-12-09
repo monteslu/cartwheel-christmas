@@ -33,7 +33,7 @@ typedef struct {
   cw_node node;
   t3_object *star;
   t3_material *star_m;
-  t3_instanced_mesh *bulbs, *beads;
+  t3_instanced_mesh *bulbs, *beads, *halos;
   float stage_k[ORN_STAGES];       /* each stage's glow, easing to 0 or 1 */
   int stages;                      /* stages lit now */
   cw_node glow;                    /* the warm light in front of it */
@@ -316,8 +316,8 @@ static void build_tree(int i) {
   named(o, "Needles")->cast_shadow = false;
   set_mat(named(o, "Stand"), stand_m), set_mat(named(o, "StandBand"), band_m);
   T->star = named(o, "Star");
-  T->star_m = glow(0xffb52a, 0.0f);
-  T->star_m->metalness = 0.7f, T->star_m->roughness = 0.28f;
+  T->star_m = glow(0xffa818, 0.0f);
+  T->star_m->metalness = 1.0f, T->star_m->roughness = 0.2f, T->star_m->color = srgb(0xf2c45a), T->star_m->emissive = srgb(0xff8c00);
   set_mat(T->star, T->star_m);
   T->star->cast_shadow = false;
   /* the light string: its wire and its bulbs (unlit material, the colour per bulb: dark glass until its stage lights) */
@@ -342,7 +342,7 @@ static void build_tree(int i) {
     wire->base.cast_shadow = false, wire->base.receive_shadow = true;
     t3_object_add(o, wire);
     t3_release(wire);
-    t3_geometry *bg = bulb_geometry(0.0044f);
+    t3_geometry *bg = bulb_geometry(0.0056f);
     t3_material *bm = t3_mesh_basic_material_new(0xffffff);
     T->bulbs = t3_instanced_mesh_new(bg, bm, TL_BULBS);
     T->bulbs->mesh.base.cast_shadow = false, T->bulbs->mesh.base.frustum_culled = false;
@@ -357,6 +357,25 @@ static void build_tree(int i) {
     im_done(T->bulbs, TL_BULBS);
     t3_object_add(o, T->bulbs);
     t3_release(bg), t3_release(bm);
+    /* each bulb's glow: six nested discs added together (a soft falloff, brightest in the middle) facing the room,
+     * dark until the bulb's stage lights; additive, so the halo takes the bulb's own colour */
+    {
+      gb hg = { 0 };
+      static const float HR[6] = { 1.0f, 0.78f, 0.6f, 0.44f, 0.3f, 0.18f };
+      for (int r = 0; r < 6; r++) gb_disc(&hg, 0, 0, 0, 0.042f * HR[r], 20);
+      t3_material *hm = t3_mesh_basic_material_new(0xffffff);
+      hm->transparent = true, hm->depth_write = false, hm->blending = T3_ADDITIVE_BLENDING;
+      T->halos = t3_instanced_mesh_new(gb_geometry(&hg), hm, TL_BULBS);
+      T->halos->mesh.base.cast_shadow = false, T->halos->mesh.base.receive_shadow = false, T->halos->mesh.base.frustum_culled = false;
+      for (int k = 0; k < TL_BULBS; k++) {
+        float ax = TL_BULB[k][0], az = TL_BULB[k][2], l = sqrtf(ax * ax + az * az) + 1e-6f;
+        im_set(T->halos, k, v3(ax + ax / l * 0.012f, TL_BULB[k][1] - 0.012f, az + az / l * 0.012f), t3_quat_from_axis_angle(v3(0, 1, 0), 0), v3(1, 1, 1));
+        t3_instanced_mesh_set_color_at(T->halos, k, (t3_color){ 0, 0, 0 });
+      }
+      im_done(T->halos, TL_BULBS);
+      t3_object_add(o, T->halos);
+      t3_release(hm);
+    }
   }
   /* the gold beads a lit branch earns (drawn on as its stage lights, scene_draw), and the red bows */
   T->beads = t3_instanced_mesh_new(bead_g, bead_m, TL_BEADS);
@@ -608,6 +627,7 @@ void scene_init(void) {
 static float tree_x[ORN_SEATS];
 void scene_layout(int trees) {
   V.trees = trees;
+  if (env_int("ORN_NO_PROBE", 0)) { cw_node pr = cw_node_get(V.level, "Probe"); if (cw_node_valid(pr)) cw_node_free(pr); } /* (an experiment switch) */
   { /* the grounding control (the test switches arrive with frame 2, after scene_init) */
     float lift = env_int("ORN_LIFT", 0) ? 0.12f : 0;
     if (lift != V.lift) V.lift = lift, check_hooks();
@@ -940,7 +960,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
       /* the hint: a gold arrow bobbing over the best column, and its landing ring breathing gold */
       if (t->hint_show && i < GS.players && GS.ph == PH_NIGHT && !t->cpu) {
         float bob = 0.04f * sinf(V.t * 5.0f);
-        im_set(V.arrows, narrows++, v3(T->x + (float)(t->hint_col - 3) * TL_DX, RAIL_Y + 0.12f + bob, TL_FRONT_Z), t3_quat_from_axis_angle(v3(0, 1, 0), 0.785f), v3(1, 1, 1));
+        im_set(V.arrows, narrows++, v3(T->x + (float)(t->hint_col - 3) * TL_DX, RAIL_Y + 0.2f + bob, TL_FRONT_Z), t3_quat_from_axis_angle(v3(0, 1, 0), 0.785f), v3(1.7f, 1.7f, 1.7f));
         int hr = orn_landing(t, t->hint_col);
         if (hr >= 0 && t->hint_col != t->col) {
           float sx, sy, sz;
@@ -968,10 +988,13 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
       float sk = T->stage_k[st];
       t3_color c = BC[k % 5];
       float breathe = 1 + 0.18f * sinf(V.t * (0.8f + 0.13f * (float)(k % 7)) + (float)k * 1.3f);
-      float b = 0.22f + sk * (4.0f + 1.5f * T->done_k) * breathe; /* (unlit: coloured glass in the dark) */
+      float b = 0.18f + sk * (4.5f + 2.0f * T->done_k) * breathe; /* (unlit: coloured glass in the dark) */
       t3_instanced_mesh_set_color_at(T->bulbs, k, (t3_color){ c.r * b + 0.012f, c.g * b + 0.012f, c.b * b + 0.014f });
+      float h = sk * (0.2f + 0.12f * T->done_k) * breathe;
+      t3_instanced_mesh_set_color_at(T->halos, k, (t3_color){ c.r * h + 0.02f * h, c.g * h + 0.02f * h, c.b * h + 0.02f * h });
     }
     if (T->bulbs->instance_color) T->bulbs->instance_color->version++;
+    if (T->halos->instance_color) T->halos->instance_color->version++;
     /* the gold beads: each lit branch's garland drawn on along its swags as its lights swell in */
     for (int k = 0; k < TL_BEADS; k++) {
       float sk = T->stage_k[(int)TL_BEAD[k][3]], u = TL_BEAD[k][4];
@@ -980,7 +1003,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
     }
     im_done(T->beads, TL_BEADS);
     float star = T->stage_k[0];
-    T->star_m->emissive_intensity = star * (1.5f + 1.2f * T->done_k + 0.2f * sinf(V.t * 1.1f));
+    T->star_m->emissive_intensity = star * (0.18f + 0.15f * T->done_k + 0.04f * sinf(V.t * 1.1f));
     if (star > star_sum) star_sum = star;
     float lk = 0;
     for (int st = 0; st < ORN_STAGES; st++) lk += T->stage_k[st];
