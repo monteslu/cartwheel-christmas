@@ -8,7 +8,7 @@
 //   - the cart asked its host for a program, shader module or pipeline with no loading screen up (cn.builds_late,
 //     src/builds.c counts them where the call is made).
 //
-//   node tests/carols-programs.mjs [--gpu gl|webgpu|gl,webgpu]
+//   node tests/carols-programs.mjs [--gpu gl|webgpu|gl,webgpu] [--default]   (--default: no preset switched, Auto)
 //   node tests/carols-programs.mjs --control
 //       two controls, which must both fail: the warm-up's last step left out (CAROLS_WARM_SKIP=1: the presets and the
 //       shadow casters not drawn under the loading screen, so the preset switches build in play), and the game built
@@ -46,7 +46,8 @@ if (!process.env.CW_GPU_SUITE_INNER) {
   process.exit(r.status ?? 1);
 }
 
-const PRESETS = ['high', 'verylow', 'high', 'low', 'high', 'medium', 'high', 'ultra', 'high'];
+/* --default: the graphics left on the game's own setting (Auto), no preset switched (the pre-merge run) */
+const PRESETS = argv.includes('--default') ? [] : ['high', 'verylow', 'high', 'low', 'high', 'medium', 'high', 'ultra', 'high'];
 /* the player: through the menus with Start and confirm, then sings: presses sing (or ring on a bell) as each note
  * reaches the ring; on the results, confirm on; two carols */
 const script = `(() => {
@@ -66,7 +67,7 @@ const script = `(() => {
       const y = f['cue.y'][0], ring = f['cue.ring_y'][0], kind = f['cue.kind'][0];
       if (wait > 0 && --wait === 0) port[btn] = true;
       else if ((kind === 1 || kind === 2) && y >= ring - 8 && y !== lastY) { lastY = y; btn = kind === 2 ? 'west' : 'south'; wait = 1; }
-      if (n - presetAt > 420) { presetAt = n; pi = (pi + 1) % PRESETS.length; commands = ['quality ' + PRESETS[pi]]; seen.add(PRESETS[pi]); }
+      if (PRESETS.length && n - presetAt > 420) { presetAt = n; pi = (pi + 1) % PRESETS.length; commands = ['quality ' + PRESETS[pi]]; seen.add(PRESETS[pi]); }
     } else if (ph === 3) {
       seen.add('results');
       if (n % 30 === 0) port = { south: true };
