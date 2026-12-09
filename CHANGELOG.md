@@ -2,6 +2,17 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.13.0
+
+- **Tinsel Tracks** (new): a toy train track builder for one to four players. Lay track one piece at a time ahead of a
+  little Christmas steam engine and get it to the station before the rails run out, over six stops to the North Pole:
+  round firs and cottages, a trestle bridge over a frozen river, a tunnel through a mountain, a switch to take the loop
+  past a station, and toy wagons to pick up on the way. The piece in hand turns itself to join the track, a gold tile
+  shows where the track can go next, computer kids fill empty seats, and every stop gives up to three stars and an
+  award for each kid. Music: public-domain tunes in our own arrangements. Gates for the rules, computer-played games on
+  one and four players, a newcomer from the gold tile alone, the core moments as frame bursts, contrast, flashes,
+  grounding, programs on every preset and nothing built in play.
+
 ## 0.12.0
 
 - **Jingle Pins**: a power meter and spin you steer. Hold the throw button and a big meter beside the ball fills, from
