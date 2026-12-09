@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
+bool bw_rules_broken;
+
 int bw_score(const int *rs, int n, int nf, int frames[BW_MAX_FRAMES]) {
   int total = 0, i = 0;
   for (int f = 0; f < BW_MAX_FRAMES; f++) frames[f] = -1;
@@ -12,15 +14,16 @@ int bw_score(const int *rs, int n, int nf, int frames[BW_MAX_FRAMES]) {
     if (i >= n) break;
     int a = rs[i];
 #ifdef ELFBOWL_RULES_BROKEN
-    /* the rules check's control: a strike's bonus forgets its second ball (tests/bowling-rules.mjs must fail) */
-    if (a == 10) {
+    bw_rules_broken = true;
+#endif
+    /* the rules checks' control: a strike's bonus forgets its second ball (tests/elfbowl-rules.mjs, tests/elfbowl-card.mjs) */
+    if (bw_rules_broken && a == 10 && f < nf - 1) {
       bool hb = i + 1 < n;
       total += 10 + (hb ? rs[i + 1] : 0);
       frames[f] = hb && i + 2 < n ? total : -1;
       i += 1;
       continue;
     }
-#endif
     if (a == 10) { /* strike */
       bool hb = i + 1 < n, hc = i + 2 < n;
       total += 10 + (hb ? rs[i + 1] : 0) + (hc ? rs[i + 2] : 0);
@@ -61,7 +64,7 @@ void bw_sheet(const int *rs, int n, int nf, bw_sheet_frame out[BW_MAX_FRAMES]) {
       if (a == 10) {
         strcpy(e->marks[0], "X");
         bool hb = i + 1 < n, hc = i + 2 < n;
-        total += 10 + (hb ? rs[i + 1] : 0) + (hc ? rs[i + 2] : 0);
+        total += 10 + (hb ? rs[i + 1] : 0) + (hc && !bw_rules_broken ? rs[i + 2] : 0);
         if (hb && hc) e->total = total;
         i += 1;
       } else {

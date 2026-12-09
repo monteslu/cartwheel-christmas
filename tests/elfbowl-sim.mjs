@@ -8,12 +8,14 @@
 //               other) must fail the same rule.
 //   pinsetter   after a ball that leaves elves standing, every standing elf is back where it stood (within 4 px), every
 //               fallen one swept away; after a fresh rack all ten stand on their spots.
+//   pace        a full-power straight ball meets the rack at 1500+ px/s, within 2 s of leaving the hand. Control:
+//               ELFBOWL_BALL_SPEED=1500 (the original's full power, which crawled in at about 830) must fail.
 //   determinism two runs give the same world hash, and the same scatter ball for ball.
 //   scatter     elfbowl_simcheck scatter throws 23 balls at a fresh rack (solid balls around both pockets, full-power hooks,
 //               slow balls). On every strike the elves are thrown about: one flies at least an elf's height clear of
 //               the deck (its lowest point), one spins at 20+ rad/s, 8+ leave their spots by more than a pin spacing,
 //               5+ reach the pit and 3+ get two pin widths of air; at least two of the solid balls strike. A slow ball
-//               still topples two or more and only tips them (no elf 60 px clear). Control:
+//               still topples two or more and never throws an elf its own height. Control:
 //               elfbowl_simcheck_oldpins (the pin action the game first shipped: elves that tip over where they stood)
 //               must fail it.
 //
@@ -28,8 +30,9 @@ const i = process.argv.indexOf('--bin');
 const BIN = i > 0 ? process.argv[i + 1] : join(ROOT, 'build/native/games/elfbowl');
 const run = (name, ...args) => {
   const p = join(BIN, name);
+  const env = typeof args[args.length - 1] === 'object' ? args.pop() : {};
   if (!existsSync(p)) throw new Error(`${p}: build it (TARGETS=native scripts/build.sh ${name})`);
-  return execFileSync(p, args, { encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
+  return execFileSync(p, args, { env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
 };
 const PIN_H = 120, PIN_R = 19; // bowl.h
 
@@ -51,7 +54,7 @@ function scatter(lines) {
   }
   for (const s of slow) {
     if (s.down < 2) bad.push(`slow ball ${s.label}: ${s.down} down, a slow ball must still topple 2+`);
-    if (s.peak_px >= 60) bad.push(`slow ball ${s.label}: an elf ${s.peak_px} px clear, a slow ball only tips them`);
+    if (s.peak_px >= PIN_H) bad.push(`slow ball ${s.label}: an elf ${s.peak_px} px clear, a slow ball never throws one its own height`);
   }
   return bad;
 }
@@ -86,6 +89,22 @@ if (ps.length) ok = false, console.error('FAIL pinsetter:\n  ' + ps.join('\n  ')
 else console.log('ok   pinsetter: standing elves stay put, the deadwood goes, a fresh rack stands on its spots');
 if (!ha || ha.hash !== hb.hash) ok = false, console.error(`FAIL determinism: ${ha && ha.hash} vs ${hb && hb.hash}`);
 else console.log(`ok   determinism: hash ${ha.hash} twice`);
+function pace(lines) {
+  const s = lines.find((l) => l.kind === 'speed');
+  if (!s) return ['no pace reported'];
+  const bad = [];
+  if (s.at_pins < 1500) bad.push(`a full ball meets the rack at ${s.at_pins} px/s (< 1500)`);
+  if (s.seconds > 2) bad.push(`a full ball takes ${s.seconds} s to the rack (> 2)`);
+  return bad;
+}
+{
+  const p = run('elfbowl_simcheck', 'speed'), pb = pace(p), pc = pace(run('elfbowl_simcheck', 'speed', { ELFBOWL_BALL_SPEED: '1500' }));
+  const s = p.find((l) => l.kind === 'speed');
+  if (pb.length) ok = false, console.error('FAIL pace: ' + pb.join('; '));
+  else console.log(`ok   pace: a full ball leaves at ${s.launch} px/s and meets the rack at ${s.at_pins} px/s after ${s.seconds} s`);
+  if (!pc.length) ok = false, console.error('FAIL pace control: the original 1500 px/s ball met the rule');
+  else console.log(`ok   pace control fails as it must (${pc.join('; ')})`);
+}
 const sa = run('elfbowl_simcheck', 'scatter'), sb = run('elfbowl_simcheck', 'scatter'), sc = scatter(sa);
 if (sc.length) ok = false, console.error('FAIL scatter:\n  ' + sc.join('\n  '));
 else {

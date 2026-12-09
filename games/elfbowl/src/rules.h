@@ -11,6 +11,9 @@
 /* the running total and each frame's total once it can be known (-1 while it cannot: a strike waits for two more
  * balls, a spare for one) */
 int bw_score(const int *rolls, int n, int nframes, int frames[BW_MAX_FRAMES]);
+/* the scoring checks' control (ELFBOWL_SCORE_BROKEN=1, or the rules check built with ELFBOWL_RULES_BROKEN): a strike
+ * before the last frame forgets its second bonus ball, on the score and the sheet */
+extern bool bw_rules_broken;
 
 /* what each frame's boxes say, as a real alley's monitor shows it: "X" a strike, "/" a spare, "-" a ball that took
  * nothing, a digit, or "" not bowled yet (blank and a dash are different things). Frames 1-9 have two boxes, the

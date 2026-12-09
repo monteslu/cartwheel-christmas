@@ -51,6 +51,7 @@ typedef struct bw_sim {
   bw_pin pins[10];
   /* the shot in flight */
   float throw_spin;
+  float hook_scale;      /* the hook's push for this ball's speed (bowl.h BW_HOOK_REF_SPEED) */
   bool old_pins;         /* the scatter check's control (bw_sim_build), never in play */
   int hook_control;      /* the hook checks' controls, never in play: BW_HOOK_PUSH_ONLY, BW_HOOK_ORIGINAL_LOW */
   bool hook_rolling;     /* the ball could not afford the skid any more and rolls (bowl.h) */

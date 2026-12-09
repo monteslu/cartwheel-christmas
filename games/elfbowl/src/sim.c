@@ -226,6 +226,8 @@ void bw_sim_throw(bw_sim *s, float vx, float vz, float throw_spin) {
   if (s->hook_control != BW_HOOK_ORIGINAL_LOW) roll *= powf(fminf(1, bw_hook_afford(sqrtf(vx * vx + vz * vz), BW_FOUL_Z + BW_BALL_R)), BW_HOOK_ROLL_SPIN);
   cw_body3d_set_angular_velocity(s->ball, (t3_vec3){ 0, 0, roll });
   s->throw_spin = throw_spin;
+  float sp = sqrtf(vx * vx + vz * vz) / BW_HOOK_REF_SPEED;
+  s->hook_scale = sp * sp;
   s->hook_rolling = false;
   s->rolling = true, s->settle_t = 0;
   s->hit_rack = s->in_gutter = false;
@@ -368,7 +370,7 @@ bool bw_sim_step(bw_sim *s, float dt) {
     }
     if (bites) {
       float m = cw_body3d_mass(s->ball);
-      cw_body3d_apply_force(s->ball, (t3_vec3){ U(acc) * m, 0, 0 }, NULL);
+      cw_body3d_apply_force(s->ball, (t3_vec3){ U(acc) * m * s->hook_scale, 0, 0 }, NULL);
     }
   }
   step_cycle(s, dt);

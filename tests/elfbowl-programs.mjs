@@ -22,11 +22,12 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const PRESETS = opt('--presets', 'verylow,low,medium,high,ultra').split(',');
 const LOOK = 90, MAX_FRAMES = 26000;
-const FIELDS = ['shell.screen_now', 'shell.join_kind', 'game.state', 'game.done', 'game.cursor', 'game.nframes', 'game.strikes', 'game.balls'];
+const FIELDS = ['shell.screen_now', 'shell.join_kind', 'game.state', 'game.done', 'game.cursor', 'game.nframes', 'game.strikes', 'game.balls', 'game.players', 'hud.prompt'];
 
-// the bot: South on the title; on the join screen Up until the first seat is a Hard computer (join_kind 4), then
-// Start; on the setup card Up to the length row, Right to 10 frames, Down to Bowl! and South; in the match nothing
-// (the computer bowls); at the results a beat to see them, then stop
+// the bot: South on the title (Play, which seats this pad); on the join screen Up until the first seat is a Hard
+// computer (join_kind 4), then Start; on the setup card Up to the length row, Right to 10 frames, Down to Bowl! and
+// South; in the match South whenever the game's prompt asks for a throw (the person's easy roll; the computer bowls
+// its own); at the results a beat to see them, then stop
 const BOT = `(() => {
   let last = -99, doneAt = -1;
   return (f, h, t) => {
@@ -38,10 +39,12 @@ const BOT = `(() => {
     if (scr === 2) { const k = (f['shell.join_kind'] || [])[0]; return { ports: [k === 4 ? { start: true } : { up: true }], hold: 3 }; }
     if (scr !== 3) return { ports: [{}], hold: 4 };
     if (st === 1) {
-      const c = f['game.cursor'], n = f['game.nframes'];
-      if (n !== 10) return { ports: [c === 1 ? { right: true } : { up: true }], hold: 3 };
-      return { ports: [c === 2 ? { south: true } : { down: true }], hold: 3 };
+      const c = f['game.cursor'], n = f['game.nframes'], len = f['game.players'], bowl = len + 1;
+      if (n !== 10) return { ports: [c === len ? { right: true } : { up: true }], hold: 3 };
+      return { ports: [c === bowl ? { south: true } : { down: true }], hold: 3 };
     }
+    // the person who pressed Play holds a seat too: their ball is the easy roll, thrown when the prompt asks for it
+    if (/\\{(throw|ui_accept)\\}/.test(String(f['hud.prompt'] || ''))) return { ports: [{ south: true }], hold: 3 };
     return { ports: [{}], hold: 6 };
   };
 })()`;

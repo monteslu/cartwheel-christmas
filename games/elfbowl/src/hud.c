@@ -20,6 +20,7 @@
 
 static cw_font font;
 static float T;
+static char card_json[4096]; /* card.text (sheet_at) */
 
 /* THE TEXT AUDIT (tests/elfbowl-contrast.mjs): with the test switch ELFBOWL_CONTRAST_AUDIT=1 every text the HUD and
  * the title's page draw is noted with its box (a share of the canvas), its colour and outline, its size at 1080 lines
@@ -105,6 +106,7 @@ static const cw_color MARK_X = { 0.76f, 0.09f, 0.11f, 1 }, MARK_SPARE = { 0.09f,
 void hud_init(cw_font f) {
   font = f;
   AU.registered = true, AU.json[0] = 0, cw_debug_bytes("eb.contrast", AU.json, (int)sizeof AU.json); /* the field from the start */
+  cw_debug_bytes("card.text", card_json, (int)sizeof card_json);
 }
 
 cw_vec2 to_screen(float x, float y, float z) { return bw_project(G.camera, (t3_vec3){ VW(x), VW(y), VW(z) }); }
@@ -247,36 +249,62 @@ static void cards(void) {
   }
 }
 
-static void sheet(int p, float y) {
+/* THE CARD AS DRAWN (card.text, for tests/elfbowl-card.mjs): every bowler's sheet drawn this frame, each frame's
+ * boxes and total exactly as the strings on screen, JSON, rewritten each frame */
+static int card_n;
+static uint64_t card_frame;
+static void card_note(int p, const bw_sheet_frame *sh, int nf) {
+  uint64_t f = cw_frame_index();
+  if (f != card_frame) card_frame = f, card_n = 0, snprintf(card_json, sizeof card_json, "{\"frame\":%llu,\"sheets\":[]}", (unsigned long long)f);
+  size_t len = strlen(card_json);
+  if (len < 3 || len > sizeof card_json - 700) return;
+  char *w = card_json + len - 2; /* over the closing "]}" */
+  char *end = card_json + sizeof card_json;
+  w += snprintf(w, (size_t)(end - w), "%s{\"seat\":%d,\"frames\":[", card_n++ ? "," : "", p);
+  for (int k = 0; k < nf; k++) {
+    w += snprintf(w, (size_t)(end - w), "%s[\"%s\",\"%s\",\"%s\",", k ? "," : "", sh[k].marks[0], sh[k].marks[1], sh[k].marks[2]);
+    if (sh[k].total >= 0) w += snprintf(w, (size_t)(end - w), "\"%d\"]", sh[k].total);
+    else w += snprintf(w, (size_t)(end - w), "\"\"]");
+  }
+  snprintf(w, (size_t)(end - w), "]}]}");
+}
+/* a bowler's sheet: nf frames side by side, centred on cx, its top at y, faded by a */
+static void sheet_at(int p, float cx, float y, float a) {
   int nf = G.nframes;
   bw_sheet_frame sh[BW_MAX_FRAMES];
   bw_sheet(G.match.games[p].rolls, G.match.games[p].nrolls, nf, sh);
+  card_note(p, sh, nf);
   const float FW = nf == 5 ? 136 : 102, LAST = FW + (nf == 5 ? 36 : 44), H = 82;
-  float w = FW * (float)(nf - 1) + LAST, x0 = 960 - w * 0.5f;
-  card(cw_rect_make(x0 - 8, y - 6, w + 16, H + 12), 14, 1);
+  float w = FW * (float)(nf - 1) + LAST, x0 = cx - w * 0.5f;
+  card(cw_rect_make(x0 - 8, y - 6, w + 16, H + 12), 14, a);
   for (int f = 0; f < nf; f++) {
     float fw = f == nf - 1 ? LAST : FW, x = x0 + (float)f * FW;
     bool live = f + 1 == G.match.games[p].frame && !G.match.games[p].done;
-    if (live) cw_r2d_round_rect(cw_rect_make(x + 2, y, fw - 4, H), 10, 5, CARD_LIVE);
-    if (f) cw_r2d_rect(cw_rect_make(x, y + 6, 2, H - 12), CARD_LINE);
+    if (live) cw_r2d_round_rect(cw_rect_make(x + 2, y, fw - 4, H), 10, 5, rgba(CARD_LIVE.r, CARD_LIVE.g, CARD_LIVE.b, a));
+    if (f) cw_r2d_rect(cw_rect_make(x, y + 6, 2, H - 12), rgba(CARD_LINE.r, CARD_LINE.g, CARD_LINE.b, a));
     char b[16];
     snprintf(b, sizeof b, "%d", f + 1);
-    ink_text(b, x + 12, y + 4, 20, live ? CARD_INK : CARD_SOFT, CW_ALIGN_LEFT);
+    cw_color nc = live ? CARD_INK : CARD_SOFT;
+    nc.a = a;
+    ink_text(b, x + 12, y + 4, 20, nc, CW_ALIGN_LEFT);
     int nb = f == nf - 1 ? 3 : 2;
     const float BS = 34;
     for (int r = 0; r < nb; r++) {
       float bx = x + fw - 8 - (float)(nb - r) * BS;
       cw_rect box = cw_rect_make(bx, y + 6, BS - 4, BS - 4);
-      cw_r2d_round_rect(box, 5, 4, CARD_BOX);
+      cw_r2d_round_rect(box, 5, 4, rgba(CARD_BOX.r, CARD_BOX.g, CARD_BOX.b, a));
       const char *m = sh[f].marks[r];
-      if (m[0]) ink_text(m, bx + (BS - 4) * 0.5f, y + 5, 27, m[0] == 'X' ? MARK_X : m[0] == '/' ? MARK_SPARE : CARD_INK, CW_ALIGN_CENTER);
+      cw_color mc = m[0] == 'X' ? MARK_X : m[0] == '/' ? MARK_SPARE : CARD_INK;
+      mc.a = a;
+      if (m[0]) ink_text(m, bx + (BS - 4) * 0.5f, y + 5, 27, mc, CW_ALIGN_CENTER);
     }
     if (sh[f].total >= 0) {
       snprintf(b, sizeof b, "%d", sh[f].total);
-      ink_text(b, x + fw * 0.5f, y + 38, 40, CARD_INK, CW_ALIGN_CENTER);
+      ink_text(b, x + fw * 0.5f, y + 38, 40, rgba(CARD_INK.r, CARD_INK.g, CARD_INK.b, a), CW_ALIGN_CENTER);
     }
   }
 }
+static void sheet(int p, float y) { sheet_at(p, 960, y, 1); }
 
 /* ── the aim ───────────────────────────────────────────────────────── */
 
@@ -285,10 +313,10 @@ static void sheet(int p, float y) {
  * pin. The path is very nearly linear in the curve, so a curve c moves the ball c times as far. */
 static float hook_dx(float power, float z) {
   static const float D[8][16] = {
-    { 0, 1, 1, 1, 1, 1, 1, 0, -1, -3, -6, -10, -15, -15, -15, -15 },        { 0, 1, 2, 2, 3, 3, 3, 2, 0, -3, -7, -14, -24, -38, -60, -92 },
-    { 0, 1, 3, 4, 5, 6, 6, 6, 4, 0, -6, -16, -30, -51, -85, -133 },        { 0, 1, 3, 6, 8, 10, 11, 10, 9, 4, -3, -14, -32, -59, -107, -175 },
-    { 0, 1, 3, 6, 9, 13, 15, 16, 14, 10, 2, -11, -32, -66, -118, -190 },   { 0, 2, 4, 6, 10, 14, 18, 20, 19, 15, 7, -7, -31, -65, -113, -180 },
-    { 0, 2, 4, 7, 10, 13, 16, 19, 19, 16, 7, -7, -29, -59, -98, -153 },    { 0, 1, 3, 5, 7, 9, 10, 9, 7, 1, -9, -25, -50, -85, -134, -203 },
+    { 0, 1, 2, 4, 5, 6, 7, 8, 8, 8, 6, 4, 0, -6, -17, -51 }, { 0, 1, 3, 6, 9, 12, 14, 15, 15, 14, 10, 4, -7, -25, -56, -125 },
+    { 0, 1, 3, 6, 10, 14, 18, 20, 19, 16, 8, -7, -30, -64, -111, -192 }, { 0, 1, 3, 5, 7, 9, 8, 5, -3, -16, -37, -63, -100, -154, -229, -326 },
+    { 0, 1, 2, 3, 4, 4, 1, -4, -13, -27, -48, -77, -116, -168, -236, -324 }, { 0, 1, 1, 2, 2, 1, -2, -8, -17, -31, -51, -77, -112, -155, -210, -277 },
+    { 0, 0, 1, 1, 1, 0, -4, -10, -19, -33, -52, -77, -109, -148, -196, -258 }, { 0, 0, 1, 1, 0, -1, -5, -11, -21, -34, -52, -76, -106, -143, -188, -247 },
   };
   float pi = CW_CLAMP((power - 0.3f) / 0.1f, 0, 6.999f), zi = CW_CLAMP((z - (BW_FOUL_Z + BW_BALL_R)) / (BW_PIN_ROW_Z - BW_FOUL_Z - BW_BALL_R) * 16 - 1, -1, 14.999f);
   int p0 = (int)pi, z0 = (int)floorf(zi);
@@ -605,6 +633,8 @@ static void results(void) {
     char b[16];
     snprintf(b, sizeof b, "%d", total_of(p));
     ink_text(b, X + W - 46, y + 16, 80, rgba(CARD_INK.r, CARD_INK.g, CARD_INK.b, ra), CW_ALIGN_RIGHT);
+    /* and beside the row, the bowler's whole card: every frame's boxes and totals to the last ball of the last frame */
+    sheet_at(p, (X + W + 1920) * 0.5f, y + 18, ra);
   }
   if (G.state_t > 1.2f && hp >= 0) {
     const char *line = "{throw}: play again    {ui_back}: setup";

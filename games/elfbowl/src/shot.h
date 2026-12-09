@@ -13,6 +13,7 @@
 
 typedef struct bw_shot {
   float aim;          /* radians off straight down the lane; + toward +x */
+  float aim_vel;      /* how fast the line is turning (the pad), rad/s */
   float pull;         /* 0..BW_MAX_PULL */
   bool power_set;     /* step one done */
   float power;        /* 0..1, locked by step one */
@@ -33,8 +34,9 @@ float bw_spin_value(float pos);
 /* advances the marker (only once the power is in and until it is stopped) */
 void bw_shot_tick_meter(bw_shot *s, float dt);
 
-/* The pad's half of step one, for one tick: held directions move the line and the pull. */
-void bw_shot_pad(bw_shot *s, bool left, bool right, bool down, bool up, float dt);
+/* The pad's half of step one, for one tick: steer -1..1 (the stick's push, or the d-pad's full one; + toward +x)
+ * turns the line, smoothly; held down / up move the pull. */
+void bw_shot_pad(bw_shot *s, float steer, bool down, bool up, float dt);
 /* confirm on the pad: locks the pull (a medium ball when nothing is pulled); returns true when it did */
 bool bw_shot_pad_lock(bw_shot *s);
 
@@ -48,6 +50,8 @@ bool bw_shot_release(bw_shot *s);
 /* stop the meter: the curve is chosen, and the ball is thrown */
 void bw_shot_stop_meter(bw_shot *s);
 
+/* full power's speed, px/s: BW_MAX_SPEED (the ball-speed check's control sets the original's 1500: ELFBOWL_BALL_SPEED) */
+extern float bw_max_speed;
 /* the launch velocity (px/s, along x and z); false when too slow to leave the hand */
 bool bw_shot_launch(const bw_shot *s, float *vx, float *vz);
 

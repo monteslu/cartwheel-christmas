@@ -82,8 +82,8 @@
  * also tumbles it end over end away from the hit (POP_SPIN rad/s per px/s of toss, to POP_SPIN_MAX) and, from the
  * ball or another elf, carries it on along the push (POP_OUT of the toss), into the next. */
 #define BW_POP_BALL_UP 600.0f
-#define BW_POP_BALL_LIGHT 280.0f
-#define BW_POP_BALL_SOLID 450.0f
+#define BW_POP_BALL_LIGHT 330.0f
+#define BW_POP_BALL_SOLID 560.0f
 #define BW_POP_MIN 150.0f
 #define BW_POP_UP_ELF 1.0f
 #define BW_POP_UP_WALL 0.8f
@@ -99,13 +99,18 @@
 
 /* the throw: one pull sets direction and power, a sweeping meter sets the curve */
 #define BW_MAX_PULL 300.0f           /* finger travel for full power (the newest tuning: 180 -> 300) */
-#define BW_MAX_SPEED 1500.0f         /* px per second at full power */
+#define BW_MAX_SPEED 2400.0f         /* px per second at full power: the ball crosses the lane in about a second and a half and still
+                                      * meets the elves near 2000 px/s, so a full ball hits hard (the original rolled at 1500) */
 #define BW_PULL_WORLD 760.0f         /* how far back up the lane the drawn arrow reaches at full power */
 #define BW_MIN_SPEED 200.0f          /* a throw slower than this does not leave the hand */
 /* THE HOOK, as the original tuned it: the side roll the curve meter sets (MAX_SPIN rad/s about the line of the lane at a
  * full curve), re-asserted every step while the hook bites, and a sideways push of HOOK_FORCE times the ball's weight
  * against it (shot.h). tests/bowling-hook.mjs holds the port's paths to the original cart's, recorded in romdev. */
 #define BW_HOOK_FORCE 0.34f
+/* the ball now leaves faster than the original's (BW_MAX_SPEED): the hook's push grows with the square of the
+ * launch speed over the original's full power, so a curve bends as far down the shorter time as it did (displacement
+ * goes as push times time squared), and a slower ball bends less, as the original's did */
+#define BW_HOOK_REF_SPEED 1200.0f
 #define BW_MAX_SPIN 3.2f             /* rad/s of side roll at a full curve */
 #define BW_HOOK_START 0.18f          /* where down the run the hook starts to bite */
 #define BW_HOOK_TAPER 0.35f          /* how much of the side roll is spent by the pins */
@@ -129,7 +134,13 @@
  * a full curve still reaches the rack (about the 2 or the 3 elf), so a grown-up who steps across and angles out is
  * rewarded with the pocket rather than sent into the gutter (tests/elfbowl-throws.mjs) */
 #define BW_CURVE_MAX 0.55f
-#define BW_MAX_AIM_DEG 30.0f         /* the aim goes where you point it, gutter included */
+/* THE LINE: down the lane from the foul line the boards run 3100 px to the head pin and only 172 px each side of it,
+ * so the useful line is a few degrees: the range is the lane and its gutters (6 degrees puts the ball in the gutter
+ * by the pins), and the whole of the stick's travel goes to it */
+#define BW_MAX_AIM_DEG 6.0f
+#define BW_AIM_SWEEP 1.6f            /* seconds for a full push to turn the line from one end to the other */
+#define BW_AIM_EASE 0.12f            /* how long the turning takes to come up to speed (and to stop): no steps */
+#define BW_AIM_DRAG_GAIN 0.2f        /* a finger's pull angle to the line: a pull 30 degrees off turns it the whole 6 */
 
 /* settling: a beat of stillness before a ball is counted */
 #define BW_SETTLE_S 0.7f

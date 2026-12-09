@@ -139,13 +139,37 @@ int main(int argc, char **argv) {
   /* ELFBOWL_HOOK_ORIGINAL_LOW=1: the original's hook at every power (the direction check's control) */
   S.hook_control = getenv("ELFBOWL_HOOK") && !strcmp(getenv("ELFBOWL_HOOK"), "force020") ? BW_HOOK_PUSH_ONLY
                    : getenv("ELFBOWL_HOOK_ORIGINAL_LOW") ? BW_HOOK_ORIGINAL_LOW : BW_HOOK_PLAY;
+  if (getenv("ELFBOWL_BALL_SPEED")) bw_max_speed = strtof(getenv("ELFBOWL_BALL_SPEED"), NULL);
+  if (argc >= 2 && !strcmp(argv[1], "speed")) {
+    /* THE BALL'S PACE: a full-power straight ball from the middle: how long it takes to reach the head pin and how
+     * fast it is going there */
+    fresh_rack();
+    bw_sim_place_ball(&S);
+    bw_shot sh;
+    memset(&sh, 0, sizeof sh);
+    sh.power_set = true, sh.power = 1, sh.spin_set = true;
+    float vx, vz, x, y, z, pz = 0;
+    bw_shot_launch(&sh, &vx, &vz);
+    bw_sim_throw(&S, vx, vz, 0);
+    for (int n = 1; n <= 60 * 10; n++) {
+      bw_sim_step(&S, DT);
+      bw_sim_ball_pos(&S, &x, &y, &z);
+      if (z >= BW_PIN_ROW_Z - BW_PIN_SPACING) { /* a pin spacing short of the head pin: just before it meets an elf */
+        printf("{\"kind\":\"speed\",\"launch\":%.0f,\"at_pins\":%.0f,\"seconds\":%.2f}\n", vz, (z - pz) * 60, n / 60.0f);
+        return 0;
+      }
+      pz = z;
+    }
+    printf("{\"kind\":\"speed\",\"launch\":%.0f,\"at_pins\":0,\"seconds\":99}\n", vz);
+    return 0;
+  }
   if (argc >= 2 && !strcmp(argv[1], "scatter")) {
     /* solid balls into and around both pockets, full-power hooks into the pocket, and slow balls */
     char label[32];
     for (int t = 36; t <= 60; t += 4)
       for (int side = 1; side >= -1; side -= 2) snprintf(label, sizeof label, "solid %+d", side * t), scatter(label, (float)(side * t), 1.0f, 0);
     for (int t = 70; t <= 90; t += 5) snprintf(label, sizeof label, "hook %+d", t), scatter(label, (float)t, 1.0f, 0.6f);
-    for (int t = 80; t <= 110; t += 10) snprintf(label, sizeof label, "light %+d", t), scatter(label, (float)t, 0.55f, 0);
+    for (int t = 80; t <= 110; t += 10) snprintf(label, sizeof label, "light %+d", t), scatter(label, (float)t, 0.33f, 0);
     return 0;
   }
   if (argc == 5 && !strcmp(argv[1], "path")) return path(strtof(argv[2], NULL), strtof(argv[3], NULL), strtof(argv[4], NULL));

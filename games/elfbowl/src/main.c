@@ -53,13 +53,17 @@ typedef struct save_data { int32_t nframes, best, games; uint8_t helper_off[4]; 
 game G;
 static cw_action UI_UP, UI_DOWN, UI_LEFT, UI_RIGHT, UI_OK, UI_BACK;
 
+/* WATCHER: a match of computer bowlers only (the join screen's Start with no pad seated) leaves every pad unheld, so
+ * the setup card, the results and the hurry-up would hear nobody. Then player WATCHER reads every pad, the keyboard,
+ * the mouse and touch (start), and the menus here listen to it too. */
+#define WATCHER 4
 /* debug fields (wasm debugState) */
 static struct {
   int32_t state, up, players, nframes, frame, ball, done, standing, throws, cpu_throws, pad_throws, touch_throws, strikes, spares, gutters,
       bumper_hits, stars[4], totals[4], helper[4], kind[4], cursor, bumpers_up, cycling, playing, rumbles, moods[10], cheers, voices, star,
       power_x100, aim_mrad, spin_x100, meter, power_set, balls, games, rolls[4][BW_MAX_ROLLS], nrolls[4], snd[SND_COUNT], turns, fx, ff_balls, ff,
       pops, scatter_rumbles, hats_off, peak_lift, airborne;
-  float ball_x, ball_y, ball_z, stance, bumper_rise;
+  float ball_x, ball_y, ball_z, stance, bumper_rise, aim_now;
   int32_t ground_n, ground_worst_x1000;
   float bases[30];
   char ground_what[48];
@@ -204,6 +208,8 @@ static void start(int players, void *u) {
   if (f && *f) G.nframes = atoi(f) == 10 ? 10 : 5;
   if (h && *h)
     for (int p = 0; p < 4; p++) G.seat[p].helper = atoi(h) != 0;
+  const char *sb = cw_test_env("ELFBOWL_SCORE_BROKEN");
+  bw_rules_broken = sb && atoi(sb);
   /* the scatter check's control: the pin action the game first shipped (a world built again before anything is thrown) */
   const char *old = cw_test_env("ELFBOWL_OLD_PIN_ACTION");
   bool want_old = old && atoi(old);
@@ -213,6 +219,10 @@ static void start(int players, void *u) {
     bw_sim_build(&G.sim, want_old);
     bw_sim_set_bumpers(&G.sim, bumpers);
   }
+  bool people = false;
+  for (int p = 0; p < G.players; p++) people |= G.seat[p].kind != SEAT_CPU;
+  if (people) cw_input_assign_pads(WATCHER, 0, 0);
+  else cw_input_assign_pads(WATCHER, 0xF, CW_DEVICE_KEYBOARD | CW_DEVICE_MOUSE | CW_DEVICE_TOUCH);
   G.in_match = true;
   cpu_seed(0x5eedu + (unsigned)G.players * 77u);
   bw_sim_reset_rack(&G.sim);
@@ -394,7 +404,7 @@ static void throw_ball(int how) {
 static bool held(cw_action a) { return cw_action_pressed(G.match.up, a); }
 static bool pressed(cw_action a) { return cw_action_just_pressed(G.match.up, a); }
 static bool pressed_any(cw_action a) {
-  for (int p = 0; p < 4; p++)
+  for (int p = 0; p <= WATCHER; p++)
     if (cw_action_just_pressed(p, a)) return true;
   return false;
 }
@@ -457,7 +467,12 @@ static void aim_tick(float dt) {
       st->stance = CW_CLAMP(st->stance + step * 260 * dt, -STANCE_MAX, STANCE_MAX);
       bw_sim_place_ball_at(&G.sim, st->stance);
     }
-    bw_shot_pad(s, held(G.right), held(G.left), held(G.back), held(G.ease), dt);
+    /* right on the pad is -x (the camera is behind the bowler); the stick's push sets how fast the line turns */
+    float steer = cw_action_strength(G.match.up, G.left) - cw_action_strength(G.match.up, G.right);
+    bw_shot_pad(s, steer, held(G.back), held(G.ease), dt);
+    /* the aim check's control (ELFBOWL_AIM_STEPPED=1): the line jumps a degree at a time, as a stepping aim would */
+    const char *stp = cw_test_env("ELFBOWL_AIM_STEPPED");
+    if (stp && atoi(stp)) s->aim = roundf(s->aim / 0.01745f) * 0.01745f;
   }
   if (pressed(G.thr)) {
     if (!s->power_set) {
@@ -588,6 +603,7 @@ static void publish(void) {
   }
   D.power_x100 = (int32_t)lroundf((G.shot.power_set ? G.shot.power : G.shot.pull / BW_MAX_PULL) * 100);
   D.spin_x100 = (int32_t)lroundf(G.shot.spin * 100);
+  D.aim_now = G.shot.aim * 57.29578f;
   D.aim_mrad = (int32_t)lroundf(G.shot.aim * 1000);
   D.meter = (int32_t)lroundf(G.shot.spin_pos * 100);
   D.power_set = G.shot.power_set;
@@ -664,7 +680,7 @@ static void match_tick(float dt) {
 static bool person_pressed(void) {
   for (int p = 0; p < G.players; p++)
     if (G.seat[p].kind != SEAT_CPU && cw_action_just_pressed(p, G.thr)) return true;
-  return tapped();
+  return cw_action_just_pressed(WATCHER, G.thr) || tapped();
 }
 
 static void fixed_update(void *u, double dt_d) {
@@ -801,6 +817,7 @@ static void init(void *u) {
   cw_debug_f32("ball.y", &D.ball_y);
   cw_debug_f32("ball.z", &D.ball_z);
   cw_debug_f32("shot.stance", &D.stance);
+  cw_debug_f32("shot.aim_deg", &D.aim_now); /* the line now, degrees (the aim check) */
   cw_debug_f32("bumpers.rise", &D.bumper_rise);
   cw_debug_i32("ground.n", &D.ground_n);
   cw_debug_i32("ground.worst_x1000", &D.ground_worst_x1000);

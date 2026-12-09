@@ -30,12 +30,17 @@ void bw_shot_tick_meter(bw_shot *s, float dt) {
   else if (s->spin_pos <= -1) s->spin_pos = -1, s->spin_dir = 1;
 }
 
-void bw_shot_pad(bw_shot *s, bool left, bool right, bool down, bool up, float dt) {
+void bw_shot_pad(bw_shot *s, float steer, bool down, bool up, float dt) {
   if (s->power_set) return;
-  /* the pad sweeps the aim's whole range in a second, clamped to it */
-  float rate = MAX_AIM / 1.0f;
-  if (left) s->aim = fmaxf(-MAX_AIM, s->aim - dt * rate);
-  if (right) s->aim = fminf(MAX_AIM, s->aim + dt * rate);
+  /* THE LINE turns smoothly: the stick (or the d-pad, as a full push) sets how fast it turns, from a crawl for a
+   * fine adjustment to the whole range in BW_AIM_SWEEP s, and the turning eases in and out over BW_AIM_EASE s, so it never
+   * steps or snaps. It stops at the ends of the range. */
+  float want = clampf(steer, -1, 1);
+  want = want * fabsf(want) * (2 * MAX_AIM / BW_AIM_SWEEP); /* a light push turns slowly */
+  s->aim_vel += (want - s->aim_vel) * (1 - expf(-dt / BW_AIM_EASE));
+  s->aim += s->aim_vel * dt;
+  if (s->aim > MAX_AIM) s->aim = MAX_AIM, s->aim_vel = fminf(0, s->aim_vel);
+  if (s->aim < -MAX_AIM) s->aim = -MAX_AIM, s->aim_vel = fmaxf(0, s->aim_vel);
   /* down draws the ball back, up eases it off: a second from empty to full */
   if (down) s->pull = fminf(BW_MAX_PULL, s->pull + dt * BW_MAX_PULL);
   if (up) s->pull = fmaxf(0, s->pull - dt * BW_MAX_PULL);
@@ -62,7 +67,7 @@ void bw_shot_drag(bw_shot *s, float dx, float dy, float zx, float zy, float ax, 
   if (back > 6) {
     s->pull = fminf(BW_MAX_PULL, back);
     /* the ball leaves opposite the pull: back-and-left rolls forward-and-right */
-    s->aim = clampf(atan2f(-along_x, back), -MAX_AIM, MAX_AIM);
+    s->aim = clampf(atan2f(-along_x, back) * BW_AIM_DRAG_GAIN, -MAX_AIM, MAX_AIM);
   } else {
     s->pull = 0;
   }
@@ -82,9 +87,11 @@ void bw_shot_stop_meter(bw_shot *s) {
   s->spin = bw_spin_value(s->spin_pos) * BW_CURVE_MAX;
 }
 
+float bw_max_speed = BW_MAX_SPEED;
+
 bool bw_shot_launch(const bw_shot *s, float *vx, float *vz) {
   float frac = s->power_set ? s->power : s->pull / BW_MAX_PULL;
-  float sp = frac * BW_MAX_SPEED;
+  float sp = frac * bw_max_speed;
   if (sp < BW_MIN_SPEED) return false;
   *vx = sinf(s->aim) * sp;
   *vz = cosf(s->aim) * sp;
