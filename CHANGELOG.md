@@ -2,6 +2,15 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.17.1
+
+- **Loading never looks stuck**: Sled Dash, Starlight Sleigh, Snowpal Scramble and Jingle Pins no longer hold the
+  loading screen still for up to two seconds while they set up. Their start-up work (Starlight Sleigh's songs, Jingle
+  Pins' painted textures, the fonts, the yards, hills and models, and Sled Dash's drawing of every graphics setting)
+  is cut into small steps, one a frame, so the bar keeps moving; a new hill picked in Sled Dash loads the same way.
+  Starlight Sleigh's town is now made under the loading screen, so its first title frame no longer pauses. The
+  games look and play exactly as before.
+
 ## 0.17.0
 
 - On cartwheel-engine 0.123.0 (from 0.117.6). Every game's program table is regenerated for the engine's new
