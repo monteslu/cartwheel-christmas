@@ -427,7 +427,9 @@ static void judging(float size) {
   const sim_game *g = &GS.g;
   const sim_board *bd = &g->b[GS.judge_board];
   float t = (float)GS.judge_t / 60.0f;
-  float glow_all = 0;
+  /* one warm glow behind the stars while they fill, swelling in and easing out slowly (never a blink per star) */
+  static float glow;
+  float want = 0;
   for (int k = 0; k < 3; k++) {
     cw_vec2 p;
     if (!project(elves_card(k), &p)) continue;
@@ -448,8 +450,9 @@ static void judging(float size) {
     for (int i = 0; i < 3; i++) {
       float at = 1.0f + 0.35f * (float)k + 0.3f * (float)i;
       bool full = i < n && t > at;
-      float gl = full ? fmaxf(0, 1 - (t - at) / 0.8f) : 0;
-      glow_all = fmaxf(glow_all, gl);
+      if (full && t - at < 0.9f) want = 1;
+      float gl = full ? glow : 0;
+
       star_outlined(p.x - s * 0.9f + (float)i * s * 0.9f, p.y + s * 0.45f, s * 0.38f, full, gl);
       if (full && last_star_seen[k] <= i) {
         last_star_seen[k] = i + 1;
@@ -458,7 +461,8 @@ static void judging(float size) {
       }
     }
   }
-  flash_feed(&fm_star, glow_all);
+  glow += (want - glow) * 0.025f;
+  flash_feed(&fm_star, glow);
   /* the total, and a word, once every card is up */
   int total = bd->stars[0] + bd->stars[1] + bd->stars[2];
   if (t > 2.3f) {
