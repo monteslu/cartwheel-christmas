@@ -21,7 +21,7 @@ const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] :
 const VALUED = new Set(['--frames', '--carts', '--out']);
 const FRAMES = +opt('--frames', 60);
 // a game whose cart shows a loading screen first can name a frame floor here, so the shot is of the game
-const LOADING = { kitdemo: 150 }; // kitdemo_auto seats its CPUs from the title; the shell's start runs past frame 60 on a fast host
+const LOADING = { kitdemo: 150, elfbowl: 300, sleigh: 200, sledrace: 500 }; // (the three: their loading cut into short steps since 0.17.1 runs about 100 to 180 frames on a fast host, more on CI's) // kitdemo_auto seats its CPUs from the title; the shell's start runs past frame 60 on a fast host
 const CARTS = resolve(opt('--carts', join(ROOT, 'build/cart-wgpu/carts')));
 const OUT = resolve(opt('--out', join(ROOT, 'out/cart-smoke')));
 const PLAYER = (process.env.WASMCART || 'npx --yes wasmcart@0.46.1').split(' ');

@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "cartwheel/audio.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/shell.h"
 
 #define RATE 32000
@@ -117,17 +118,30 @@ static const int SLOW_CHORDS[8] = { 0, 1, 3, 2, 4, 5, 2, 0 }; /* G C A D B Em D 
 static const float CHORD[6][3] = { { 55, 59, 62 }, { 60, 64, 67 }, { 62, 66, 69 }, { 57, 61, 64 }, { 59, 63, 66 }, { 52, 55, 59 } };
 static const float ROOT[6] = { 43, 48, 50, 45, 47, 40 };
 
-static cw_sound make_quick(void) {
-  float bpm = 132, beat = 60.0f / bpm;
-  int bars = 16;
-  buf b = mk(bars * 4 * beat + 0.02f);
-  float t = 0;
-  for (size_t i = 0; i < sizeof QUICK / sizeof QUICK[0]; i++) {
+/* A song is made in pieces (its buffer, each note of the tune, each bar of the accompaniment, the end), so that
+ * audio_init_step can spread it over the loading screen's frames: the same pieces in the same order as one go. */
+#define QUICK_BPM 132
+#define QUICK_BARS 16
+#define QUICK_NOTES ((int)(sizeof QUICK / sizeof QUICK[0]))
+static buf quick_begin(void) {
+  float bpm = QUICK_BPM, beat = 60.0f / bpm;
+  int bars = QUICK_BARS;
+  return mk(bars * 4 * beat + 0.02f);
+}
+static void quick_note(buf *bp, float *tp, int i) {
+  buf b = *bp;
+  float t = *tp, bpm = QUICK_BPM, beat = 60.0f / bpm;
+  {
     bell(&b, t, midi_hz(QUICK[i].midi + 12), 0.34f, 0.55f, 0.8f);
     bell(&b, t, midi_hz(QUICK[i].midi), 0.18f, 0.4f, 0.3f);
     t += QUICK[i].beats * beat;
   }
-  for (int bar = 0; bar < bars; bar++) {
+  *tp = t;
+}
+static void quick_bar(buf *bp, int bar) {
+  buf b = *bp;
+  float bpm = QUICK_BPM, beat = 60.0f / bpm;
+  {
     int c = QUICK_CHORDS[bar];
     float at = bar * 4 * beat;
     pad(&b, at, 4 * beat, CHORD[c], 3, 0.07f);
@@ -137,28 +151,42 @@ static cw_sound make_quick(void) {
     for (int k = 0; k < 4; k++) bell(&b, at + (k + 0.5f) * beat, midi_hz(CHORD[c][k % 3] + 12), 0.06f, 0.18f, 0.5f);
     for (int k = 0; k < 8; k++) jingle(&b, at + k * 0.5f * beat, k % 2 ? 0.5f : 0.9f);
   }
-  normalize(&b, 0.75f);
-  return to_sound(&b, true);
 }
-
-static cw_sound make_slow(void) {
-  float bpm = 96, beat = 60.0f / bpm;
-  int bars = 8;
-  buf b = mk((bars * 3 + 1) * beat + 1.5f);
-  float t = 0;
-  for (size_t i = 0; i < sizeof SLOW / sizeof SLOW[0]; i++) {
+static cw_sound quick_end(buf *bp) {
+  normalize(bp, 0.75f);
+  return to_sound(bp, true);
+}
+#define SLOW_BPM 96
+#define SLOW_BARS 8
+#define SLOW_NOTES ((int)(sizeof SLOW / sizeof SLOW[0]))
+static buf slow_begin(void) {
+  float bpm = SLOW_BPM, beat = 60.0f / bpm;
+  int bars = SLOW_BARS;
+  return mk((bars * 3 + 1) * beat + 1.5f);
+}
+static void slow_note(buf *bp, float *tp, int i) {
+  buf b = *bp;
+  float t = *tp, bpm = SLOW_BPM, beat = 60.0f / bpm;
+  {
     bell(&b, t, midi_hz(SLOW[i].midi + 12), 0.4f, 0.9f, 0.6f);
     t += SLOW[i].beats * beat;
   }
-  for (int bar = 0; bar < bars; bar++) {
+  *tp = t;
+}
+static void slow_bar(buf *bp, int bar) {
+  buf b = *bp;
+  float bpm = SLOW_BPM, beat = 60.0f / bpm;
+  {
     int c = SLOW_CHORDS[bar];
     float at = (1 + bar * 3) * beat;
     pad(&b, at, 3 * beat, CHORD[c], 3, 0.09f);
     pluck(&b, at, midi_hz(ROOT[c]), 0.2f);
     for (int k = 1; k < 3; k++) bell(&b, at + k * beat, midi_hz(CHORD[c][k] + 12), 0.08f, 0.5f, 0.4f);
   }
-  normalize(&b, 0.6f);
-  return to_sound(&b, true);
+}
+static cw_sound slow_end(buf *bp) {
+  normalize(bp, 0.6f);
+  return to_sound(bp, true);
 }
 
 /* ── effects ────────────────────────────────────────────────────────── */
@@ -257,26 +285,65 @@ static cw_sound make_blip(float hz, float hz2, float s) {
   return to_sound(&b, false);
 }
 
-void audio_init(void) {
-  music_quick = make_quick();
-  music_slow = make_slow();
-  sfx_drop = make_drop();
-  for (int i = 0; i < 12; i++) sfx_chime[i] = make_chime(i, i >= 3);
-  sfx_door = make_chime(0, false);
-  sfx_poof = make_noise_puff(0.35f, 0.08f, 0.25f);
-  sfx_honk = make_honk();
-  sfx_boing = make_boing();
-  sfx_cloud = make_noise_puff(0.9f, 0.04f, 0.3f);
-  static const float STAR[] = { 84, 88, 91, 96 }, TREE[] = { 72, 76, 79, 84, 88, 91, 96, 100 }, DONE[] = { 67, 71, 74, 79, 83, 86, 91 },
-                     STOCK[] = { 79, 86 };
-  sfx_star = make_arp(STAR, 4, 0.06f, 0.5f);
-  sfx_tree = make_arp(TREE, 8, 0.07f, 0.55f);
-  sfx_done = make_arp(DONE, 7, 0.11f, 0.6f);
-  sfx_stocking = make_arp(STOCK, 2, 0.09f, 0.5f);
-  sfx_bells = make_bells_loop();
-  sfx_move = make_blip(660, 660, 0.05f);
-  sfx_select = make_blip(520, 1040, 0.12f);
-  sfx_back = make_blip(520, 260, 0.12f);
+/* the effects, one a piece of audio_init_step, in the order they were always made (noise() runs on through them) */
+static const float STAR[] = { 84, 88, 91, 96 }, TREE[] = { 72, 76, 79, 84, 88, 91, 96, 100 }, DONE[] = { 67, 71, 74, 79, 83, 86, 91 },
+                   STOCK[] = { 79, 86 };
+enum { SFX_COUNT = 1 + 12 + 13 };
+static void make_sfx(int k) {
+  if (k == 0) sfx_drop = make_drop();
+  else if (k < 13) sfx_chime[k - 1] = make_chime(k - 1, k - 1 >= 3);
+  else switch (k - 13) {
+    case 0: sfx_door = make_chime(0, false); break;
+    case 1: sfx_poof = make_noise_puff(0.35f, 0.08f, 0.25f); break;
+    case 2: sfx_honk = make_honk(); break;
+    case 3: sfx_boing = make_boing(); break;
+    case 4: sfx_cloud = make_noise_puff(0.9f, 0.04f, 0.3f); break;
+    case 5: sfx_star = make_arp(STAR, 4, 0.06f, 0.5f); break;
+    case 6: sfx_tree = make_arp(TREE, 8, 0.07f, 0.55f); break;
+    case 7: sfx_done = make_arp(DONE, 7, 0.11f, 0.6f); break;
+    case 8: sfx_stocking = make_arp(STOCK, 2, 0.09f, 0.5f); break;
+    case 9: sfx_bells = make_bells_loop(); break;
+    case 10: sfx_move = make_blip(660, 660, 0.05f); break;
+    case 11: sfx_select = make_blip(520, 1040, 0.12f); break;
+    case 12: sfx_back = make_blip(520, 260, 0.12f); break;
+  }
+}
+
+/* Everything is made in pieces (a note of a tune, a bar of its accompaniment, an effect), as many a call as fit in
+ * budget_ms, so the loading screen is drawn between calls (one call a frame, the app's warm-up) instead of the window
+ * standing still for a second; a test's warm-up makes them all in its first frame. The pieces run in the one order
+ * they always had, so every sample comes out the same. *done and *total: the pieces made so far, for the bar. */
+enum { P_QUICK = 1 + QUICK_NOTES + QUICK_BARS + 1, P_SLOW = 1 + SLOW_NOTES + SLOW_BARS + 1, P_ALL = P_QUICK + P_SLOW + SFX_COUNT };
+static int made;
+static buf song;
+static float song_t;
+static void make_piece(int p) {
+  if (p < P_QUICK) {
+    if (p == 0) song = quick_begin(), song_t = 0;
+    else if (p <= QUICK_NOTES) quick_note(&song, &song_t, p - 1);
+    else if (p <= QUICK_NOTES + QUICK_BARS) quick_bar(&song, p - 1 - QUICK_NOTES);
+    else music_quick = quick_end(&song);
+    return;
+  }
+  p -= P_QUICK;
+  if (p < P_SLOW) {
+    if (p == 0) song = slow_begin(), song_t = 0;
+    else if (p <= SLOW_NOTES) slow_note(&song, &song_t, p - 1);
+    else if (p <= SLOW_NOTES + SLOW_BARS) slow_bar(&song, p - 1 - SLOW_NOTES);
+    else music_slow = slow_end(&song);
+    return;
+  }
+  make_sfx(p - P_SLOW);
+}
+bool audio_init_step(double budget_ms, int *done, int *total) {
+  uint64_t t0 = cw_profile_now_ns();
+  while (made < P_ALL) {
+    make_piece(made++);
+    if ((double)(cw_profile_now_ns() - t0) / 1e6 >= budget_ms) break;
+  }
+  if (done) *done = made;
+  if (total) *total = P_ALL;
+  return made >= P_ALL;
 }
 
 static void play(cw_sound s, float vol, float pitch) {

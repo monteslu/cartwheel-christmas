@@ -16,6 +16,7 @@
 #include "cartwheel/particles.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/pipeline.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/project.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/quality.h"
@@ -63,8 +64,9 @@ enum { AW_FIRST, AW_SECOND, AW_THIRD, AW_TRICKS, AW_AIR, AW_PRESENTS, AW_SMOOTH,
 extern const char *const AWARD_NAME[AW_COUNT];
 
 /* world.c: the hill as drawn */
-void world_init(void);
-void world_build(const sim_hill *h);
+enum { WORLD_INIT_PARTS = 4, WORLD_BUILD_PARTS = 10 };
+void world_init_part(int part);                         /* part 0 to WORLD_INIT_PARTS - 1, in order */
+void world_build_part(const sim_hill *h, int part);     /* part 0 to WORLD_BUILD_PARTS - 1, in order: a hill */
 void world_tick(const sim_race *R, int frame_views);
 cw_node world_level(void);
 void world_present_taken(int racer, int present);
@@ -80,7 +82,8 @@ extern int32_t g_props_placed, g_props_floating;
 float world_ground(float x, float z);
 
 /* racers.c: kids on sleds */
-void racers_init(void);
+enum { RACERS_INIT_PARTS = RACERS + SLEDS + 1 };
+void racers_init_part(int part); /* part 0 to RACERS_INIT_PARTS - 1, in order */
 void racers_spawn(const sim_race *R);
 void racers_draw(const sim_race *R, float alpha, float dt);
 void racers_cheer(int i, float k);
@@ -110,7 +113,9 @@ extern float g_speedlines[MAX_PLAYERS];
 
 /* hud.c */
 void hud_draw(void);
-void hud_init(void);
+void hud_init_fonts(void);                                    /* the HUD: these three in order (hud.c) */
+bool hud_glyphs_step(double budget_ms, int *done, int *total); /* until true, about budget_ms a call */
+void hud_init_rest(void);
 void hud_toast(int racer, const char *text, uint32_t color);
 void hud_draw_page(int index, cw_vec2 canvas);
 
@@ -128,7 +133,8 @@ void warm_finish(void);
 bool warm_busy(void);
 uint64_t warm_frame(void); /* the frame warm_finish ran in */
 /* main.c: for the warm-up */
-void game_build_hill(int hill);
+enum { HILL_PARTS = 1 + WORLD_BUILD_PARTS + 1 }; /* a hill's build, a part a frame (main.c) */
+void game_build_hill_part(int hill, int part);
 void game_attract_setup(void);
 
 /* builds.c: what the GPU is asked to build, and when */

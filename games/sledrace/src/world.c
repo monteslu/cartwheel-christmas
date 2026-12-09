@@ -45,12 +45,22 @@ static t3_material *snow_material(const char *c, const char *n, float rough, t3_
   return m;
 }
 
-void world_init(void) {
-  level_n = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
-  m_lane = snow_material("textures/packed_c.png", "textures/packed_n.png", 0.62f, (t3_color){ 1.32f, 1.34f, 1.38f });
-  m_lane->normal_scale = (t3_vec2){ 1.35f, 1.35f }; /* the groomed grain stands out a little more under the low sun */
-  m_berm = snow_material("textures/drift_c.png", "textures/drift_n.png", 0.8f, (t3_color){ 1.08f, 1.1f, 1.12f });
-  m_snow = snow_material("textures/snow_c.png", "textures/snow_n.png", 0.85f, (t3_color){ 1.0f, 1.0f, 1.0f });
+/* the snow's materials and the firs' model, in WORLD_INIT_PARTS parts (a texture pair, the firs and the surfaces) */
+void world_init_part(int part) {
+  CW_PROFILE_SCOPE("sled.world_init");
+  switch (part) {
+  case 0:
+    level_n = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
+    m_lane = snow_material("textures/packed_c.png", "textures/packed_n.png", 0.62f, (t3_color){ 1.32f, 1.34f, 1.38f });
+    m_lane->normal_scale = (t3_vec2){ 1.35f, 1.35f }; /* the groomed grain stands out a little more under the low sun */
+    return;
+  case 1:
+    m_berm = snow_material("textures/drift_c.png", "textures/drift_n.png", 0.8f, (t3_color){ 1.08f, 1.1f, 1.12f });
+    return;
+  case 2:
+    m_snow = snow_material("textures/snow_c.png", "textures/snow_n.png", 0.85f, (t3_color){ 1.0f, 1.0f, 1.0f });
+    return;
+  }
   fir_res = cw_res_load("models/trees/fir.glb", CW_RES_GLTF);
   /* the game's two surfaces (shaders/): snow on the boughs, glints in the snow */
   static const cw_surface_param cap[] = { { "amount", CW_SURFACE_FLOAT, 0, { 0.85f } }, { "scale", CW_SURFACE_FLOAT, 0, { 1.3f } } };
@@ -915,175 +925,196 @@ static void build_lane_dressing(cw_rng *rng, const uint32_t *paper) {
   }
 }
 
-static void build_props(void) {
+/* the props in PROPS_PARTS parts, a frame each under the loading screen (all of them in one was the longest part of a
+ * hill), in the order one go places them; the random stream runs on from part to part */
+static cw_rng props_rng;
+static void build_props(int stage) {
   const sim_hill *h = H;
-  const char *lc = cw_test_env("SLED_LIFT");
-  lift_ctl = lc && atoi(lc) != 0;
-  nbl = 0;
-  cw_rng rng;
-  cw_rng_seed(&rng, 4242 + (uint64_t)h->id);
   const uint32_t *paper = PAPER[h->id];
-  /* presents on the course, spinning slowly (world_tick) */
-  for (int p = 0; p < h->presents; p++) {
-    float x, z;
-    sim_world(h, h->present[p].s, h->present[p].d, &x, &z);
-    t3_object *o = place(P_PRESENT_A + p % 3, x, z, cw_rng_range(&rng, 0, 6.28f), 1.35f, 0.25f, 0.0f);
-    if (o) { tint(o, paper[(p / 3 + p) % 6]); present_o[p] = o; present_y[p] = o->position.y; }
-  }
-  /* candy-cane gates: two posts, the hooks turned in */
-  for (int g = 0; g < h->gates; g++) {
-    place_s(P_CANE, h->gate[g].s, h->gate[g].d - GATE_HALF - 0.1f, 3.14159f, 1.0f, 0.1f, 0.4f);
-    place_s(P_CANE, h->gate[g].s, h->gate[g].d + GATE_HALF + 0.1f, 0, 1.0f, 0.1f, 0.4f);
-  }
-  /* snowmen face up the hill, toward the racers */
-  for (int k = 0; k < h->snowmen; k++) {
-    float x, z;
-    sim_world(h, h->snowman[k].s, h->snowman[k].d, &x, &z);
-    snowman_o[k] = place(P_SNOWMAN, x, z, heading_at(h->snowman[k].s) + 3.14159f + cw_rng_range(&rng, -0.4f, 0.4f), cw_rng_range(&rng, 0.9f, 1.1f), 0.45f, 0.08f);
-  }
-  /* each jump: a flag at both ends of its lip, and a painted blue line across the snow at the lip */
-  for (int r = 0; r < h->ramps; r++) {
-    float w = sim_width(h, h->ramp[r].s);
-    if (h->ramp[r].d0 < -w + 1) place_s(P_FLAG, h->ramp[r].s, -w - 0.6f, 0, 1.0f, 0.05f, 0.3f);
-    if (h->ramp[r].d1 > w - 1) place_s(P_FLAG, h->ramp[r].s, w + 0.6f, 3.14159f, 1.0f, 0.05f, 0.3f);
-  }
-  /* the start gate over the start line, the finish arch over the finish line */
-  place_s(P_ARCH_START, 0, 0, 0, 1.0f, 0, 0.2f);
-  place_s(P_ARCH_FINISH, h->len, 0, 0, 1.0f, 0, 0.2f);
-  /* piles of big presents either side of the start pad and the finish */
-  for (int side = -1; side <= 1; side += 2)
-    for (int k = 0; k < 7; k++) {
-      float s = (k < 4 ? -8.0f + (float)k * 2.2f : h->len - 14 + (float)(k - 4) * 3.0f), w = sim_width(h, s);
-      binst *b = batch_s(P_PRESENT_A + k % 3, s, (float)side * (w + 0.8f + (float)(k % 2) * 1.1f), cw_rng_range(&rng, 0, 6.28f), cw_rng_range(&rng, 2.4f, 3.6f), 0.5f, 0.05f);
-      if (b) b->col[0] = paper[(k + (side > 0)) % 6];
+  cw_rng rng = props_rng;
+  switch (stage) {
+  case 0: {
+    const char *lc = cw_test_env("SLED_LIFT");
+    lift_ctl = lc && atoi(lc) != 0;
+    nbl = 0;
+    cw_rng_seed(&rng, 4242 + (uint64_t)h->id);
+    /* presents on the course, spinning slowly (world_tick) */
+    for (int p = 0; p < h->presents; p++) {
+      float x, z;
+      sim_world(h, h->present[p].s, h->present[p].d, &x, &z);
+      t3_object *o = place(P_PRESENT_A + p % 3, x, z, cw_rng_range(&rng, 0, 6.28f), 1.35f, 0.25f, 0.0f);
+      if (o) { tint(o, paper[(p / 3 + p) % 6]); present_o[p] = o; present_y[p] = o->position.y; }
     }
-  /* the podium, and round it: a trophy, bunting on two candy-cane poles, a big lit tree behind */
-  {
-    float x, z, s = h->len + PODIUM_S;
-    sim_world(h, s, 0, &x, &z);
-    t3_object *pod = place(P_PODIUM, x, z, heading_at(s), 1.0f, 0.9f, 0.05f);
-    g_podium_y = pod ? pod->position.y : sim_surface(h, s, 0);
-    { /* the trophy on the snow at the front corner of the top block, clear of the kids and their sleds */
-      float tx, tz;
-      sim_world(h, s + 1.45f, 1.25f, &tx, &tz);
-      t3_object *tr = place(P_TROPHY, tx, tz, heading_at(s) + 0.3f, 0.72f, 0.2f, 0.02f);
-      (void)tr;
+    /* candy-cane gates: two posts, the hooks turned in */
+    for (int g = 0; g < h->gates; g++) {
+      place_s(P_CANE, h->gate[g].s, h->gate[g].d - GATE_HALF - 0.1f, 3.14159f, 1.0f, 0.1f, 0.4f);
+      place_s(P_CANE, h->gate[g].s, h->gate[g].d + GATE_HALF + 0.1f, 0, 1.0f, 0.1f, 0.4f);
     }
-    /* a crowd of kids cheering behind the podium, facing down the hill (the results camera) */
-    for (int k = 0; k < 12; k++) {
-      float d = (float)(k - 6) * 1.25f + 0.6f + cw_rng_range(&rng, -0.25f, 0.25f), ss = s - 3.6f - (float)(k % 2) * 1.1f - fabsf(d) * 0.15f;
-      binst *b = batch_s(P_CROWD, ss, d, cw_rng_range(&rng, -0.3f, 0.3f), cw_rng_range(&rng, 0.95f, 1.15f), 0.2f, 0.04f);
-      if (b) b->col[0] = COATS[(k * 3 + 1) % 8], b->col[1] = HATS[(k * 5 + 2) % 6], b->col[2] = SKINS[(k * 7) % 6];
+    /* snowmen face up the hill, toward the racers */
+    for (int k = 0; k < h->snowmen; k++) {
+      float x, z;
+      sim_world(h, h->snowman[k].s, h->snowman[k].d, &x, &z);
+      snowman_o[k] = place(P_SNOWMAN, x, z, heading_at(h->snowman[k].s) + 3.14159f + cw_rng_range(&rng, -0.4f, 0.4f), cw_rng_range(&rng, 0.9f, 1.1f), 0.45f, 0.08f);
     }
-    for (int side = -1; side <= 1; side += 2) place_s(P_CANE, s - 1.2f, (float)side * 7.6f, side > 0 ? 3.14159f : 0, 1.35f, 0.1f, 0.4f);
-    float bx, bz;
-    sim_world(h, s - 1.2f, 0, &bx, &bz);
-    t3_object *bt = place(P_BUNTING, bx, bz, heading_at(s), 1.0f, 0, 0);
-    if (bt) bt->position.y = world_ground(bx, bz) + 4.1f, bt->scale = (t3_vec3){ 1.25f, 1, 1 };
-    /* the big tree, lit and dressed, behind the podium where the results camera looks */
-    float w = sim_width(h, s - 16), tx, tz;
-    sim_world(h, s - 16, -(w + BERM + 3), &tx, &tz);
-    if (fir_res.id) {
-      part parts[4];
-      int np = gltf_parts(fir_res, parts, 4);
-      float y = world_ground(tx, tz) - 0.3f;
-      for (int p = 0; p < np; p++) {
-        t3_mesh *m = t3_mesh_new(parts[p].g, parts[p].m);
-        t3_object_set_position(m, tx, y, tz);
-        m->base.scale = (t3_vec3){ 1.6f, 1.6f, 1.6f };
-        shadow_all(&m->base, true);
-        add_obj(&m->base);
-        t3_release(parts[p].g), t3_release(parts[p].m);
+    /* each jump: a flag at both ends of its lip, and a painted blue line across the snow at the lip */
+    for (int r = 0; r < h->ramps; r++) {
+      float w = sim_width(h, h->ramp[r].s);
+      if (h->ramp[r].d0 < -w + 1) place_s(P_FLAG, h->ramp[r].s, -w - 0.6f, 0, 1.0f, 0.05f, 0.3f);
+      if (h->ramp[r].d1 > w - 1) place_s(P_FLAG, h->ramp[r].s, w + 0.6f, 3.14159f, 1.0f, 0.05f, 0.3f);
+    }
+    /* the start gate over the start line, the finish arch over the finish line */
+    place_s(P_ARCH_START, 0, 0, 0, 1.0f, 0, 0.2f);
+    place_s(P_ARCH_FINISH, h->len, 0, 0, 1.0f, 0, 0.2f);
+    /* piles of big presents either side of the start pad and the finish */
+    for (int side = -1; side <= 1; side += 2)
+      for (int k = 0; k < 7; k++) {
+        float s = (k < 4 ? -8.0f + (float)k * 2.2f : h->len - 14 + (float)(k - 4) * 3.0f), w = sim_width(h, s);
+        binst *b = batch_s(P_PRESENT_A + k % 3, s, (float)side * (w + 0.8f + (float)(k % 2) * 1.1f), cw_rng_range(&rng, 0, 6.28f), cw_rng_range(&rng, 2.4f, 3.6f), 0.5f, 0.05f);
+        if (b) b->col[0] = paper[(k + (side > 0)) % 6];
       }
-      place(P_TREE_DRESS, tx, tz, 0, 1.0f, 0, 0.3f);
+    /* the podium, and round it: a trophy, bunting on two candy-cane poles, a big lit tree behind */
+    {
+      float x, z, s = h->len + PODIUM_S;
+      sim_world(h, s, 0, &x, &z);
+      t3_object *pod = place(P_PODIUM, x, z, heading_at(s), 1.0f, 0.9f, 0.05f);
+      g_podium_y = pod ? pod->position.y : sim_surface(h, s, 0);
+      { /* the trophy on the snow at the front corner of the top block, clear of the kids and their sleds */
+        float tx, tz;
+        sim_world(h, s + 1.45f, 1.25f, &tx, &tz);
+        t3_object *tr = place(P_TROPHY, tx, tz, heading_at(s) + 0.3f, 0.72f, 0.2f, 0.02f);
+        (void)tr;
+      }
+      /* a crowd of kids cheering behind the podium, facing down the hill (the results camera) */
+      for (int k = 0; k < 12; k++) {
+        float d = (float)(k - 6) * 1.25f + 0.6f + cw_rng_range(&rng, -0.25f, 0.25f), ss = s - 3.6f - (float)(k % 2) * 1.1f - fabsf(d) * 0.15f;
+        binst *b = batch_s(P_CROWD, ss, d, cw_rng_range(&rng, -0.3f, 0.3f), cw_rng_range(&rng, 0.95f, 1.15f), 0.2f, 0.04f);
+        if (b) b->col[0] = COATS[(k * 3 + 1) % 8], b->col[1] = HATS[(k * 5 + 2) % 6], b->col[2] = SKINS[(k * 7) % 6];
+      }
+      for (int side = -1; side <= 1; side += 2) place_s(P_CANE, s - 1.2f, (float)side * 7.6f, side > 0 ? 3.14159f : 0, 1.35f, 0.1f, 0.4f);
+      float bx, bz;
+      sim_world(h, s - 1.2f, 0, &bx, &bz);
+      t3_object *bt = place(P_BUNTING, bx, bz, heading_at(s), 1.0f, 0, 0);
+      if (bt) bt->position.y = world_ground(bx, bz) + 4.1f, bt->scale = (t3_vec3){ 1.25f, 1, 1 };
+      /* the big tree, lit and dressed, behind the podium where the results camera looks */
+      float w = sim_width(h, s - 16), tx, tz;
+      sim_world(h, s - 16, -(w + BERM + 3), &tx, &tz);
+      if (fir_res.id) {
+        part parts[4];
+        int np = gltf_parts(fir_res, parts, 4);
+        float y = world_ground(tx, tz) - 0.3f;
+        for (int p = 0; p < np; p++) {
+          t3_mesh *m = t3_mesh_new(parts[p].g, parts[p].m);
+          t3_object_set_position(m, tx, y, tz);
+          m->base.scale = (t3_vec3){ 1.6f, 1.6f, 1.6f };
+          shadow_all(&m->base, true);
+          add_obj(&m->base);
+          t3_release(parts[p].g), t3_release(parts[p].m);
+        }
+        place(P_TREE_DRESS, tx, tz, 0, 1.0f, 0, 0.3f);
+      }
+      /* a gingerbread house across from it */
+      sim_world(h, s - 10, w + BERM + 6, &tx, &tz);
+      place(P_GINGER, tx, tz, heading_at(s) - 1.5708f - 0.5f, 1.0f, 2.6f, 0.15f);
     }
-    /* a gingerbread house across from it */
-    sim_world(h, s - 10, w + BERM + 6, &tx, &tz);
-    place(P_GINGER, tx, tz, heading_at(s) - 1.5708f - 0.5f, 1.0f, 2.6f, 0.15f);
+    break;
   }
-  /* the crowd: kids cheering either side of the finish, behind the fences */
-  for (int side = -1; side <= 1; side += 2)
-    for (int k = 0; k < (h->id == 2 ? 14 : 11); k++) {
-      float s = h->len - 30 + (float)k * 3.2f + cw_rng_range(&rng, -0.8f, 0.8f), w = sim_width(h, s);
-      float d = (float)side * (w + BERM + 1.6f + (float)(k % 3) * 0.9f + cw_rng_range(&rng, 0, 0.4f));
-      binst *b = batch_s(P_CROWD, s, d, (side > 0 ? -1.5708f : 1.5708f) + cw_rng_range(&rng, -0.35f, 0.35f), cw_rng_range(&rng, 0.9f, 1.15f), 0.2f, 0.04f);
-      if (b) b->col[0] = COATS[cw_rng_int(&rng, 0, 7)], b->col[1] = HATS[cw_rng_int(&rng, 0, 5)], b->col[2] = SKINS[cw_rng_int(&rng, 0, 5)];
+  case 1: {
+    /* the crowd: kids cheering either side of the finish, behind the fences */
+    for (int side = -1; side <= 1; side += 2)
+      for (int k = 0; k < (h->id == 2 ? 14 : 11); k++) {
+        float s = h->len - 30 + (float)k * 3.2f + cw_rng_range(&rng, -0.8f, 0.8f), w = sim_width(h, s);
+        float d = (float)side * (w + BERM + 1.6f + (float)(k % 3) * 0.9f + cw_rng_range(&rng, 0, 0.4f));
+        binst *b = batch_s(P_CROWD, s, d, (side > 0 ? -1.5708f : 1.5708f) + cw_rng_range(&rng, -0.35f, 0.35f), cw_rng_range(&rng, 0.9f, 1.15f), 0.2f, 0.04f);
+        if (b) b->col[0] = COATS[cw_rng_int(&rng, 0, 7)], b->col[1] = HATS[cw_rng_int(&rng, 0, 5)], b->col[2] = SKINS[cw_rng_int(&rng, 0, 5)];
+      }
+    /* the village at the foot of the hill: cabins round the runout */
+    for (int k = 0; k < 6; k++) {
+      float s = h->len + 18 + (float)(k / 2) * 22, side = k % 2 ? 1.0f : -1.0f, w = sim_width(h, s);
+      batch_s(P_CABIN, s, side * (w + BERM + 9 + (float)(k % 3) * 2), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
     }
-  /* the village at the foot of the hill: cabins round the runout */
-  for (int k = 0; k < 6; k++) {
-    float s = h->len + 18 + (float)(k / 2) * 22, side = k % 2 ? 1.0f : -1.0f, w = sim_width(h, s);
-    batch_s(P_CABIN, s, side * (w + BERM + 9 + (float)(k % 3) * 2), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
-  }
-  /* light arches over the course: candy-striped with coloured bulbs, or paper lanterns (most of them on Lantern Ridge) */
-  {
-    int want = (int)((h->len - 80) / 40.0f); /* one every forty metres or so: always one ahead */
-    float step = (h->len - 80) / (float)want;
-    for (int k = 0; k < want; k++) {
-      float s = 50 + step * ((float)k + 0.5f);
-      for (int t = 0; t < 12 && !clear_of_ramps(s, 6, 32); t++) s += 6;
-      if (!clear_of_ramps(s, 6, 32)) continue;
-      if (!(perf_off() & 2)) arch_over(h->id == 2 ? (k % 3 != 2 ? P_ARCH_LANTERNS : P_ARCH_LIGHTS) : (k % 3 == 1 ? P_ARCH_LANTERNS : P_ARCH_LIGHTS), s);
-    }
-  }
-  /* small decorated firs by the course, dressed with balls, bulbs and a star */
-  {
-    float every = h->id == 0 ? 20 : h->id == 1 ? 13 : 24;
-    int side = 1;
-    for (float s = 30; s < h->len - 10; s += every * cw_rng_range(&rng, 0.8f, 1.2f), side = -side) {
-      float d = (float)side * (post_d(s) + cw_rng_range(&rng, 2.6f, 4.2f)), x, z; /* just past the posts and the crowds, in sight of the lane */
-      sim_world(h, s, d, &x, &z);
-      float ns, nd;
-      sim_nearest(h, x, z, &ns, &nd);
-      if (fabsf(nd) < sim_width(h, ns) + BERM - 0.5f) continue;
-      float sc = cw_rng_range(&rng, 0.3f, 0.46f), yaw = cw_rng_range(&rng, 0, 6.28f);
-      binst *b = batch_at(P_FIR, s, x, z, yaw, sc, 0.2f, 0.2f);
-      if (b) {
-        batch_push(P_FIR_DRESS, s, x, b->y, z, yaw, sc, sc, sc);
-        /* presents under some of them */
-        if (cw_rng_float(&rng) < 0.45f)
-          for (int q = 0; q < 3; q++) {
-            float a = yaw + (float)q * 2.1f, rr = 1.1f + 0.3f * (float)q, px = x + rr * cw_cos(a), pz = z + rr * cw_sin(a);
-            binst *pb = batch_at(P_PRESENT_A + q, s, px, pz, a * 1.7f, cw_rng_range(&rng, 1.8f, 2.6f), 0.4f, 0.04f);
-            if (pb) pb->col[0] = paper[(q + (int)s) % 6];
-          }
+    /* light arches over the course: candy-striped with coloured bulbs, or paper lanterns (most of them on Lantern Ridge) */
+    {
+      int want = (int)((h->len - 80) / 40.0f); /* one every forty metres or so: always one ahead */
+      float step = (h->len - 80) / (float)want;
+      for (int k = 0; k < want; k++) {
+        float s = 50 + step * ((float)k + 0.5f);
+        for (int t = 0; t < 12 && !clear_of_ramps(s, 6, 32); t++) s += 6;
+        if (!clear_of_ramps(s, 6, 32)) continue;
+        if (!(perf_off() & 2)) arch_over(h->id == 2 ? (k % 3 != 2 ? P_ARCH_LANTERNS : P_ARCH_LIGHTS) : (k % 3 == 1 ? P_ARCH_LANTERNS : P_ARCH_LIGHTS), s);
       }
     }
+    break;
   }
-  /* each hill its own dressing */
-  if (h->id == 0) {
-    /* Cocoa Bend: a few cabins up the hill, gingerbread houses */
-    for (float s = 160; s < h->len - 100; s += 260) {
-      float side = ((int)s / 260) % 2 ? 1.0f : -1.0f;
-      batch_s(P_CABIN, s, side * (sim_width(h, s) + BERM + 14), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
-      batch_s(P_GINGER, s + 30, -side * (sim_width(h, s + 30) + BERM + 9), side > 0 ? 1.5708f : -1.5708f, 1.0f, 2.6f, 0.15f);
+  case 2: {
+    /* small decorated firs by the course, dressed with balls, bulbs and a star */
+    {
+      float every = h->id == 0 ? 20 : h->id == 1 ? 13 : 24;
+      int side = 1;
+      for (float s = 30; s < h->len - 10; s += every * cw_rng_range(&rng, 0.8f, 1.2f), side = -side) {
+        float d = (float)side * (post_d(s) + cw_rng_range(&rng, 2.6f, 4.2f)), x, z; /* just past the posts and the crowds, in sight of the lane */
+        sim_world(h, s, d, &x, &z);
+        float ns, nd;
+        sim_nearest(h, x, z, &ns, &nd);
+        if (fabsf(nd) < sim_width(h, ns) + BERM - 0.5f) continue;
+        float sc = cw_rng_range(&rng, 0.3f, 0.46f), yaw = cw_rng_range(&rng, 0, 6.28f);
+        binst *b = batch_at(P_FIR, s, x, z, yaw, sc, 0.2f, 0.2f);
+        if (b) {
+          batch_push(P_FIR_DRESS, s, x, b->y, z, yaw, sc, sc, sc);
+          /* presents under some of them */
+          if (cw_rng_float(&rng) < 0.45f)
+            for (int q = 0; q < 3; q++) {
+              float a = yaw + (float)q * 2.1f, rr = 1.1f + 0.3f * (float)q, px = x + rr * cw_cos(a), pz = z + rr * cw_sin(a);
+              binst *pb = batch_at(P_PRESENT_A + q, s, px, pz, a * 1.7f, cw_rng_range(&rng, 1.8f, 2.6f), 0.4f, 0.04f);
+              if (pb) pb->col[0] = paper[(q + (int)s) % 6];
+            }
+        }
+      }
     }
-  }
-  if (h->id == 1) {
-    /* Pinewood Run: cabins in clearings, a gingerbread house half way */
-    batch_s(P_CABIN, h->len * 0.33f, sim_width(h, h->len * 0.33f) + BERM + 12, -1.5708f, 1.0f, 3.6f, 0.15f);
-    batch_s(P_CABIN, h->len * 0.66f, -(sim_width(h, h->len * 0.66f) + BERM + 12), 1.5708f, 1.0f, 3.6f, 0.15f);
-    batch_s(P_GINGER, h->len * 0.5f, sim_width(h, h->len * 0.5f) + BERM + 9, -1.5708f, 1.0f, 2.6f, 0.15f);
-  }
-  if (h->id == 2) {
-    /* Lantern Ridge: gingerbread houses */
-    for (float s = 240; s < h->len - 100; s += 330) {
-      float side = ((int)s / 330) % 2 ? 1.0f : -1.0f;
-      batch_s(P_GINGER, s, side * (sim_width(h, s) + BERM + 9), side > 0 ? -1.5708f : 1.5708f, 1.0f, 2.6f, 0.15f);
+    /* each hill its own dressing */
+    if (h->id == 0) {
+      /* Cocoa Bend: a few cabins up the hill, gingerbread houses */
+      for (float s = 160; s < h->len - 100; s += 260) {
+        float side = ((int)s / 260) % 2 ? 1.0f : -1.0f;
+        batch_s(P_CABIN, s, side * (sim_width(h, s) + BERM + 14), side > 0 ? -1.5708f : 1.5708f, 1.0f, 3.6f, 0.15f);
+        batch_s(P_GINGER, s + 30, -side * (sim_width(h, s + 30) + BERM + 9), side > 0 ? 1.5708f : -1.5708f, 1.0f, 2.6f, 0.15f);
+      }
     }
-  }
-  /* posts, strings of bulbs, bunting, arches, little crowds and snowmen along the lane */
-  if (!(perf_off() & 1)) build_lane_dressing(&rng, paper);
-  /* fences behind the crowds on some stretches */
-  for (float s = 30; s < h->len - 20; s += 4.0f) {
-    int seg = (int)(s / 90);
-    if (seg % 3 != 1) continue;
-    for (int side = -1; side <= 1; side += 2) {
-      float x, z, d = (float)side * (post_d(s) + 4.2f);
-      sim_world(h, s, d, &x, &z);
-      if (beside_here(s, x, z, 2)) batch_at(P_FENCE, s, x, z, heading_at(s) + 1.5708f, 1.0f, 2.0f, 0.3f);
+    if (h->id == 1) {
+      /* Pinewood Run: cabins in clearings, a gingerbread house half way */
+      batch_s(P_CABIN, h->len * 0.33f, sim_width(h, h->len * 0.33f) + BERM + 12, -1.5708f, 1.0f, 3.6f, 0.15f);
+      batch_s(P_CABIN, h->len * 0.66f, -(sim_width(h, h->len * 0.66f) + BERM + 12), 1.5708f, 1.0f, 3.6f, 0.15f);
+      batch_s(P_GINGER, h->len * 0.5f, sim_width(h, h->len * 0.5f) + BERM + 9, -1.5708f, 1.0f, 2.6f, 0.15f);
     }
+    if (h->id == 2) {
+      /* Lantern Ridge: gingerbread houses */
+      for (float s = 240; s < h->len - 100; s += 330) {
+        float side = ((int)s / 330) % 2 ? 1.0f : -1.0f;
+        batch_s(P_GINGER, s, side * (sim_width(h, s) + BERM + 9), side > 0 ? -1.5708f : 1.5708f, 1.0f, 2.6f, 0.15f);
+      }
+    }
+    break;
   }
-  batch_flush();
+  case 3: {
+    /* posts, strings of bulbs, bunting, arches, little crowds and snowmen along the lane */
+    if (!(perf_off() & 1)) build_lane_dressing(&rng, paper);
+    break;
+  }
+  case 4: {
+    /* fences behind the crowds on some stretches */
+    for (float s = 30; s < h->len - 20; s += 4.0f) {
+      int seg = (int)(s / 90);
+      if (seg % 3 != 1) continue;
+      for (int side = -1; side <= 1; side += 2) {
+        float x, z, d = (float)side * (post_d(s) + 4.2f);
+        sim_world(h, s, d, &x, &z);
+        if (beside_here(s, x, z, 2)) batch_at(P_FENCE, s, x, z, heading_at(s) + 1.5708f, 1.0f, 2.0f, 0.3f);
+      }
+    }
+    batch_flush();
+    break;
+  }
+  }
+  props_rng = rng;
 }
 
 /* ── the mountains all round: a ring of snowy peaks a kilometre and more out, rock showing on the steep faces,
@@ -1134,8 +1165,13 @@ static void build_mountains(void) {
   mb_free(&b);
 }
 
-void world_build(const sim_hill *h) {
-  H = h;
+/* A hill is built in WORLD_BUILD_PARTS parts, one a frame under a loading screen, in the order one go builds them:
+ * the course, its trim, the land, the trees, the props (five parts), the mountains and the light. */
+void world_build_part(const sim_hill *h, int part) {
+  CW_PROFILE_SCOPE("sled.world_build");
+  switch (part) {
+  case 0:
+    H = h;
   if (cw_node_valid(hill_n)) cw_node_free(hill_n);
   hill_n = cw_node_new("Node3D", "Hill");
   cw_node_add_child(level_n, hill_n);
@@ -1144,13 +1180,25 @@ void world_build(const sim_hill *h) {
   nlod = 0;
   for (int k = 0; k < n_crowd_im; k++) cw_free(crowd_im[k].base);
   n_crowd_im = 0;
-  build_course();
-  if (!(perf_off() & 4)) build_trim();
-  build_land();
-  if (!(perf_off() & 8)) build_trees();
-  build_props();
-  build_mountains();
-  world_light(h->id);
+    build_course();
+    break;
+  case 1:
+    if (!(perf_off() & 4)) build_trim();
+    break;
+  case 2:
+    build_land();
+    break;
+  case 3:
+    if (!(perf_off() & 8)) build_trees();
+    break;
+  case 4: case 5: case 6: case 7: case 8:
+    build_props(part - 4);
+    break;
+  case 9:
+    build_mountains();
+    world_light(h->id);
+    break;
+  }
 }
 
 /* the sky and the sun: a bright blue morning, a golden afternoon, a pink and gold sunset. Sunny snow with colour: a

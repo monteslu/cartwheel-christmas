@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cartwheel/profile.h"
 #include "cartwheel/audio.h"
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
@@ -340,10 +341,30 @@ static void title_page(int index, cw_vec2 canvas, void *u) {
   else hud_draw_credits(canvas);
 }
 
+/* The warm-up, a step a frame under the loading screen: the yard in four steps (world.c), the effects, then the fonts'
+ * glyphs about 20 ms of them a frame. Its first call shares the frame of init, so it only names the stage. */
+static cw_node level_node;
 static bool warmup(void *u) {
   (void)u;
-  hud_warmup();
-  return true;
+  enum { YARD = 4, BEFORE_GLYPHS = 1 + YARD + 1 }; /* the init's frame, the yard, the effects */
+  static int step;
+  static bool yard;
+  int done, total;
+  if (step == 0) {
+    step++;
+  } else if (!yard) {
+    yard = world_init_step(level_node);
+    step++;
+  } else if (step < BEFORE_GLYPHS) {
+    fx_init(level_node);
+    step++;
+  } else {
+    bool all = hud_warmup_step(20, &done, &total);
+    cw_loading_set(BEFORE_GLYPHS + done, BEFORE_GLYPHS + total, CW_LOAD_TEXTURES);
+    return all;
+  }
+  cw_loading_set(step, BEFORE_GLYPHS + HUD_WARM_GLYPHS, CW_LOAD_MESHES);
+  return false;
 }
 
 /* The first time the game runs, the join screen's other three seats hold Easy computer snowmen, so a child who joins
@@ -403,8 +424,7 @@ static void init(void *u) {
   cw_node root = cw_tree_root(cw_scene_app_tree());
   cw_node level = cw_node_get(root, "Level");
   if (!cw_node_valid(level)) CW_FATAL("snowball: main.cwscene has no Level");
-  world_init(level);
-  fx_init(level);
+  level_node = level; /* the yard and the effects are built in the warm-up (warmup), under the loading screen */
   G.seed = 20261208u;
   G.mode = M_TITLE;
   cw_debug_i32("game.state", &G.state_dbg); /* mode * 10 + the round's state (ST_COUNT 0, ST_PLAY 1, ST_END 2) */

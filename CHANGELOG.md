@@ -13,6 +13,23 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   nights a game with stars and an award for everyone, computer kids for empty seats, a gold arrow that shows a good
   drop to new players, music on O Christmas Tree and Joy to the World (public domain) in our own arrangements.
 
+## 0.17.2
+
+- **Starlight Sleigh's town is made in its first frame again**, not under the loading screen: made there, its star drew
+  with a state none of the game's program tables holds, so it was left undrawn and an error was logged. Its songs and
+  effects are still made in small steps under the loading screen.
+- The cart smoke test runs Jingle Pins, Sled Dash and Starlight Sleigh long enough to get past their loading screens,
+  which now take more frames (0.17.1's release run stopped at that check, so this release carries its carts).
+
+## 0.17.1
+
+- **Loading never looks stuck**: Sled Dash, Starlight Sleigh, Snowpal Scramble and Jingle Pins no longer hold the
+  loading screen still for up to two seconds while they set up. Their start-up work (Starlight Sleigh's songs, Jingle
+  Pins' painted textures, the fonts, the yards, hills and models, and Sled Dash's drawing of every graphics setting)
+  is cut into small steps, one a frame, so the bar keeps moving; a new hill picked in Sled Dash loads the same way.
+  Starlight Sleigh's town is now made under the loading screen, so its first title frame no longer pauses. The
+  games look and play exactly as before.
+
 ## 0.17.0
 
 - On cartwheel-engine 0.123.0 (from 0.117.6). Every game's program table is regenerated for the engine's new

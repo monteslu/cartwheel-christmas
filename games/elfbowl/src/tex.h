@@ -60,6 +60,7 @@ extern const float bw_pin_profile[BW_PIN_PROFILE_N][2];
 /* the workshop at Christmas: a glass ornament ball (its colour, linear 0..1, gold bands, snowflakes), the candy-stripe
  * rails, the plank floor, the crowd's rug and the night scene on the masking panel */
 uint8_t *bw_tex_ornament(float r, float g, float b, int seed);
+extern const float BW_SEAT_ORNAMENT[4][3]; /* the balls' ornaments, a seat each (view.c), made ahead by bw_tex_prebake_step */
 #define BW_CANDY_TEX 256
 uint8_t *bw_tex_candy(void);
 #define BW_FLOOR_TEX 512
@@ -81,5 +82,10 @@ uint8_t *bw_tex_ceiling(void);
 uint8_t *bw_tex_view(void);
 #define BW_CURTAIN_TEX 512
 uint8_t *bw_tex_curtain(void);
+
+/* The slowest of these made ahead, under the loading screen: about budget_ms of them a call, kept until their bw_tex_
+ * call takes them (the same pixels as made then). True once all are made; *done and *total (either may be NULL)
+ * measure the work, for the loading bar. */
+bool bw_tex_prebake_step(double budget_ms, int *done, int *total);
 
 #endif
