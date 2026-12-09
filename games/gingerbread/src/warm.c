@@ -134,6 +134,8 @@ void warm_finish(void) {
       if (RUNG[r].caps && !cw_quality_scope_push("warm", RUNG[r].cap)) continue;
       cw_node_set(key, "shadow_size", cw_val_int(256));
       draw(w, h);
+      for (int v = 0; game_warm_view(v); v++) draw(w, h); /* close on each house, as the judges see it */
+      cw_node3d_set_position(cam, cam_p);
       if (RUNG[r].shadows) {
         for (int i = 0; i < n_items; i++) items[i].o->visible = false;
         for (int i = 0; i < n_items; i++) {

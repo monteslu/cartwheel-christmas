@@ -271,17 +271,21 @@ static void play_hud(const sim_game *g, float size) {
   target_lines(g, size);
   /* panels */
   float w = fminf(cv.x / (float)(g->seats > 2 ? g->seats : 2) - size, size * 13);
+  float px[SEATS];
+  bool even = g->mode != MODE_CONTEST;
   for (int s = 0; s < g->seats; s++) {
-    float x;
+    float x = cv.x * ((float)s + 0.5f) / (float)g->seats;
     if (g->mode == MODE_CONTEST) {
-      cw_vec2 p = cw_v2(cv.x * 0.5f, 0);
+      cw_vec2 p = cw_v2(x, 0);
       project((t3_vec3){ seat_board_x(g, s), 3, 0 }, &p);
       x = p.x;
-    } else x = cv.x * ((float)s + 0.5f) / (float)g->seats;
+    }
     if (x - w * 0.5f < size * 0.3f) x = size * 0.3f + w * 0.5f;
     if (x + w * 0.5f > cv.x - size * 0.3f) x = cv.x - size * 0.3f - w * 0.5f;
-    panel(g, s, x, w, size);
+    px[s] = x;
+    if (s > 0 && px[s] - px[s - 1] < w + size * 0.3f) even = true; /* the camera pulled back: panels side by side, never over each other */
   }
+  for (int s = 0; s < g->seats; s++) panel(g, s, even ? cv.x * ((float)s + 0.5f) / (float)g->seats : px[s], w, size);
   /* the counter's front: the clock in the middle, under each person's board the buttons and the words */
   cw_vec2 front = cw_v2(0, cv.y * 0.85f);
   project((t3_vec3){ 0, 0, 1.9f }, &front);

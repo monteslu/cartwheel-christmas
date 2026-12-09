@@ -70,6 +70,7 @@ static void begin_round(void) {
   GS.seed = (uint32_t)env_int("GB_SEED", 1) * 7919u + (uint32_t)GS.round * 101u + (uint32_t)d_games_done * 13u + (uint32_t)GS.mode * 5u;
   sim_round_init(&GS.g, GS.mode, GS.round, GS.players, cpu_level(), true, GS.seed);
   GS.g.hold_idle = env_int("GB_NO_IDLE_READY", 0) != 0;
+  if (ENV("GB_ROUND_LEN")) GS.g.round_len = GS.g.time_left = (float)env_int("GB_ROUND_LEN", 100); /* a test's short round */
   world_boards(&GS.g);
   elves_place(&GS.g);
   pieces_clear();
@@ -658,3 +659,12 @@ int game_best_stars(void) {
 
 /* the warm-up: the pieces drawn with one of everything (pieces_warm) before the shader phase draws them */
 void game_warm_pieces(void) { pieces_draw(&attract, 1, TICK); }
+
+/* the warm-up: the camera where the judges look at board i of the title's round, then where the podium is seen
+ * (false after that) */
+bool game_warm_view(int i) {
+  if (i == attract.boards) { for (int k = 0; k < 200; k++) view_results(10); return true; }
+  if (i > attract.boards) return false;
+  for (int k = 0; k < 200; k++) view_judge(&attract, i, 1);
+  return true;
+}
