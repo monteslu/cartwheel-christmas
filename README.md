@@ -139,6 +139,45 @@ the v0.6.0 cart, every text at 4.5:1 against what it sits on, and no "no program
 player's whole path).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
+### Twinkle Tree (`ornaments`)
+
+![Twinkle Tree: four players, four trees in a cosy room at night](docs/screenshots/ornaments.jpg)
+
+An ornament match puzzle on big Christmas trees for one to four players. Every seat has its own tree in a cosy living
+room at night, its elf at its foot holding up the next ornament. Move the gold hook along the top of the tree and drop
+the ornament: it falls down its column to the lowest free branch. Three of a kind in a row along a branch or down a
+column pop in a burst of glitter, the ornaments above drop into the gaps, and a line that drop makes pops too: a chain.
+Every pop lights your tree a branch further, from the star down, each branch's string of bulbs swelling in and a gold
+bead garland drawn along it. Light the whole tree first to win the night; three nights a game, stars for every tree each
+night and an award for everyone at the end.
+
+Six ornaments, each its own shape as well as its own colour: a red ball, a gold bell, a blue drop, a green pine cone, a
+purple star, and a silver snowflake that counts as any of them. Night one has four kinds, nights two and three all
+five and more lights to win.
+
+Kind to young players: nothing is ever lost (a full tree lets its bottom branch drop into the presents), the column
+your hook is over shows where the ornament will land, and when you wait a moment a gold arrow points at a good place
+to drop. Computer kids (Gentle, Normal, Speedy) play the trees nobody holds. For grown-ups: swap the held ornament for
+the elf's, set up chains for extra lights, and race the Speedy kids.
+
+| Pad | |
+|---|---|
+| Stick or d-pad | Move the hook |
+| South (or down) | Drop the ornament |
+| West | Swap it for the one the elf holds |
+| Start | Pause |
+
+![One person and a computer kid: the elf holds up the next ornament](docs/screenshots/ornaments-2.jpg)
+![The end of a night: every tree lit and dressed in gold garlands](docs/screenshots/ornaments-3.jpg)
+
+Tests: `node tests/ornaments-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file ornaments-gates.json`
+(whole games of computer kids on two and four trees on every host, an idle seat, a newcomer from cues alone, the pop and
+the lights as a burst of frames, flashes, grounding of every hook and prop, text contrast, no "no program" banner on any
+preset, nothing built on the GPU in play). Models: `node games/ornaments/tools/models/make-models.mjs`; sounds and
+music: `node games/ornaments/tools/make-audio.mjs`; launcher art: `games/ornaments/tools/make-art.sh`.
+
+Codename `ornaments` (`games/ornaments`); credits in [games/ornaments/CREDITS](games/ornaments/CREDITS).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Each game's `CREDITS` lists the licences of its assets.

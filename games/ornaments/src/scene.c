@@ -64,7 +64,7 @@ static struct {
   bool cam_on, warm;
   float lift; /* the grounding control */
   cw_node rail_node;
-  t3_instanced_mesh *hooks, *rails;
+  t3_instanced_mesh *hooks, *rails, *carrier;
   flash_meter fm_lights, fm_glitter, fm_star;
 } V;
 
@@ -177,8 +177,8 @@ static t3_geometry *geo_of(t3_object *o) {
 #define RX 9.0f    /* the side walls */
 #define RZ0 -1.9f  /* the back wall */
 #define RZ1 14.0f
-#define CEIL 5.6f
-#define GARL_Y 4.25f /* the garland along the back wall, over the windows */
+#define CEIL 4.7f
+#define GARL_Y 4.05f /* the garland along the back wall, over the windows */
 
 /* a C9 bulb, 4.5 cm tall, standing on its base */
 static t3_geometry *bulb_geometry(float s) {
@@ -201,13 +201,13 @@ static void room(cw_node parent) {
     {
       float u1 = 2 * RX / BAY;
       float p[4][3] = { { -RX, 0, RZ0 }, { -RX, CEIL, RZ0 }, { RX, CEIL, RZ0 }, { RX, 0, RZ0 } };
-      float uv[4][2] = { { 0, 0 }, { 0, CEIL / 3.4f }, { u1, CEIL / 3.4f }, { u1, 0 } };
+      float uv[4][2] = { { 0, 0 }, { 0, 1 }, { u1, 1 }, { u1, 0 } }; /* one bay up the whole wall: the wainscot only at its foot */
       gb_quad_facing(&w, p, uv, mx, my, mz);
     }
     for (int s = -1; s <= 1; s += 2) {
       float x = (float)s * RX, u1 = (RZ1 - RZ0) / BAY;
       float p[4][3] = { { x, 0, RZ0 }, { x, CEIL, RZ0 }, { x, CEIL, RZ1 }, { x, 0, RZ1 } };
-      float uv[4][2] = { { 0, 0 }, { 0, CEIL / 3.4f }, { u1, CEIL / 3.4f }, { u1, 0 } };
+      float uv[4][2] = { { 0, 0 }, { 0, 1 }, { u1, 1 }, { u1, 0 } }; /* one bay up the whole wall: the wainscot only at its foot */
       gb_quad_facing(&w, p, uv, mx, my, mz);
     }
     piece(parent, "Walls", gb_geometry(&w), wm, false, true);
@@ -244,7 +244,7 @@ static void room(cw_node parent) {
     t3_material *snow = t3_mesh_physical_material_new(0xffffff);
     snow->color = srgb(0xf7f9ff), snow->roughness = 0.9f, snow->sheen = 1, snow->sheen_color = (t3_color){ 0.8f, 0.85f, 1 };
     gb gl = { 0 }, fr = { 0 }, sn = { 0 };
-    const float wy = 2.35f, hw = 0.62f, hh = 0.95f, z = RZ0 + 0.01f;
+    const float wy = 2.52f, hw = 0.62f, hh = 0.9f, z = RZ0 + 0.01f;
     for (float xc = -7.2f; xc <= 7.3f; xc += 2.4f) {
       float q[4][3] = { { xc - hw, wy - hh, z }, { xc - hw, wy + hh, z }, { xc + hw, wy + hh, z }, { xc + hw, wy - hh, z } };
       float quv[4][2] = { { 0, 0 }, { 0, 1 }, { 1, 1 }, { 1, 0 } };
@@ -302,7 +302,7 @@ static void room(cw_node parent) {
 }
 
 /* ── the trees ─────────────────────────────────────────────────────── */
-static t3_material *needles_m, *trunk_m, *stand_m, *band_m, *skirt_m, *trim_m, *bead_m, *bow_m;
+static t3_material *needles_m, *tufts_m, *trunk_m, *stand_m, *band_m, *skirt_m, *trim_m, *bead_m, *bow_m;
 static t3_geometry *bead_g, *bow_g;
 
 static void build_tree(int i) {
@@ -311,7 +311,8 @@ static void build_tree(int i) {
   snprintf(nm, sizeof nm, "Tree%d", i);
   T->node = instance(V.root, nm, V.tree_res, v3(0, 0, 0), 0, 1);
   t3_object *o = cw_node3d_object(T->node);
-  set_mat(named(o, "Boughs"), needles_m), set_mat(named(o, "Trunk"), trunk_m);
+  set_mat(named(o, "Boughs"), needles_m), set_mat(named(o, "Needles"), tufts_m), set_mat(named(o, "Trunk"), trunk_m);
+  named(o, "Needles")->cast_shadow = false;
   set_mat(named(o, "Stand"), stand_m), set_mat(named(o, "StandBand"), band_m);
   T->star = named(o, "Star");
   T->star_m = glow(0xffb52a, 0.0f);
@@ -465,7 +466,6 @@ void scene_init(void) {
   V.level = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
   if (!cw_node_valid(V.level)) CW_FATAL("ornaments: main.cwscene has no Level");
   V.cam = cw_node_get(V.level, "Camera");
-  V.lift = env_int("ORN_LIFT", 0) ? 0.12f : 0;
   V.tree_res = cw_res_load("models/tree.glb", CW_RES_GLTF);
   V.orn_res = cw_res_load("models/ornaments.glb", CW_RES_GLTF);
   V.presents_res = cw_res_load("models/presents.glb", CW_RES_GLTF);
@@ -479,16 +479,20 @@ void scene_init(void) {
   room(V.root);
   /* the tree's materials, shared by every tree */
   needles_m = t3_mesh_physical_material_new(0xffffff);
-  needles_m->color = srgb(0x2c7a3a), needles_m->roughness = 0.84f, needles_m->vertex_colors = true;
+  needles_m->color = srgb(0x1f5e2c), needles_m->roughness = 0.84f, needles_m->vertex_colors = true;
   needles_m->sheen = 0.5f, needles_m->sheen_color = (t3_color){ 0.3f, 0.6f, 0.35f }, needles_m->sheen_roughness = 0.5f;
+  /* the needles themselves (tools/models/make-models.mjs's tufts): matte, their tips lighter (vertex colours) */
+  tufts_m = t3_mesh_standard_material_new(0xffffff);
+  tufts_m->color = srgb(0x4a9a52), tufts_m->roughness = 0.75f, tufts_m->vertex_colors = true;
   trunk_m = t3_mesh_standard_material_new(0xffffff);
   trunk_m->color = srgb(0x6b4226), trunk_m->roughness = 0.9f;
   stand_m = paper(0xc8202a);
   band_m = gold();
   skirt_m = felt(0xb3141e);
   trim_m = felt(0xf4f1ea);
-  bead_m = gold();
-  bead_m->roughness = 0.18f;
+  bead_m = t3_mesh_standard_material_new(0xffffff);
+  bead_m->color = srgb(0xffd56a), bead_m->metalness = 0.55f, bead_m->roughness = 0.2f;
+  bead_m->emissive = srgb(0x7a5210), bead_m->emissive_intensity = 0.5f;
   bead_g = t3_sphere_geometry_new(0.0115f, 10, 8);
   bow_m = felt(0xb0101c);
   {
@@ -548,12 +552,21 @@ void scene_init(void) {
       }
     }
     gb_tube(&h, (const float (*)[3])pts, 14, 0.0035f, 6);
-    gb_ellipsoid(&h, 0, 0.025f, 0, 0.022f, 0.016f, 0.022f, 12); /* the trolley wheel's cover */
     V.hooks = imesh(V.root, "Hooks", gb_geometry(&h), gold(), ORN_SEATS, true);
+    /* the little star that carries it, glowing gold */
+    gb st = { 0 };
+    float sp[10][2];
+    for (int k = 0; k < 10; k++) {
+      float a = 1.5707963f + (float)k * 0.6283185f, r = k % 2 ? 0.034f : 0.08f;
+      sp[k][0] = cosf(a) * r, sp[k][1] = sinf(a) * r;
+    }
+    gb_prism(&st, (const float (*)[2])sp, 10, -0.012f, 0.012f);
+    /* (the prism stands along y: turned to face the room where it is drawn) */
+    V.carrier = imesh(V.root, "Carriers", gb_geometry(&st), glow(0xffc23a, 3.0f), ORN_SEATS, false);
   }
   /* the guide down the hook's column, the ring where it will land, the hint's arrow */
   {
-    t3_geometry *dg = t3_sphere_geometry_new(0.011f, 8, 6);
+    t3_geometry *dg = t3_sphere_geometry_new(0.017f, 10, 8);
     V.dot_m = t3_mesh_basic_material_new(0xffffff);
     V.dots = imesh(V.root, "GuideDots", dg, V.dot_m, ORN_SEATS * DOTS_PER, false);
     t3_release(dg);
@@ -602,6 +615,10 @@ void scene_init(void) {
 static float tree_x[ORN_SEATS];
 void scene_layout(int trees) {
   V.trees = trees;
+  { /* the grounding control (the test switches arrive with frame 2, after scene_init) */
+    float lift = env_int("ORN_LIFT", 0) ? 0.12f : 0;
+    if (lift != V.lift) V.lift = lift, check_hooks();
+  }
   float sp = trees <= 2 ? 2.6f : 2.4f;
   for (int i = 0; i < ORN_SEATS; i++) {
     tree_vis *T = &V.T[i];
@@ -618,13 +635,18 @@ void scene_layout(int trees) {
   float fov = 34.0f * 3.14159265f / 180.0f;
   cw_vec2 cv = cw_r2d_canvas_size();
   float aspect = cv.y > 0 ? cv.x / cv.y : 16.0f / 9.0f;
-  float w = (float)trees * sp + (trees == 1 ? 2.6f : 0.25f), h = 4.6f;
+  float w = (float)trees * sp + (trees == 1 ? 2.6f : 0.25f), h = 4.4f;
   float th = tanf(fov * 0.5f);
   float d = fmaxf(h * 0.5f / th, w * 0.5f / (th * aspect));
-  float cy = 1.95f + (d * th - h * 0.5f) * 0.0f;
+  float cy = 2.0f;
   cw_node3d_set_position(V.cam, v3(0, cy + 0.25f, d + 0.9f));
   cw_node3d_look_at(V.cam, v3(0, cy, 0.9f), v3(0, 1, 0));
   cw_node_set(V.cam, "fov", cw_val_float(34.0f));
+  if (V.cam_on) { /* the art shots' camera stays through a new layout */
+    cw_node3d_set_position(V.cam, v3(V.cam_v[0], V.cam_v[1], V.cam_v[2]));
+    cw_node3d_look_at(V.cam, v3(V.cam_v[3], V.cam_v[4], V.cam_v[5]), v3(0, 1, 0));
+    cw_node_set(V.cam, "fov", cw_val_float(V.cam_v[6]));
+  }
   elves_set_raise(V.lift > 0 ? 0.1f : 0);
 }
 
@@ -645,6 +667,8 @@ static void kick(tree_vis *T, int r, int c, float v) {
 }
 
 static const uint32_t KIND_RGB[7] = { 0xffffff, 0xff2a2a, 0xffc23a, 0x3a7aff, 0x40d860, 0xc060ff, 0xe8f4ff };
+static uint32_t g_rng = 0x2545f491u;
+static float frand(void) { g_rng ^= g_rng << 13, g_rng ^= g_rng >> 17, g_rng ^= g_rng << 5; return (float)(g_rng & 0xffffff) / 16777215.0f; } /* the same on every host */
 static void burst(t3_vec3 at, int kind, int n, float speed) {
   g_bursts++;
   {
@@ -654,17 +678,17 @@ static void burst(t3_vec3 at, int kind, int n, float speed) {
   }
   for (int k = 0; k < n; k++) {
     if (V.gn >= GLITTER_MAX) break;
-    float a = (float)rand() / (float)RAND_MAX * 6.2831853f, b = (float)rand() / (float)RAND_MAX * 2 - 1, s = speed * (0.4f + 0.6f * (float)rand() / (float)RAND_MAX);
+    float a = frand() * 6.2831853f, b = frand() * 2 - 1, s = speed * (0.4f + 0.6f * frand());
     float cb = sqrtf(1 - b * b);
     int idx = V.gn++;
     V.G[idx].p = at;
     V.G[idx].v = v3(cosf(a) * cb * s, b * s + 0.9f, sinf(a) * cb * s * 0.6f + 0.4f);
     t3_color c = srgb((k % 3) ? KIND_RGB[kind] : 0xffe08a);
-    float br = 3.0f + 3.0f * (float)rand() / (float)RAND_MAX;
+    float br = 3.0f + 3.0f * frand();
     V.G[idx].c = (t3_color){ c.r * br, c.g * br, c.b * br };
-    V.G[idx].max = V.G[idx].life = 0.8f + 0.7f * (float)rand() / (float)RAND_MAX;
-    V.G[idx].size = 0.7f + 0.9f * (float)rand() / (float)RAND_MAX;
-    V.G[idx].spin = ((float)rand() / (float)RAND_MAX - 0.5f) * 12;
+    V.G[idx].max = V.G[idx].life = 0.8f + 0.7f * frand();
+    V.G[idx].size = 1.0f + 1.3f * frand();
+    V.G[idx].spin = (frand() - 0.5f) * 12;
   }
 }
 
@@ -786,7 +810,7 @@ void scene_tick(const orn_night *n) {
         if (age == 9) {
           float x, y, z;
           slot_pos(i, s->r, s->c, &x, &y, &z);
-          burst(v3(x, y, z + 0.05f), s->kind, 34, 1.5f);
+          burst(v3(x, y, z + 0.05f), s->kind, 56, 1.9f);
         }
         if (age > 9) s->state = S_FREE;
       } else if (s->state == S_DUMP && T->clk - s->t0 > 50) s->state = S_FREE;
@@ -877,7 +901,10 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
     T->held_sw = clampf(T->held_sw + T->held_swv * dt, -0.7f, 0.7f);
     t3_vec3 hk = v3(T->x + T->hook_x, RAIL_Y, TL_FRONT_Z);
     if (!t->done) {
-      im_set(V.hooks, nhooks++, hk, t3_quat_from_axis_angle(v3(0, 1, 0), 0), v3(1.6f, 1.6f, 1.6f));
+      float bob = 0.02f * sinf(V.t * 2.6f + (float)i);
+      hk.y += bob;
+      im_set(V.carrier, nhooks, v3(hk.x, hk.y + 0.1f, hk.z), t3_quat_multiply(t3_quat_from_axis_angle(v3(0, 0, 1), 0.3f * sinf(V.t * 1.7f + (float)i)), t3_quat_from_axis_angle(v3(1, 0, 0), 1.5707963f)), v3(1, 1, 1));
+      im_set(V.hooks, nhooks++, hk, t3_quat_from_axis_angle(v3(0, 1, 0), 0), v3(1.4f, 1.4f, 1.4f));
       /* the held one: tossed up from the elf's hands (or swapped with the next one), then on the hook */
       float tu = clampf((float)T->toss_t / 15.0f, 0, 1), su = clampf((float)T->swap_t / 14.0f, 0, 1);
       t3_vec3 hands = elves_hands(i);
@@ -896,7 +923,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
       /* the guide down the column to where it will land, in the held ornament's colour; the ring there */
       int lr = orn_landing(t, t->col);
       t3_color kc = srgb(KIND_RGB[t->held]);
-      if (lr >= 0 && t->busy == 0 && u >= 1) {
+      if (lr >= 0 && t->busy == 0 && u >= 1 && !t->cpu && GS.ph == PH_NIGHT) { /* (a person's tree only: the computer kids' guides would be noise) */
         float sx, sy, sz;
         slot_pos(i, lr, t->col, &sx, &sy, &sz);
         float top = RAIL_Y - 0.3f;
@@ -926,8 +953,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
         }
       }
     }
-    /* the rail: a ribbon across the top of the tree */
-    im_set(V.rails, nrails++, v3(T->x, RAIL_Y + 0.03f, TL_FRONT_Z), t3_quat_from_axis_angle(v3(0, 0, 1), 1.5707963f), v3(1, 1.95f, 1));
+
     /* the lights: each stage swells in over half a second as it lights (the star first), then breathes slowly */
     int lit = t->done ? ORN_STAGES : T->stages;
     if (V.warm) lit = ORN_STAGES;
@@ -944,7 +970,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
       float sk = T->stage_k[st];
       t3_color c = BC[k % 5];
       float breathe = 1 + 0.18f * sinf(V.t * (0.8f + 0.13f * (float)(k % 7)) + (float)k * 1.3f);
-      float b = 0.01f + sk * (2.4f + 0.9f * T->done_k) * breathe;
+      float b = 0.09f + sk * (2.4f + 0.9f * T->done_k) * breathe; /* (unlit: coloured glass in the dark) */
       t3_instanced_mesh_set_color_at(T->bulbs, k, (t3_color){ c.r * b + 0.012f, c.g * b + 0.012f, c.b * b + 0.014f });
     }
     if (T->bulbs->instance_color) T->bulbs->instance_color->version++;
@@ -967,7 +993,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
   }
   flash_feed(&V.fm_star, star_sum); /* (once a frame: the brightest star) */
   flash_feed(&V.fm_lights, lights_sum / (float)(V.trees > 0 ? V.trees : 1));
-  im_done(V.hooks, nhooks), im_done(V.rails, nrails), im_done(V.dots, ndots), im_done(V.rings, nrings), im_done(V.arrows, narrows);
+  im_done(V.hooks, nhooks), im_done(V.carrier, nhooks), im_done(V.rails, nrails), im_done(V.dots, ndots), im_done(V.rings, nrings), im_done(V.arrows, narrows);
   for (int k = 1; k <= 6; k++) im_done(V.body[k], nb[k]), im_done(V.cap[k], nc[k]);
   im_done(V.thread, nth);
   /* glitter: falls slowly, drifts, twinkles out */
@@ -1020,6 +1046,7 @@ void scene_warm(bool on) {
   t3_vec3 p = v3(V.T[0].x, 2.0f, 1.2f);
   im_set(V.thread, 0, p, q0, v3(1, 0.05f, 1)), im_done(V.thread, 1);
   im_set(V.hooks, 0, p, q0, v3(1, 1, 1)), im_done(V.hooks, 1);
+  im_set(V.carrier, 0, p, q0, v3(1, 1, 1)), im_done(V.carrier, 1);
   im_set(V.rails, 0, p, t3_quat_from_axis_angle(v3(0, 0, 1), 1.5707963f), v3(1, 1.9f, 1)), im_done(V.rails, 1);
   im_set(V.dots, 0, p, q0, v3(1, 1, 1)), t3_instanced_mesh_set_color_at(V.dots, 0, (t3_color){ 1, 1, 1 }), im_done(V.dots, 1);
   im_set(V.rings, 0, p, q0, v3(1, 1, 1)), t3_instanced_mesh_set_color_at(V.rings, 0, (t3_color){ 1, 1, 1 }), im_done(V.rings, 1);
@@ -1047,9 +1074,5 @@ cw_rect scene_tree_rect(int tree) {
 void scene_cam_override(bool on, const float *v) {
   V.cam_on = on;
   if (on && v) memcpy(V.cam_v, v, sizeof(float) * 7);
-  if (on) {
-    cw_node3d_set_position(V.cam, v3(V.cam_v[0], V.cam_v[1], V.cam_v[2]));
-    cw_node3d_look_at(V.cam, v3(V.cam_v[3], V.cam_v[4], V.cam_v[5]), v3(0, 1, 0));
-    cw_node_set(V.cam, "fov", cw_val_float(V.cam_v[6]));
-  } else scene_layout(V.trees);
+  scene_layout(V.trees);
 }

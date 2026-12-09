@@ -15,6 +15,7 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gradient } from './sdf.mjs';
 import { sphere, ellipsoid, roundCone, roundBox, torusY, capsule, smin, smax, noise3, mesh, rebase, simplify, clamp, smooth } from './sdf.mjs';
 import { Glb } from './glb.mjs';
 
@@ -96,6 +97,55 @@ const starTop = (p) => {
   const rad = 9 + 15 * Math.pow(spike, 1.6);
   return smax(r - rad, Math.abs(z) - 5.5 * (1 - (r / 24) * 0.7), 2);
 };
+
+// the needle tufts (cm): points over every tier's surface, each a fan of thin needles
+function needleTufts() {
+  const rnd = (() => { let q = 99; return () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }; })();
+  const pos = [], nrm = [], col = [], idx = [];
+  const needle = (base, dir, len, w, tint) => {
+    // a three-sided tapered needle: three base corners round the axis and its tip
+    const up = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    let ax = [dir[1] * up[2] - dir[2] * up[1], dir[2] * up[0] - dir[0] * up[2], dir[0] * up[1] - dir[1] * up[0]];
+    const al = Math.hypot(...ax); ax = ax.map((v) => v / al);
+    const bx = [dir[1] * ax[2] - dir[2] * ax[1], dir[2] * ax[0] - dir[0] * ax[2], dir[0] * ax[1] - dir[1] * ax[0]];
+    const v0 = pos.length / 3;
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * TAU, c = Math.cos(a), sn = Math.sin(a);
+      const o = [ax[0] * c + bx[0] * sn, ax[1] * c + bx[1] * sn, ax[2] * c + bx[2] * sn];
+      pos.push(base[0] + o[0] * w, base[1] + o[1] * w, base[2] + o[2] * w);
+      nrm.push(o[0] * 0.8 + dir[0] * 0.2, o[1] * 0.8 + dir[1] * 0.2 + 0.25, o[2] * 0.8 + dir[2] * 0.2);
+      col.push(0.32 * tint, 0.5 * tint, 0.36 * tint);
+    }
+    pos.push(base[0] + dir[0] * len, base[1] + dir[1] * len, base[2] + dir[2] * len);
+    nrm.push(dir[0] * 0.5, dir[1] * 0.5 + 0.6, dir[2] * 0.5);
+    col.push(0.5 * tint + 0.04, 0.88 * tint + 0.06, 0.42 * tint);
+    for (let k = 0; k < 3; k++) idx.push(v0 + k, v0 + ((k + 1) % 3), v0 + 3);
+  };
+  for (const T of TIERS) {
+    const H = 44 + T.R * 0.12;
+    for (let y = T.rim - 4; y < T.rim + H * 0.8; y += 5.5) {
+      const n = Math.round((TAU * T.R) / 5.5);
+      for (let i = 0; i < n; i++) {
+        const a = (i + rnd()) / n * TAU, dx = Math.cos(a), dz = Math.sin(a), yy = y + rnd() * 4;
+        let rr = 190;
+        while (rr > 0 && boughs([dx * rr, yy, dz * rr]) > 0) rr -= 0.5;
+        if (rr <= 6) continue;
+        const p = [dx * rr, yy, dz * rr];
+        const nn = gradient(boughs, p, 0.5);
+        if (nn[1] < -0.6) continue; // under a skirt: unseen
+        const tint = 0.55 + 0.45 * rnd() * (0.6 + 0.4 * clamp((rr - T.R * 0.55) / (T.R * 0.45), 0, 1));
+        const nk = 5 + Math.floor(rnd() * 3);
+        for (let k = 0; k < nk; k++) {
+          // out along the surface's normal and the bough's run (outward and a little down), spread in a fan
+          let d = [nn[0] * 0.55 + dx * 0.5 + (rnd() - 0.5) * 0.7, nn[1] * 0.35 - 0.3 + (rnd() - 0.5) * 0.5, nn[2] * 0.55 + dz * 0.5 + (rnd() - 0.5) * 0.7];
+          const l = Math.hypot(...d); d = d.map((v) => v / l);
+          needle([p[0] - nn[0] * 1.2, p[1] - nn[1] * 1.2, p[2] - nn[2] * 1.2], d, 5 + rnd() * 4, 0.32, tint);
+        }
+      }
+    }
+  }
+  return { pos, nrm, col, idx };
+}
 
 // where the boughs' surface is in front of (x, y): marched in from the front
 function front(x, y) {
@@ -232,6 +282,13 @@ async function main() {
     await part(g, root, 'Trunk', trunk, [-20, 0, -20], [20, 240, 20], 1.5, wood, null, 0.3);
     await part(g, root, 'Stand', stand, [-56, -2, -56], [56, 50, 56], 1.5, red, null, 0.3);
     await part(g, root, 'StandBand', standBand, [-56, 14, -56], [56, 34, 56], 1.0, gold, null, 0.2);
+    {
+      // the needles: tufts of thin tapered needles all over the boughs, fanning out and down from the surface, dark at
+      // their bases and fresh green at their tips, so the tree reads as a fir close up (one mesh, vertex coloured)
+      const m = needleTufts();
+      console.log(`  Needles: ${m.idx.length / 3} triangles`);
+      g.node({ name: 'Needles', mesh: g.mesh('Needles', rebase(m, [0, 0, 0], S), needles) }, root);
+    }
     await part(g, root, 'Star', starTop, [-28, 322, -6], [28, 378, 14], 0.6, gold, null, 0.15);
     g.write(join(OUT, 'tree.glb'));
     // where things hang, on the boughs as sculpted: each ornament in front of the boughs behind it, its thread from
@@ -242,8 +299,13 @@ async function main() {
         if (!valid(r, c)) { slots.push([0, 0, 0]); hooks.push([0, 0, 0]); continue; }
         const x = colX(c), y = rowY(r);
         const zb = Math.max(front(x, y - 10), front(x, y), front(x, y + 8), front(x - 9, y), front(x + 9, y));
+        if (zb < -40) throw new Error(`no boughs behind the ornament at branch ${r} column ${c}`);
         slots.push([x, y, zb + 12]);
-        hooks.push([x, y + HANG - 3, front(x, y + HANG - 3) - 0.5]);
+        // the thread's top: the underside of the rim over it, or the highest bough under the rim at this column
+        let hy = y + HANG - 3, hz = front(x, hy);
+        while (hz < -40 && hy > y + 4) hy -= 1, hz = front(x, hy);
+        if (hz < -40) throw new Error(`no bough over the hook at branch ${r} column ${c}`);
+        hooks.push([x, hy, hz - 0.5]);
       }
     // the lights: a string along every tier's rim, a bulb every 15 cm of it, sagging a little between its hooks
     const bulbs = [];

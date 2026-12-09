@@ -43,7 +43,7 @@ void hud_toast(int tree, const char *text, uint32_t color) {
 static char aud[AUD_BYTES], aud_next[AUD_BYTES];
 static int aud_len, aud_on = -1, aud_n;
 static void aud_begin(void) {
-  if (aud_on < 0) { aud_on = env_int("ORN_CONTRAST_AUDIT", 0) ? 1 : 0; if (aud_on) cw_debug_bytes("orn.contrast", aud, AUD_BYTES); }
+  if (aud_on < 0 && cw_frame_index() >= 3) { aud_on = env_int("ORN_CONTRAST_AUDIT", 0) ? 1 : 0; if (aud_on) cw_debug_bytes("orn.contrast", aud, AUD_BYTES); }
   if (aud_on <= 0) return;
   aud_len = snprintf(aud_next, AUD_BYTES, "{\"texts\":["), aud_n = 0;
 }
@@ -68,13 +68,13 @@ static float sm(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 
 /* text with a thick dark outline and a soft shadow: reads over the room's lights from across a room */
 static void textf(cw_font f, const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
   static int plain = -1; /* ORN_TEXT_PLAIN=1: no outline and no shadow (the contrast gate's control) */
-  if (plain < 0) plain = env_int("ORN_TEXT_PLAIN", 0);
-  cw_text_style st = { .size = size, .color = c, .outline_width = plain ? 0 : size * 0.14f, .outline_color = { 0.12f, 0.03f, 0.06f, plain ? 0 : 0.96f * c.a * c.a } };
+  if (plain < 0 && cw_frame_index() >= 3) plain = env_int("ORN_TEXT_PLAIN", 0);
+  cw_text_style st = { .size = size, .color = c, .outline_width = plain > 0 ? 0 : size * 0.14f, .outline_color = { 0.12f, 0.03f, 0.06f, plain > 0 ? 0 : 0.96f * c.a * c.a } };
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float ox = al == CW_ALIGN_CENTER ? -m.width * 0.5f : al == CW_ALIGN_RIGHT ? -m.width : 0;
   cw_text_style sh = st;
   sh.color = (cw_color){ 0.08f, 0.02f, 0.04f, 0.45f * c.a * c.a * c.a }, sh.outline_color = sh.color;
-  if (!plain) cw_r2d_text(f, s, cw_v2(x + ox + size * 0.05f, y + size * 0.08f), &sh);
+  if (plain <= 0) cw_r2d_text(f, s, cw_v2(x + ox + size * 0.05f, y + size * 0.08f), &sh);
   cw_r2d_text(f, s, cw_v2(x + ox, y), &st);
   aud_text(s, x + ox, y, m.width, size * 1.25f, c, st.outline_color, 0.14f, size);
 }
@@ -156,7 +156,9 @@ static float toast_draw(int i, float size) {
   cw_vec2 cv = cw_r2d_canvas_size();
   float colw = cv.x / (float)GS.trees, cx = colw * ((float)i + 0.5f);
   float s = size * (GS.trees > 2 ? 1.55f : 1.9f) * k;
-  textf(FT, t->text, cx, cv.y * 0.8f - s * 0.5f, s, hexc(t->color, 1), CW_ALIGN_CENTER);
+  /* under the bottom branch's ornaments, over the elf and the presents: never over the branches */
+  float by = scene_screen_of(i, ORN_ROWS - 1, 3).y + size * 2.4f;
+  textf(FT, t->text, cx, by, s, hexc(t->color, 1), CW_ALIGN_CENTER);
   return k;
 }
 
@@ -173,7 +175,7 @@ static void night_hud(float size) {
     if (t->done || N->state != NIGHT_PLAY) continue;
     float show = (GS.night == 0 && N->tick < 25 * 60) ? 1.0f : sm(((float)t->since_drop - 360.0f) / 30.0f);
     float colw = cv.x / (float)GS.trees, cx = colw * ((float)i + 0.5f), ps = GS.trees > 2 ? size * 0.78f : size * 0.95f;
-    prompt_pill(GS.trees > 2 ? "{move_left|move_right} move  {drop} drop\n{swap} swap" : "{move_left|move_right} move   {drop} drop   {swap} swap", i, cx, cv.y - ps * (GS.trees > 2 ? 3.2f : 2.0f), ps, show);
+    prompt_pill(GS.trees > 2 ? "{move_left|move_right} move  {drop} drop\n{swap} swap" : "{move_left|move_right} move   {drop} drop   {swap} swap", i, cx, cv.y - ps * (GS.trees > 2 ? 2.75f : 1.5f), ps, show);
   }
   /* the count in: the night's number, then 3, 2, 1, each swelling in and easing away */
   if (N->state == NIGHT_COUNT || (N->state == NIGHT_PLAY && N->tick < 50)) {

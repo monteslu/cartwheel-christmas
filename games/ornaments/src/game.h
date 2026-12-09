@@ -106,7 +106,7 @@ typedef struct {
   const char *name;
   float last;
   int dir, window[60], wi, flashes, peak, tick;
-  bool strobe;
+  bool strobe, env_read;
 } flash_meter;
 void flash_init(flash_meter *m, const char *name);
 float flash_feed(flash_meter *m, float v);

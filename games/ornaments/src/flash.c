@@ -16,7 +16,7 @@ void flash_init(flash_meter *m, const char *name) {
 
 /* returns the value to draw (the control's strobe when switched on) */
 float flash_feed(flash_meter *m, float v) {
-  if (m->tick == 0) { const char *s = cw_test_env("ORN_STROBE"); m->strobe = s && atoi(s) != 0; }
+  if (!m->env_read && cw_frame_index() >= 3) { const char *s = cw_test_env("ORN_STROBE"); m->strobe = s && atoi(s) != 0, m->env_read = true; } /* (the test switches arrive with frame 2) */
   if (m->strobe) m->tick++;
   if (m->strobe) v = ((m->tick / 4) % 2) ? 1.0f : 0.0f;
   float dv = v - m->last;
