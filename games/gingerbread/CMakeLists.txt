@@ -1,0 +1,40 @@
+# gingerbread: stack a gingerbread house from falling pieces before the pieces run out, for one to four bakers and the
+# computer elves (README.md).
+#   gingerbread         the game
+#   gingerbread_auto    computer elves in every seat, started from the test switches (cart-smoke, the gates)
+#   gingerbread_test    the rules tests, headless (native only; tests/gingerbread-rules.mjs runs it)
+set(GB_SIM src/sim.c)
+set(GB_SRC src/main.c src/world.c src/pieces.c src/elves.c src/view.c src/fx.c src/hud.c src/audio.c src/flash.c src/builds.c src/warm.c
+  src/geo.c src/tex.c ${GB_SIM})
+configure_file(project.cwproj ${CMAKE_CURRENT_SOURCE_DIR}/assets/project.cwproj COPYONLY)
+set(GB_PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/gingerbread.txt)
+set(GB_DESC "Catch falling gingerbread walls, roofs and candy and stack a house before the pieces run out. It wobbles: a crooked roof slides off, so ice it! Elf judges give stars for height, candy and style. One to four bakers, contest or together, with computer elves.")
+cw_add_app(gingerbread SOURCES ${GB_SRC} PROGRAMS ${GB_PROGRAMS} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Gingerbread Builders" DESCRIPTION "${GB_DESC}" AUTHOR "Luis Montes")
+cw_add_app(gingerbread_auto SOURCES ${GB_SRC} PROGRAMS ${GB_PROGRAMS} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt TITLE "Gingerbread Builders self-playing" DESCRIPTION "Gingerbread Builders played by the computer elves." AUTHOR "Luis Montes")
+target_compile_definitions(gingerbread_auto PRIVATE GINGERBREAD_AUTOPILOT=1)
+add_dependencies(gingerbread_auto_pack gingerbread_pack)
+# every program and pipeline the cart asks its host for is counted where the call is made (src/builds.c)
+function(gb_wrap_builds t)
+  if(CW_CART)
+    target_compile_definitions(${t} PRIVATE GB_WRAP_BUILDS=1)
+    target_link_options(${t} PRIVATE -Wl,--wrap=wgpuDeviceCreateShaderModule -Wl,--wrap=wgpuDeviceCreateRenderPipeline
+      -Wl,--wrap=wgpuDeviceCreateComputePipeline -Wl,--wrap=glLinkProgram)
+  endif()
+endfunction()
+# the program gate's control (tests/gingerbread-programs.mjs --control): the release game built from a program table with
+# a line taken out, which must show the missing program. Only when GB_PROGRAMS_CONTROL names that table.
+if(GB_PROGRAMS_CONTROL)
+  cw_add_app(gingerbread_progctl SOURCES ${GB_SRC} PROGRAMS ${GB_PROGRAMS_CONTROL} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt TITLE "Gingerbread Builders program control" DESCRIPTION "Gingerbread Builders with a program left out." AUTHOR "Luis Montes")
+  add_dependencies(gingerbread_progctl_pack gingerbread_pack)
+  target_compile_options(gingerbread_progctl PRIVATE -ffp-contract=off -Wall)
+  gb_wrap_builds(gingerbread_progctl)
+endif()
+foreach(t gingerbread gingerbread_auto)
+  target_compile_options(${t} PRIVATE -ffp-contract=off -Wall)
+  gb_wrap_builds(${t})
+endforeach()
+if(NOT CW_CART)
+  add_executable(gingerbread_test tools/sim_test.c ${GB_SIM})
+  target_compile_options(gingerbread_test PRIVATE -ffp-contract=off -Wall)
+  target_link_libraries(gingerbread_test PRIVATE cartwheel m)
+endif()

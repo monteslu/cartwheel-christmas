@@ -2,6 +2,18 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.16.0
+
+- **Gingerbread Builders** (new): build a gingerbread house in a cosy kitchen at night. Walls, floors, roofs, bricks,
+  gumdrops, peppermints, candy canes and icing bags drop one at a time; steer, turn and drop each one onto your cake
+  board, and everything that lands is real physics: a tall tower sways and a crooked roof slides off and crumbles.
+  Ice the house to set it. Elf judges hold up cards with stars for height, candy and style after each of three rounds,
+  and everyone gets an award on the cake podium. One to four players on one screen: Contest (a board each, computer
+  elves on the empty boards) or Together (one wide board for everyone). A see-through piece and a gold twinkle show
+  newcomers where to build. Gates: whole computer-played games on one and four players, Together, an idle seat, a
+  newcomer from on-screen cues, the wobble moment, flashes, contrast, grounding, programs on every preset and nothing
+  built on the GPU in play, GL and WebGPU.
+
 ## 0.15.0
 
 - **Tinsel Tracks** (new): a toy train track builder for one to four players. Lay track one piece at a time ahead of a

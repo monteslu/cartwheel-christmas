@@ -1,0 +1,14 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Four elf bakers stacking gingerbread houses on the kitchen counter, pieces dropping from above" },
+    { "path": "shot-2.jpg", "label": "One baker and three computer elves: the see-through piece shows where it lands, a gold twinkle a good spot" },
+    { "path": "shot-3.jpg", "label": "The elf judges hold up their cards: stars for height, candy and style" },
+    { "path": "shot-4.jpg", "label": "Together: everyone builds one big house on the wide board" },
+    { "path": "shot-5.jpg", "label": "The cake podium at the end, an award for every baker" }
+  ]
+}

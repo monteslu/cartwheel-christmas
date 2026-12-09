@@ -1,0 +1,50 @@
+[scene format=1]
+
+; gingerbread's scene: the camera, the kitchen's light and the post chain. The kitchen itself (the counter, the walls,
+; the window, the shelves, the cake boards and the mixer), the pieces and the elves are built in code (src/world.c,
+; src/pieces.c, src/elves.c) under Level.
+[node name="Level" type="Node3D"]
+
+[node name="Camera" parent="." type="Camera3D"]
+current = true
+position = vec3(0, 4.5, 15)
+fov = 40
+near = 0.2
+far = 120
+
+; the lamp over the counter: warm, from above and in front, a little to the left; its shadows ground every piece
+[node name="Key" parent="." type="DirectionalLight3D"]
+position = vec3(-4, 14, 10)
+rotation = vec3(-1.22, -0.28, 0)
+color = color(1.0, 0.86, 0.7, 1)
+energy = 3.2
+shadow = true
+shadow_size = 4096
+shadow_cascades = 2
+shadow_distance = 40
+shadow_bias = -0.0003
+shadow_normal_bias = 0.03
+cascade_fade = true
+
+[node name="Env" parent="." type="WorldEnvironment"]
+background = color(0.05, 0.035, 0.03, 1)
+ambient_color = color(1.0, 0.85, 0.7, 1)
+ambient_energy = 0.35
+sky_color = color(0.75, 0.8, 1.0, 1)
+ground_color = color(0.55, 0.32, 0.18, 1)
+hemi_energy = 0.55
+
+[node name="Post" parent="." type="PostProcess"]
+msaa = 4
+tonemap = AGX
+exposure = 1.15
+bloom = true
+bloom_intensity = 0.08
+bloom_threshold = 1.4
+bloom_knee = 0.5
+ssao = true
+ssao_radius = 0.5
+ssao_intensity = 0.9
+vignette = true
+vignette_intensity = 0.25
+vignette_smoothness = 0.6

@@ -1,0 +1,31 @@
+gingerbread (Gingerbread Builders)
+
+Code, the kitchen, the gingerbread pieces, the candy, the cake boards, the stand mixer, the podium, every texture
+(painted in code at start up: src/tex.c) and every sound and piece of music: made by this game's own code and tools
+(games/gingerbread/tools/), MIT like the rest of this repository. The physics of the houses is Box2D v3 (MIT,
+Erin Catto, https://github.com/erincatto/box2d), as built into cartwheel-engine.
+
+Mesh builder (src/geo.c), the noise, the wood, the snowflake and the snowy view out of the window (src/tex.c): from
+this repository's elfbowl game (same author, MIT).
+
+Elves (assets/models/elf.glb): sculpted in code by games/elfbowl/tools/elf/make-elf.mjs in this repository (same
+author, MIT). The Christmas tree, the garland, the wreath and the presents (assets/models/tree.glb, garland.glb,
+wreath.glb, presents.glb): made by games/elfbowl/tools/elf/make-props.mjs in this repository (same author, MIT).
+
+Music: our own arrangements, composed note by note in tools/make-audio.mjs and synthesised there, of three tunes in
+the public domain:
+  Up on the Housetop (Benjamin R. Hanby, 1864), public domain: the music of play.
+  Deck the Halls (a traditional Welsh air, "Nos Galan"), public domain: the title's music.
+  Jingle Bells (James Lord Pierpont, 1857), public domain: the results' music.
+Synthesis and sequencing: tools/audio/audiolib.mjs and musiclib.mjs, from the cartwheel-examples racer game (MIT,
+same author), as copied into this repository's sledrace game.
+
+Fonts (assets/fonts/):
+  Titan One (Regular): the numbers, the round and the words that pop up.
+    Copyright (c) 2011, Rodrigo Fuenzalida, with Reserved Font Name Titan.
+    SIL Open Font License 1.1 (assets/fonts/TitanOne-OFL.txt).
+  Fredoka (Bold): the HUD, the prompts and the cards.
+    Copyright 2016 The Fredoka Project Authors.
+    SIL Open Font License 1.1 (assets/fonts/Fredoka-OFL.txt).
+
+Button prompts: cartwheel-engine's own.
