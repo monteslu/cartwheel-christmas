@@ -2,6 +2,17 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.17.0
+
+- On cartwheel-engine 0.123.0 (from 0.117.6). Every game's program table is regenerated for the engine's new
+  shaders (Starlight Sleigh's gains the shadowless clustered-light twins its lamps switch to).
+- **Graphics start where the host asks**: a web player that prefers Medium (play.wasmcart.org) opens every game at
+  Medium on a first run instead of High; a player's saved choice still wins.
+- **Every game starts on Auto graphics**: Snowpal Scramble and Jingle Pins now start on Auto, as Sled Dash and
+  Starlight Sleigh do, and step down during play on a machine that cannot keep up.
+- **Sled Dash** no longer forces Auto back to High after loading or on a first run; it keeps the start the engine
+  chose (High, or the host's preset). A save left on a low step by an older version still goes back to that start once.
+
 ## 0.16.0
 
 - **Gingerbread Builders** (new): build a gingerbread house in a cosy kitchen at night. Walls, floors, roofs, bricks,

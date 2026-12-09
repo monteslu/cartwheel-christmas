@@ -804,10 +804,11 @@ static void init(void *u) {
                       .title_items = { TITLE_ITEMS[0], TITLE_ITEMS[1] }, .draw_page = draw_page, .menu_update = menu_update,
                       .font = G.font, .accent = (cw_color){ 0.98f, 0.80f, 0.30f, 1 } };
   for (int s = 0; s < 4; s++) d.seat_names[s] = seat_name(s), d.seat_colors[s] = seat_color(s);
+  /* graphics start on Auto (at the host's preferred preset's rung, else High's); a saved choice wins */
+  cw_quality_auto(true, 0);
   cw_shell_init(&d);
   UI_UP = cw_action_find("ui_up"), UI_DOWN = cw_action_find("ui_down"), UI_LEFT = cw_action_find("ui_left"), UI_RIGHT = cw_action_find("ui_right");
   UI_OK = cw_action_find("ui_accept"), UI_BACK = cw_action_find("ui_back");
-  cw_quality_full_resolution(true);
   bw_sound_init();
   hud_init(G.font);
   bw_sim_build(&G.sim, false);

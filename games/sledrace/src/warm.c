@@ -213,9 +213,10 @@ void warm_finish(void) {
       }
       if (RUNG[r].caps) cw_quality_scope_pop();
     }
-    /* the settings as they were: the player's saved choice, or the game's own start (Auto from the top) */
+    /* the settings as they were: the player's saved choice, or the preset (or Auto's rung) they were on, which is
+     * the engine's start (High, or the host's preferred preset) until Auto steps */
     if (saved) cw_quality_restore(saved);
-    else cw_quality_set(cw_quality_is_auto() ? CW_QUALITY_HIGH : q0, false);
+    else cw_quality_set(q0, false);
     view_setup(1);
     world_lod_shadows(0);
     for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
