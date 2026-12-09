@@ -29,7 +29,7 @@ static cw_action a_left, a_right, a_drop, a_turn_l, a_turn_r, a_ice, a_accept, a
 static int32_t d_phase, d_state, d_round, d_games_done, d_rounds_done, d_players, d_mode, d_t, d_judge, d_ticks, d_boards, d_seats;
 static int32_t d_stars[SEATS], d_round_stars[SEATS], d_placed[SEATS], d_lost[SEATS], d_candy[SEATS], d_left[SEATS], d_icing[SEATS], d_human[SEATS];
 static int32_t d_board_lost[BOARDS], d_events, d_newcomer_ok, d_newcomer_stars, d_idle_ok, d_mixer, d_pick, d_award[SEATS], d_lift;
-static float d_height[SEATS], d_time_left, d_best_height;
+static float d_height[SEATS], d_time_left, d_best_height, d_px;
 static uint32_t d_hash;
 float g_cue_x[SEATS], g_cue_turn[SEATS];
 int g_help;
@@ -408,6 +408,8 @@ static void publish(void) {
   d_pick = GS.pick;
   d_best_height = 0;
   for (int b = 0; b < BOARDS; b++) d_board_lost[b] = b < g->boards ? g->b[b].lost : 0;
+  /* the first seat's piece coming down: where it is across its board (99: none) */
+  d_px = g->seats && g->s[0].piece >= 0 ? g->b[g->s[0].board].p[g->s[0].piece].x : 99;
   for (int s = 0; s < SEATS; s++) {
     bool on = s < g->seats;
     const sim_board *bd = on ? &g->b[g->s[s].board] : NULL;
@@ -619,6 +621,7 @@ static void init(void *user) {
   cw_debug_u32("gb.hash", &d_hash);
   cw_debug_f32("gb.time_left", &d_time_left);
   cw_debug_f32("gb.best_height", &d_best_height);
+  cw_debug_f32("gb.px", &d_px);
   cw_debug_field("gb.stars", d_stars, CW_DBG_I32, SEATS);
   cw_debug_field("gb.round_stars", d_round_stars, CW_DBG_I32, SEATS);
   cw_debug_field("gb.placed", d_placed, CW_DBG_I32, SEATS);

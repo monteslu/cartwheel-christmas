@@ -48,16 +48,16 @@ static int candy_of(uint32_t r, int round) {
   return k < 2 ? PK_GUMDROP : k < 4 ? PK_CANE : PK_MINT;
 }
 int sim_order(uint32_t seed, int round, int i) {
+  /* a storey and its candy at a time: two walls, a slab, candy; again; then a brick or a piping bag (a ceiling and the
+   * roof end every tray: spawn) */
   uint32_t r = mix32(seed * 2654435761u ^ (uint32_t)round * 40503u ^ (uint32_t)i * 2246822519u);
-  int cycle = i / 8, pos = i % 8;
+  int cycle = i / 10, pos = i % 10;
   switch (pos) {
-    case 0: case 1: return PK_WALL;
-    case 2: return PK_SLAB;
-    case 3: return candy_of(r, round);
-    case 4: return r % 2 ? PK_BRICK : candy_of(r >> 9, round);
-    case 5: return candy_of(r >> 3, round);
-    case 6: return cycle % 2 == 1 ? PK_BRICK : PK_SLAB; /* (a ceiling and the roof come last: spawn) */
-    default: return cycle % 3 == 1 ? PK_ICING : candy_of(r >> 6, round);
+    case 0: case 1: case 5: case 6: return PK_WALL;
+    case 2: case 7: return PK_SLAB;
+    case 3: case 8: return candy_of(r, round);
+    case 4: return candy_of(r >> 5, round);
+    default: return cycle % 2 == 0 ? PK_ICING : PK_BRICK;
   }
 }
 
@@ -597,6 +597,16 @@ void sim_tick(sim_game *g, const sim_input in_people[SEATS]) {
       while (d < -3.1415927f) d += 6.2831853f;
       p->a += d;
       p->age += dt;
+      /* a piece just set down settles into its dab of icing: for its first second a small tilt is eased upright
+       * (a torque toward the nearest quarter turn, never more than a little), so a house goes up square; a crooked
+       * landing is beyond it and still slides */
+      if (p->state == P_LIVE && p->age < 1.0f && (p->kind == PK_WALL || p->kind == PK_SLAB || p->kind == PK_BRICK)) {
+        float q = (float)(int)lroundf(p->a / 1.5707964f) * 1.5707964f, d = q - p->a;
+        if (fabsf(d) < 0.22f) {
+          float I = b2Body_GetRotationalInertia(p->body), w = b2Body_GetAngularVelocity(p->body);
+          b2Body_ApplyTorque(p->body, I * (60.0f * d - 10.0f * w), true);
+        }
+      }
       if (p->state == P_LIVE) {
         b2AABB bb = b2Body_ComputeBounds(p->body);
         b2Vec2 v = b2Body_GetLinearVelocity(p->body);
@@ -772,27 +782,81 @@ static int add_cand(cand *c, int n, int cap, float x, int t, float s) {
 }
 /* where a house builder would put this piece: walls in pairs at the ends of a wide flat, a slab across two walls of
  * the same height, a roof on the widest top, bricks and candy on flats */
+/* the wall slots of a board: 1.8 m apart (a slab's reach), centred, a wall's thickness and a bit in from its ends */
+static int wall_slots(const sim_board *bd, float *xs) {
+  int n = (int)floorf((2 * bd->half_w - 0.8f) / 1.8f) + 1;
+  for (int k = 0; k < n; k++) xs[k] = ((float)k - (float)(n - 1) * 0.5f) * 1.8f;
+  return n;
+}
+/* the top of the house over x (the highest profile across a wall's foot), and how flat it is there */
+static float top_at(const sim_board *bd, float x, float half, float *spread) {
+  float hi = -9, lo = 9;
+  for (float u = x - half; u <= x + half + 1e-4f; u += 0.04f) {
+    float v = prof_at(bd, u);
+    hi = fmaxf(hi, v), lo = fminf(lo, v);
+  }
+  *spread = hi - lo;
+  return hi;
+}
+/* walls and slabs go by the slots: walls in pairs a slab's reach apart, storey over storey; a slab across two walls of
+ * one height */
+static int blueprint_storey(const sim_board *bd, int kind, cand *c, int n, int cap) {
+  float xs[8], sp;
+  int ns = wall_slots(bd, xs);
+  if (kind == PK_WALL) {
+    for (int k = 0; k < ns; k++) {
+      float y = top_at(bd, xs[k], 0.14f, &sp), sp2;
+      if (sp > 0.05f) continue;
+      top_at(bd, xs[k], 0.2f, &sp2);
+      if (sp2 > 0.06f) continue; /* (a wall wants a floor round its foot, not a peak) */
+      float s = 10 + y;
+      for (int d = -1; d <= 1; d += 2) {
+        int m = k + d;
+        if (m < 0 || m >= ns) continue;
+        float ty = top_at(bd, xs[m], 0.14f, &sp);
+        if (fabsf(ty - (y + 1.24f)) < 0.1f) s += 5;   /* its pair stands there */
+        else if (ty < y - 0.1f) s -= 3;              /* a storey under it is not finished */
+      }
+      n = add_cand(c, n, cap, xs[k], 0, s);
+    }
+    for (int k = 0; k + 1 < ns; k++) {
+      float m = (xs[k] + xs[k + 1]) * 0.5f, y = top_at(bd, m, 0.14f, &sp);
+      if (sp < 0.05f) n = add_cand(c, n, cap, m, 0, 6 + y); /* an inner wall under the middle of the slab to come */
+    }
+  } else if (kind == PK_SLAB) {
+    for (int k = 0; k + 1 < ns; k++) {
+      float sa, sb, sm;
+      float ta = top_at(bd, xs[k], 0.12f, &sa), tb = top_at(bd, xs[k + 1], 0.12f, &sb), tm = top_at(bd, (xs[k] + xs[k + 1]) * 0.5f, 0.1f, &sm);
+      if (fabsf(ta - tb) < 0.07f && ta > tm + 0.3f) n = add_cand(c, n, cap, (xs[k] + xs[k + 1]) * 0.5f, 0, 16 + ta);
+    }
+  }
+  return n;
+}
 static int blueprint(const sim_board *bd, int kind, cand *c, int cap) {
   plat P[32];
-  int np = platforms(bd, P, 32), n = 0;
+  int np = platforms(bd, P, 32), n = blueprint_storey(bd, kind, c, 0, cap);
   for (int i = 0; i < np; i++) {
     const plat *p = &P[i];
     float w = p->x1 - p->x0, mid = (p->x0 + p->x1) * 0.5f;
     switch (kind) {
       case PK_WALL:
-      case PK_BRICK: {
+      {
         float hw = kind == PK_WALL ? 0.15f : 0.3f, k = kind == PK_WALL ? 1.0f : 0.6f;
         if (w >= 1.7f) {
           /* a wall already standing just past one end: the other end makes the pair */
           bool left = prof_at(bd, p->x0 - 0.1f) > p->y + 0.5f, right = prof_at(bd, p->x1 + 0.1f) > p->y + 0.5f;
-          float base = (kind == PK_WALL ? 10 : 7) + p->y * k + (w > 2.0f ? 1 : 0);
+          float base = 3 + p->y * k + (w > 2.0f ? 1 : 0); /* (the slots come first: blueprint_storey) */
           float off = fminf(w * 0.5f - hw - 0.17f, 0.9f); /* within a slab's reach of the other */
           n = add_cand(c, n, cap, mid - off, 0, base + (right && !left ? 4 : 0) - (left ? 3 : 0));
           n = add_cand(c, n, cap, mid + off, 0, base + (left && !right ? 4 : 0) - (right ? 3 : 0));
-        } else if (kind == PK_WALL && w >= 1.15f) n = add_cand(c, n, cap, mid, 1, 4 + p->y);
+        } else if (w >= 1.15f) n = add_cand(c, n, cap, mid, 1, 0.5f + p->y);
         else if (w >= 2 * hw + 0.12f) n = add_cand(c, n, cap, mid, 0, (kind == PK_WALL ? 1.5f : 4.0f) + p->y * k);
         break;
       }
+      case PK_BRICK:
+        /* a chimney or a block: in the middle of a flat, between the walls, never where a wall should stand */
+        if (w >= 0.75f) n = add_cand(c, n, cap, mid, 0, 5 + p->y * 0.6f + (w < 1.7f ? 1 : 0));
+        break;
       case PK_SLAB:
         for (int j = i + 1; j < np; j++) {
           const plat *q = &P[j];
@@ -811,8 +875,17 @@ static int blueprint(const sim_board *bd, int kind, cand *c, int cap) {
       case PK_GUMDROP:
       case PK_MINT:
       case PK_CANE:
-        if (w >= 1.7f) n = add_cand(c, n, cap, mid + (kind == PK_CANE ? 0 : 0.25f * (float)((i % 3) - 1)), kind == PK_CANE ? 1 : 0, 5 + p->y * 0.5f);
-        else if (w >= 0.5f) n = add_cand(c, n, cap, mid, kind == PK_CANE ? 1 : 0, 4 + p->y * 0.5f);
+        /* on a flat, clear of the wall slots (where the next storey's walls go) */
+        {
+          float xs[8];
+          int ns = wall_slots(bd, xs);
+          for (float x = p->x0 + 0.24f; x <= p->x1 - 0.24f + 1e-4f; x += 0.05f) {
+            float near = 9;
+            for (int k = 0; k < ns; k++) near = fminf(near, fabsf(x - xs[k]));
+            if (near < 0.55f) continue; /* (a candy's reach and a wall's half) */
+            n = add_cand(c, n, cap, x, kind == PK_CANE ? 1 : 0, 5 + p->y * 0.5f - fabsf(fabsf(x) - 0.3f) * 0.5f); /* (two side by side on a floor) */
+          }
+        }
         break;
       case PK_ICING: n = add_cand(c, n, cap, mid, 0, p->y); break;
     }
@@ -873,7 +946,7 @@ static void cpu_plan(sim_game *g, int s) {
   sim_piece *p = &bd->p[st->piece];
   static const float ERR[3] = { 0.22f, 0.08f, 0.03f };
   int lv = st->level < 0 ? 0 : st->level > 2 ? 2 : st->level;
-  enum { CAP = 48 };
+  enum { CAP = 128 };
   cand c[CAP];
   int nc = blueprint(bd, p->kind, c, CAP);
   float y;
