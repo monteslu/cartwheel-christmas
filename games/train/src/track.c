@@ -444,7 +444,7 @@ void track_tick(const sim_game *G, float dt) {
             bool face = nc < 0 || nc >= G->L.w || G->L.t[r][nc].terrain != T_MOUNT;
             if (!face) continue;
             if (t->mask && !portal_o[r][c][e]) {
-              float x = p.x + (e ? 1 : -1) * (TILE * 0.5f - 0.15f);
+              float x = p.x + (e ? 1 : -1) * (TILE * 0.5f + 0.3f); /* (its face just outside the mountain, the rock rising behind it) */
               portal_o[r][c][e] = place(portal_res, x, -0.02f, p.z, e ? 1.5708f : -1.5708f);
             }
             if (!t->mask && portal_o[r][c][e]) t3_object_remove(cw_node3d_object(track_n), portal_o[r][c][e]), portal_o[r][c][e] = NULL;

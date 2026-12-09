@@ -12,6 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { call, gpusArg, openCart, ROOT } from './lib/romdev.mjs';
+import { readImage } from '../deps/cartwheel-engine/tools/lib/png.mjs';
 
 if (!process.env.CW_GPU_SUITE_INNER) {
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'train-core', process.execPath, ...process.argv.slice(1)],
@@ -23,13 +24,16 @@ const MOMENTS = [
   { name: 'bridge', level: 1, bit: 4 },
   { name: 'tunnel', level: 2, bit: 8 },
   { name: 'couple', level: 3, bit: 2, also: 'train.switches' },
-  { name: 'arrive', level: 3, bit: 16 },
+  { name: 'arrive', level: 3, bit: 16, burst: [0, 30, 60, 100, 150, 200] },
 ];
-/* the mean absolute difference of two PNGs, 0..255 (ImageMagick) */
+/* the mean absolute difference of two frames, 0..255 a channel */
 function diff(a, b) {
-  const r = spawnSync('compare', ['-metric', 'MAE', a, b, 'null:'], { encoding: 'utf8' });
-  const m = /\(([\d.e-]+)\)/.exec(r.stderr || '');
-  return m ? +m[1] * 255 : 0;
+  const x = readImage(a), y = readImage(b);
+  if (x.w !== y.w || x.h !== y.h) throw new Error(`${a} and ${b} differ in size`);
+  const n = Math.min(x.rgba.length, y.rgba.length);
+  let s = 0;
+  for (let i = 0; i < n; i++) s += Math.abs(x.rgba[i] - y.rgba[i]);
+  return s / n;
 }
 let failed = 0;
 for (const gpu of gpusArg(process.argv)) {
@@ -43,8 +47,9 @@ for (const gpu of gpusArg(process.argv)) {
         script: `(f) => ({ ports: [{}], stop: (f['train.events'] & ${m.bit}) !== 0 })` }, h.session, { timeoutMs: 900000 });
       const ev = pol.fields['train.events'];
       if (!(ev & m.bit)) { failed++; console.log(`FAIL train core ${gpu} ${m.name}: never happened in ${pol.framesRun} frames (events ${ev})`); continue; }
-      const looks = [0, 6, 12, 20, 30, 45].map((f, k) => ({ frame: f, shot: join(out, `${m.name}-${k}.png`) }));
-      const s = await call('input', { op: 'sequence', steps: [{ input: { ports: [{}] }, frames: 46 }], looks, fields: ['train.switches'] }, h.session);
+      const burst = m.burst || [0, 6, 12, 20, 30, 45];
+      const looks = burst.map((f, k) => ({ frame: f, shot: join(out, `${m.name}-${k}.png`) }));
+      const s = await call('input', { op: 'sequence', steps: [{ input: { ports: [{}] }, frames: burst[burst.length - 1] + 1 }], looks, fields: ['train.switches'] }, h.session);
       const shots = s.lookResults.map((l) => l.shots[0].path);
       const moved = diff(shots[0], shots[shots.length - 1]);
       const ok = moved > 0.4 && (!m.also || s.fields[m.also] > 0);
