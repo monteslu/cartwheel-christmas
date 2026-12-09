@@ -1,0 +1,43 @@
+train (Tinsel Tracks)
+
+Code, maps, track, the engine and its tender, the toy wagons, the caboose, the stations, the North Pole station, the
+bridge, the tunnel portal, the switch stand, the crates, the buffer stop, the rocks and every sound: made by this game's
+own code and tools (games/train/tools/), MIT like the rest of this repository. The models are built by
+tools/blender/train.py in Blender (GPL-3.0-or-later, https://www.blender.org, used as a tool only: none of its code is
+in the game; the script and its output are MIT). Its modelling helpers come from this repository's sledrace game
+(games/sledrace/tools/blender/props.py, MIT, same author).
+
+Music: three public-domain Christmas tunes in our own arrangements, composed and synthesised by tools/make-audio.mjs:
+  "Jingle Bells" (James Lord Pierpont, 1857): public domain.
+  "We Wish You a Merry Christmas" (traditional English carol): public domain.
+  "Deck the Halls" (traditional Welsh melody, "Nos Galan"): public domain.
+No recording or arrangement by anyone else is used. Music and sound synthesis: tools/audio/audiolib.mjs and
+musiclib.mjs, from the cartwheel-examples racer game (MIT, same author), as this repository's sledrace carries them.
+
+From this repository's sledrace game (MIT, same author), with its credits:
+  The kids Pip, Juno, Theo and Mira (assets/models/kids/): sculpted in code by sledrace's tools/chars/make-kids.mjs with
+  the signed distance modeller of this repository's elfbowl game (MIT, same author); its glTF writer and texture
+  helpers come from the even-more-cartwheel-examples skate game (MIT, same author). Meshes simplified with
+  meshoptimizer's simplifier (MIT, copyright 2016-2026 Arseny Kapoulkine, https://github.com/zeux/meshoptimizer, as
+  shipped with three.js), which ran only when the models were made.
+  The cabin, gingerbread house, snowman, lantern, presents, candy cane and fence (assets/models/props/): built by
+  sledrace's tools (Blender, used as a tool only; MIT).
+  The sparkle surface (shaders/sparkle.mjs): sledrace's (MIT).
+
+Fir trees (assets/models/trees/fir.glb, assets/models/props/fir_lo.glb): generated with EZ-Tree by Daniel Greenheck
+(MIT, program output), with CC0 textures from ambientCG (Bark004) and Poly Haven (Fir Tree 01 twigs), as prepared for
+the cartwheel-examples racer game. Licence and attribution: assets/models/trees/licenses/fir.txt.
+
+Snow textures (assets/textures/snow_*): ambientCG Snow010A, Snow008A, Snow006 and Poly Haven
+snow_02, CC0 1.0 (https://docs.ambientcg.com/license/, https://polyhaven.com/license), as graded for the
+cartwheel-examples racer game.
+
+Fonts (assets/fonts/):
+  Titan One (Regular): the track count, the countdown, the words that pop up.
+    Copyright (c) 2011, Rodrigo Fuenzalida, with Reserved Font Name Titan.
+    SIL Open Font License 1.1 (assets/fonts/TitanOne-OFL.txt).
+  Fredoka (Bold): the HUD, prompts and menus.
+    Copyright 2016 The Fredoka Project Authors.
+    SIL Open Font License 1.1 (assets/fonts/Fredoka-OFL.txt).
+
+Button prompts: cartwheel-engine's own.

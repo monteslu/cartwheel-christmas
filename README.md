@@ -143,6 +143,46 @@ the v0.6.0 cart, every text at 4.5:1 against what it sits on, and no "no program
 player's whole path).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
+### Tinsel Tracks (`train`)
+
+![Tinsel Tracks: the little steam engine and its toy wagons crossing the river on a trestle bridge](docs/screenshots/train.jpg)
+
+Lay the track ahead of a little Christmas steam engine and get it to the station, one piece at a time, before it runs
+out of rails. Six stops on the way to the North Pole (Snowy Meadow, Frozen River, Mountain Pass, Switch Yard, Forest
+Village, North Pole), from a blue morning to a rosy dusk: go round the firs, cottages and snowmen, build a trestle
+bridge over the river, dig a tunnel through the mountain, throw a switch to take the loop past a station, and pick up
+the toy wagons waiting there (presents, a teddy bear, a rocking horse, a Christmas tree, candy), each one hopping onto
+the train in a shower of glitter. The engine chuffs along on its own at a gentle pace, slows to a stop where the
+track ends and toots for more, and goes on as soon as a piece joins on.
+
+- One to four players together on one screen, each a kid who runs to their tile carrying a crate of track over their
+  head; computer kids (Gentle, Busy or Off) fill the empty seats. A Gentle helper only lends a hand when the train is
+  about to stop, so the way is the children's.
+- The piece in your hands turns to join the track next to it; the gold tile always shows where the track can go next
+  and the piece that fits, so a newcomer can follow it alone. Crates of track along the way give three more pieces.
+- Three stars a stop: the station, every toy wagon, and on time (the train hardly waited). The stops unlock one by one
+  on the map, and the stars you won are kept.
+- Music: Jingle Bells, We Wish You a Merry Christmas and Deck the Halls (public domain) in our own arrangements.
+
+| Pad | |
+|---|---|
+| Stick or d-pad | Walk to a tile |
+| South | Lay a piece (or throw the switch you stand on) |
+| West | Turn the piece |
+| East | Take a piece back |
+| North (hold) | Whistle: the train hurries |
+| Shoulders | Jump to the end of the track |
+| Start | Pause |
+
+![The Switch Yard: the switch thrown, the train taking the loop past the station](docs/screenshots/train-2.jpg)
+
+Tests: `node tests/train-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file train-gates.json`
+(computer-played rounds on one stop and all six, a newcomer from the gold tile alone, an idle seat, the core moments as
+frame bursts, grounding, flashes, contrast, no "no program" banner on any preset, nothing built in play).
+Models: `games/train/tools/make-models.sh` (Blender, headless); music: `node games/train/tools/make-audio.mjs`;
+launcher art: `games/train/tools/make-art.sh`. Codename `train` (`games/train`); credits in
+[games/train/CREDITS](games/train/CREDITS).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Each game's `CREDITS` lists the licences of its assets.
