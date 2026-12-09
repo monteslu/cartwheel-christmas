@@ -489,14 +489,6 @@ static void init(void *user) {
   d.title_items[0] = titles[0], d.title_items[1] = titles[1];
   for (int s = 0; s < SEATS; s++) d.seat_names[s] = KIDS[s].name, d.seat_colors[s] = cw_hex((KIDS[s].color << 8) | 0xff);
   cw_shell_init(&d);
-  {
-    save_data *sv = cw_shell_game_save();
-    if (sv && !sv->tuned && !cw_is_deterministic_run()) {
-      if (cw_quality_is_auto()) cw_quality_set(CW_QUALITY_HIGH, false);
-      sv->tuned = 1;
-      cw_shell_save_commit();
-    }
-  }
   a_accept = cw_action_find("ui_accept");
   a_ui_left = cw_action_find("ui_left"), a_ui_right = cw_action_find("ui_right");
   world_init();

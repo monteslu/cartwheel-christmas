@@ -142,6 +142,7 @@ void warm_finish(void) {
     t3_vec3 cam_p = cw_node3d_global_position(cam);
     uint32_t saved = cw_quality_saved();
     cw_quality q0 = cw_quality_get();
+    bool was_auto = cw_quality_is_auto();
     static const struct { cw_quality q; int8_t cap[CW_GFX_ENGINE_COUNT]; bool caps, shadows; } RUNG[] = {
       { CW_QUALITY_HIGH, { 0 }, false, true },
       { CW_QUALITY_HIGH, { -1, -1, CW_GFX_SHADOWS_MEDIUM, -1, -1, -1 }, true, false },
@@ -175,7 +176,8 @@ void warm_finish(void) {
       if (RUNG[r].caps) cw_quality_scope_pop();
     }
     if (saved) cw_quality_restore(saved);
-    else cw_quality_set(cw_quality_is_auto() ? CW_QUALITY_HIGH : q0, false);
+    else if (was_auto) cw_quality_auto(true, 0); /* (Auto as the game started it: never a rung of ours) */
+    else cw_quality_set(q0, false);
     for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
     free(items);
     items = NULL, n_items = cap_items = 0;

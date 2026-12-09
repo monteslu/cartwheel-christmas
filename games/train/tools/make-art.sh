@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tinsel Tracks' launcher art (games/train/art/) and the README screenshots, all from the game's own frames through
 # romdev (scripts/romdev-shot.mjs: the release cart's _auto build as a player's host runs it): play frames with the HUD
-# at 1920x1080, and clean key frames (TRAIN_NO_HUD=1, a staged camera from the game's `cam` request) at 3840x2160,
+# at 1920x1080, and clean key frames (TRAIN_NO_HUD=1, a staged camera from the game's `cam` request) at 2880x1620,
 # cropped and composed with ImageMagick. The logo is the title set in Titan One, cream with a red rim.
 #   games/train/tools/make-art.sh [--compose-only]   (--compose-only: the frames already in out/train-art)
 set -euo pipefail
@@ -24,9 +24,9 @@ if [ "${1:-}" != --compose-only ]; then
   shot "${F4:-2200}" play-4.png 1920x1080 TRAIN_PLAYERS=4 TRAIN_LEVEL=5 TRAIN_SEED=6
   shot "${F5:-4300}" play-5.png 1920x1080 TRAIN_PLAYERS=4 TRAIN_LEVEL=0 TRAIN_SEED=3
   # key frames, no HUD: the engine close from in front and beside (the cover and the icon), the train over the river
-  shot "${K0:-1300}" key-0.png 3840x2160 TRAIN_PLAYERS=4 TRAIN_LEVEL=1 TRAIN_SEED=4 TRAIN_NO_HUD=1 --cmd "${C0:-camtrain 7 2.2 3.5 0.5 1.3 32}"
-  shot "${K1:-1800}" key-1.png 3840x2160 TRAIN_PLAYERS=4 TRAIN_LEVEL=5 TRAIN_SEED=6 TRAIN_NO_HUD=1 --cmd "${C1:-camtrain 12 7 9 -4 1 40}"
-  shot "${K2:-1500}" key-2.png 3840x2160 TRAIN_PLAYERS=4 TRAIN_LEVEL=4 TRAIN_SEED=2 TRAIN_NO_HUD=1 --cmd "${C2:-camtrain 14 9 12 -6 1 40}"
+  shot "${K0:-1300}" key-0.png 2880x1620 TRAIN_PLAYERS=4 TRAIN_LEVEL=1 TRAIN_SEED=4 TRAIN_NO_HUD=1 --cmd "${C0:-camtrain 7 2.2 3.5 0.5 1.3 32}"
+  shot "${K1:-1800}" key-1.png 2880x1620 TRAIN_PLAYERS=4 TRAIN_LEVEL=5 TRAIN_SEED=6 TRAIN_NO_HUD=1 --cmd "${C1:-camtrain 12 7 9 -4 1 40}"
+  shot "${K2:-1500}" key-2.png 2880x1620 TRAIN_PLAYERS=4 TRAIN_LEVEL=4 TRAIN_SEED=2 TRAIN_NO_HUD=1 --cmd "${C2:-camtrain 14 9 12 -6 1 40}"
   shot "${K3:-1300}" key-3.png 1920x1080 TRAIN_PLAYERS=4 TRAIN_LEVEL=1 TRAIN_SEED=4 TRAIN_NO_HUD=1 --cmd "${C3:-camtrain 4.5 1.8 2.6 0.5 1.5 30}"
 fi
 convert -size 2800x900 xc:none -font "$FONT" -pointsize 400 -gravity center \
@@ -36,12 +36,12 @@ convert -size 2800x900 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -fill "#fff3dc" -stroke "#fff3dc" -strokewidth 8 -annotate 0x-8+0+0 "$TITLE" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3 4 5; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$((i + 1)).jpg"; done
-convert "$OUT/key-0.png" -gravity center -crop 1440x2160+0+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
+convert "$OUT/key-0.png" -gravity center -crop 1080x1620+0+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-2.png" -resize 1920x1080! -brightness-contrast -14x-4 -quality 88 "$ART/background.jpg"
 convert "$OUT/key-1.png" -resize 1920x1080! \( -size 1920x420 gradient:"rgba(10,20,60,0.7)"-"rgba(10,20,60,0)" \) -gravity north -composite \
   \( "$ART/logo.png" -resize 1100x \) -gravity north -geometry +0+40 -composite -quality 90 "$ART/title.jpg"
-convert "$OUT/key-3.png" -gravity center -crop 860x860+0+0 +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/key-3.png" -gravity center -crop 900x900+0+0 +repage -resize 512x512! "$ART/icon.png"
 convert "$OUT/play-1.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/train.jpg"
 convert "$OUT/play-3.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/train-2.jpg"
 cat > "$ART/art.json" <<'JSON'
