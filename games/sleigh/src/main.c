@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "cartwheel/audio.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/input.h"
@@ -312,11 +313,19 @@ static void title_world(void) {
   G.map_scroll = 12;
 }
 
-/* the scene's tree is there from the first tick, not in init: the world is made then */
+/* the town: made at the end of the warm-up (warmup), so the shader phase draws it; the first tick finds it made */
+static bool world_loaded; /* world_init has run (the warm-up runs it a frame before the rest) */
+static void load_world(void) {
+  if (world_loaded) return;
+  world_loaded = true;
+  CW_PROFILE_SCOPE("sleigh.world_init");
+  world_init();
+}
 static void ensure_world(void) {
   if (world_ready || !cw_scene_app_tree() || !cw_node3d_object(world_node("Level"))) return;
   world_ready = true;
-  world_init();
+  load_world();
+  CW_PROFILE_SCOPE("sleigh.title_world");
   title_world();
 
   world_view(&W, G.map_scroll);
@@ -1001,7 +1010,7 @@ static void init(void *user) {
   d.font = font;
   cw_shell_init(&d);
   a_accept = cw_action_find("ui_accept"), a_uileft = cw_action_find("ui_left"), a_uiright = cw_action_find("ui_right");
-  audio_init();
+  /* the sounds are made in the warm-up (warmup), under the loading screen */
   G.seed = 20261224u;
   cw_debug_i32("sl.state", &G.state);
   cw_debug_i32("sl.street", &W.street);
@@ -1067,10 +1076,33 @@ static void tick_hook(void *user, double dt) {
   fixed_update(user, dt);
 }
 
+/* The warm-up, under the loading screen: the songs and the effects, about 20 ms of them a frame (audio.c), then in a
+ * frame of its own each the town's models and the town behind the title, so the shader phase that follows draws it
+ * and its programs are made there, not in the first frame of the title. */
+static bool warmup(void *user) {
+  (void)user;
+  int done, total;
+  static bool sounds;
+  if (!sounds) {
+    sounds = audio_init_step(20, &done, &total);
+    cw_loading_set(done, total + 1, CW_LOAD_ASSETS);
+    return false;
+  }
+  static int step;
+  if (step++ == 0) {
+    load_world();
+    cw_loading_set(1, 2, CW_LOAD_MESHES);
+    return false;
+  }
+  ensure_world();
+  cw_loading_set(2, 2, CW_LOAD_MESHES);
+  return true;
+}
+
 cw_app_desc cw_main(int argc, char **argv) {
   (void)argc, (void)argv;
   cw_scene_register_builtin_types();
-  static cw_app_desc app = { .width = 1920, .height = 1080, .debug = true, .init = init, .fixed_update = tick_hook, .render = render };
+  static cw_app_desc app = { .width = 1920, .height = 1080, .debug = true, .init = init, .warmup = warmup, .fixed_update = tick_hook, .render = render };
   cw_project_apply_app(&app);
   app.save = cw_shell_save_region();
   app.save_size = cw_shell_save_region_size();

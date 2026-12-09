@@ -27,3 +27,27 @@ standard+fog+l0001+xcluster_csm
 standard+fog+l0001+xcluster_csm_plain
 standard+vcol+fog+l0001+xcluster_csm
 standard+vcol+fog+l0001+xcluster_csm_plain
+# closure (tools/programs.mjs): 23 state(s), the surveyed materials in the environments surveyed for their class
+depth+skin+xclusterns_csm
+depth+skin+xclusterns_csm_plain
+depth+skin+xclusterns_csm_skinshade
+depth+xclusterns_csm
+depth+xclusterns_csm_plain
+physical+vcol+fog+skin+l0001+xclusterns_csm
+physical+vcol+fog+skin+l0001+xclusterns_csm_plain
+physical+vcol+fog+skin+morph+morphn+cc+l0001+xclusterns_csm
+physical+vcol+fog+skin+morph+morphn+cc+l0001+xclusterns_csm_plain
+physical+vcol+fog+skin+morph+morphn+sheen+l0001+xclusterns_csm
+physical+vcol+fog+skin+morph+morphn+sheen+l0001+xclusterns_csm_plain
+physical+vcol+fog+skin+morph+morphn+sheen+l0001+xclusterns_csm_plain_skinshade
+physical+vcol+fog+skin+morph+morphn+sheen+l0001+xclusterns_csm_skinshade
+physical+vcol+fog+skin+sheen+l0001+xclusterns_csm
+physical+vcol+fog+skin+sheen+l0001+xclusterns_csm_plain
+physical+vcol+fog+skin+sheen+l0001+xclusterns_csm_plain_skinshade
+physical+vcol+fog+skin+sheen+l0001+xclusterns_csm_skinshade
+standard+fog+ds+l0001+xclusterns_csm
+standard+fog+ds+l0001+xclusterns_csm_plain
+standard+fog+l0001+xclusterns_csm
+standard+fog+l0001+xclusterns_csm_plain
+standard+vcol+fog+l0001+xclusterns_csm
+standard+vcol+fog+l0001+xclusterns_csm_plain

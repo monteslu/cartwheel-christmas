@@ -25,6 +25,7 @@
 
 #include "cartwheel/audio.h"
 #include "cartwheel/core.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/input.h"
 #include "cartwheel/pipeline.h"
@@ -43,6 +44,7 @@
 #include "game.h"
 #include "project.h"
 #include "sound.h"
+#include "tex.h"
 #include "view.h"
 
 #ifndef ELFBOWL_AUTOPILOT
@@ -771,23 +773,43 @@ static void draw_page(int index, cw_vec2 canvas, void *u) {
 
 /* ── start up ───────────────────────────────────────────────────────── */
 
+/* The warm-up, a step a frame under the loading screen. Its first call shares the frame of init: it only finds the
+ * scene's nodes. Then the HUD font's glyphs and the slowest textures (tex.c), about 20 ms of them a frame, in the order
+ * the alley used to make them in one go, and then the alley a part a frame (view_build_step, nine parts). The bar:
+ * the glyphs a tenth, the textures half, the parts the rest. */
 static bool warmup(void *u) {
   (void)u;
-  static int steps;
-  if (!G.built && steps == 0) {
+  enum { FIRST = 32, LAST = 126, PARTS = 9, BAR = 1000 };
+  static int phase, glyph = FIRST, parts;
+  int done = 0, total = 1;
+  switch (phase) {
+  case 0: {
     cw_node root = cw_tree_root(cw_scene_app_tree());
     G.camera = cw_node_get(root, "Main/Camera");
     if (!cw_node_valid(G.camera)) CW_FATAL("elfbowl: the scene has no Camera");
     view_init(cw_node_get(root, "Main"));
     view_camera(G.camera);
-    cw_font_preload_range(G.font, 32, 126);
+    phase = 1;
+    break;
   }
-  cw_loading_set(++steps, 9, CW_LOAD_TEXTURES);
-  if (view_build_step()) {
-    G.built = true;
-    return true;
+  case 1: {
+    uint64_t t0 = cw_profile_now_ns();
+    while (glyph <= LAST && (double)(cw_profile_now_ns() - t0) / 1e6 < 20) cw_font_preload_range(G.font, glyph, glyph), glyph++;
+    if (glyph > LAST) phase = 2;
+    break;
   }
-  return false;
+  case 2:
+    if (bw_tex_prebake_step(20, &done, &total)) phase = 3;
+    break;
+  default:
+    parts++;
+    if (view_build_step()) G.built = true;
+    break;
+  }
+  if (phase >= 3) done = total = 1;
+  int bar = BAR / 10 * (glyph - FIRST) / (LAST - FIRST + 1) + (phase >= 2 ? BAR / 2 * done / total : 0) + (BAR * 2 / 5) * parts / PARTS;
+  cw_loading_set(bar, BAR, CW_LOAD_TEXTURES);
+  return G.built;
 }
 
 static void init(void *u) {
@@ -804,10 +826,11 @@ static void init(void *u) {
                       .title_items = { TITLE_ITEMS[0], TITLE_ITEMS[1] }, .draw_page = draw_page, .menu_update = menu_update,
                       .font = G.font, .accent = (cw_color){ 0.98f, 0.80f, 0.30f, 1 } };
   for (int s = 0; s < 4; s++) d.seat_names[s] = seat_name(s), d.seat_colors[s] = seat_color(s);
+  /* graphics start on Auto (at the host's preferred preset's rung, else High's); a saved choice wins */
+  cw_quality_auto(true, 0);
   cw_shell_init(&d);
   UI_UP = cw_action_find("ui_up"), UI_DOWN = cw_action_find("ui_down"), UI_LEFT = cw_action_find("ui_left"), UI_RIGHT = cw_action_find("ui_right");
   UI_OK = cw_action_find("ui_accept"), UI_BACK = cw_action_find("ui_back");
-  cw_quality_full_resolution(true);
   bw_sound_init();
   hud_init(G.font);
   bw_sim_build(&G.sim, false);

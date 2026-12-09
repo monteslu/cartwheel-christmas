@@ -74,9 +74,17 @@ static void shadows(t3_object *o, bool cast) {
   for (int k = 0; k < o->child_count; k++) shadows(o->children[k], cast);
 }
 
-void racers_init(void) {
-  for (int k = 0; k < RACERS; k++) kid_res[k] = cw_res_load(KIDS[k].model, CW_RES_GLTF);
-  for (int s = 0; s < SLEDS; s++) sled_res[s] = cw_res_load(SLED_MODEL[s], CW_RES_GLTF);
+/* the kids' and the sleds' models, one a part, then the racers' nodes: RACERS_INIT_PARTS parts, in order */
+void racers_init_part(int part) {
+  CW_PROFILE_SCOPE("sled.racers_init");
+  if (part < RACERS) {
+    kid_res[part] = cw_res_load(KIDS[part].model, CW_RES_GLTF);
+    return;
+  }
+  if (part < RACERS + SLEDS) {
+    sled_res[part - RACERS] = cw_res_load(SLED_MODEL[part - RACERS], CW_RES_GLTF);
+    return;
+  }
   cw_node level = world_level();
   for (int i = 0; i < RACERS; i++) {
     racer_vis *v = &RV[i];

@@ -58,7 +58,8 @@ t3_material *models_ice_material(void);
 t3_material *models_ground_material(void);
 
 /* ── world.c ── */
-void world_init(cw_node root);
+/* the yard, a step a call (one a frame under the loading screen): true once it is built */
+bool world_init_step(cw_node root);
 void world_reset(const sim *s);
 void world_update(const sim *s, const sim *prev, float alpha, float dt);
 void world_events(const sim *s);

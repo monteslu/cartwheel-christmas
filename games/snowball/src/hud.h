@@ -26,7 +26,8 @@ typedef struct game_view {
 extern game_view G;
 
 void hud_init(void);
-void hud_warmup(void);
+enum { HUD_WARM_GLYPHS = 3 * 95 }; /* the glyphs hud_warmup_step bakes: three fonts of printable ASCII */
+bool hud_warmup_step(double budget_ms, int *done, int *total); /* about budget_ms of them a call: true once all are baked */
 void hud_debug_fields(void);
 cw_font hud_font_ui(void);
 void hud_reset(void);

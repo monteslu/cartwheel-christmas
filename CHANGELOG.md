@@ -2,6 +2,28 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.17.1
+
+- **Loading never looks stuck**: Sled Dash, Starlight Sleigh, Snowpal Scramble and Jingle Pins no longer hold the
+  loading screen still for up to two seconds while they set up. Their start-up work (Starlight Sleigh's songs, Jingle
+  Pins' painted textures, the fonts, the yards, hills and models, and Sled Dash's drawing of every graphics setting)
+  is cut into small steps, one a frame, so the bar keeps moving; a new hill picked in Sled Dash loads the same way.
+  Starlight Sleigh's town is now made under the loading screen, so its first title frame no longer pauses. The
+  games look and play exactly as before.
+
+## 0.17.0
+
+- On cartwheel-engine 0.123.0 (from 0.117.6). Every game's program table is regenerated for the engine's new
+  shaders (Starlight Sleigh's gains the shadowless clustered-light twins its lamps switch to).
+- **Graphics start where the host asks**: a web player that prefers Medium (play.wasmcart.org) opens every game at
+  Medium on a first run instead of High; a player's saved choice still wins.
+- **Every game starts on Auto graphics**: Snowpal Scramble and Jingle Pins now start on Auto, as Sled Dash and
+  Starlight Sleigh do, and step down during play on a machine that cannot keep up.
+- **Sled Dash** no longer forces Auto back to High after loading or on a first run; it keeps the start the engine
+  chose (High, or the host's preset). A save left on a low step by an older version still goes back to that start once.
+- **Tinsel Tracks** and **Gingerbread Builders** start their graphics on Auto at the host's preset (High without one)
+  after loading; they were left on Very Low, the last step their loading screen draws.
+
 ## 0.16.0
 
 - **Gingerbread Builders** (new): build a gingerbread house in a cosy kitchen at night. Walls, floors, roofs, bricks,

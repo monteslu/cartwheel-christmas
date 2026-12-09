@@ -24,7 +24,7 @@ const FRAMES = +opt('--frames', 60);
 const LOADING = { kitdemo: 150 }; // kitdemo_auto seats its CPUs from the title; the shell's start runs past frame 60 on a fast host
 const CARTS = resolve(opt('--carts', join(ROOT, 'build/cart-wgpu/carts')));
 const OUT = resolve(opt('--out', join(ROOT, 'out/cart-smoke')));
-const PLAYER = (process.env.WASMCART || 'npx --yes wasmcart@0.42.3').split(' ');
+const PLAYER = (process.env.WASMCART || 'npx --yes wasmcart@0.46.1').split(' ');
 // the game list (games.txt)
 const ALL = readFileSync(join(ROOT, 'games.txt'), 'utf8').split('\n').map((l) => l.trim().split(/\s+/)[0]).filter((l) => l && !l.startsWith('#'));
 const games = argv.filter((a, i) => !a.startsWith('--') && !VALUED.has(argv[i - 1]));
