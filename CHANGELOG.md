@@ -2,6 +2,16 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.11.0
+
+- **Sled Dash**: no more stutter in a race. Every shader and render pipeline the game can use (all three hills, every
+  graphics setting, one to four views) is built under the loading screen, and a hill change is built under a loading
+  screen too, so nothing is built during play. Those builds used to cost long frames that made Auto graphics step down,
+  on some machines all the way to Very Low; a save left on a low step by an older version goes back to the top step
+  once. The camera follows the rider through every jump, rising and turning with the flight, so the kid and sled stay
+  in view in single and split screen. New gates: nothing built after loading and no long frame in a played race, and
+  the rider kept in frame in every airborne frame.
+
 ## 0.10.0
 
 - **Jingle Pins**: a solid ball throws the elves about like cartoon pins: they fly up off the deck spinning end over
