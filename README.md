@@ -56,12 +56,16 @@ wears the gold star hat and hops along the back row while you aim: knock it down
 turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats; press throw while a computer bowls to
 hurry its ball along.
 
-- **Little ones**: bumpers (candy-cane rails rise out of the gutters) and an easy roll: aim, press, it rolls. On by
-  default.
-- **Grown-ups**: turn the bumpers off for the real game: step across the approach, draw the ball back for power, aim the
-  line and stop the curve meter to hook it into the pocket. A line of lights shows where the curve will take it, and
-  even the strongest curve from the middle reaches the elves. Real pin action, real scoring.
-- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go). At the
+- **The throw**: aim the line, then hold the throw button: a big power meter beside the ball fills from a soft blue to a
+  hot red and back down again. Let go and the ball rolls with the power it shows; let go in the gold band near the top
+  for the best ball. While it rolls, push left or right to put spin on it and hook it into the pocket: a swirl on the
+  ball and a trail of lights ahead of it show the spin and where it is going. There is only so much spin to give, so it
+  stays bowling.
+- **Little ones**: bumpers (candy-cane rails rise out of the gutters) and a firmer quick tap, so a tap of the button
+  always reaches the elves. On by default.
+- **Grown-ups**: turn the bumpers off for the real game: step across the approach, pick the power and steer the hook.
+  Real pin action, real scoring.
+- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go, hold a side of the screen to steer). At the
   end every bowler's whole card shows beside the elves cheering under the winner's ornament.
 
 ![A strike: the elves fly and the crowd cheers](docs/screenshots/elfbowl-2.jpg)

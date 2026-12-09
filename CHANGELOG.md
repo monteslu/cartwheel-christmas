@@ -2,6 +2,19 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.12.0
+
+- **Jingle Pins**: a power meter and spin you steer. Hold the throw button and a big meter beside the ball fills, from
+  a soft blue up to a hot red and back down again; let go and the ball rolls with the power it shows, and the meter
+  stays a moment to show it, with a cheer for a ball let go in the gold band near the top. A quick tap still rolls,
+  firmer with the bumpers up, so little ones always reach the elves. While the ball rolls, left and right put spin on
+  it and hook it across the lane, within a limit so it stays bowling; a swirl on the ball, a bent arrow and a trail of
+  lights ahead of it show the spin and where it is going. On a touch screen, pull back and let go, then hold a side of
+  the screen to steer. Computer bowlers hold and let go of the same meter and steer their balls by level. This replaces
+  the curve meter and drawing the ball back with down. New checks: the power let go at is the meter's and a strong
+  release is much faster than a weak one, the spin steers the ball across the lane, and the meter's text holds its
+  contrast.
+
 ## 0.11.1
 
 - **Sled Dash**: the words that pop up during a race (presents, candy gates, big air, tricks, the start) and the
