@@ -5,14 +5,16 @@
 //            The candy-cane rails must be up, the ball must bounce off them (bumper_hits) and never reach a gutter, and
 //            elves must fall. Control: the same bowler with the helper off (no bumpers; the throw button then locks a
 //            medium ball and stops the curve meter) must put balls in the gutter.
-//   full     the helper off: a step to the right with the right shoulder (-x: the camera is behind the bowler),
-//            the ball drawn back (down) for power, the line turned, the curve meter stopped off its straight middle.
-//            The ball must leave from the new stance with the power drawn and a curve, and knock elves down.
-//            Control: the helper on, where the meter never shows and the ball always rolls straight, must fail the curve.
-//   strong   the strongest curve from the middle: the helper off, no step, the line straight, full power, the meter
-//            stopped at its very end. The ball must stay on the boards and reach the elves (a grown-up's big curve is
-//            playable). Control: ELFBOWL_CURVE_FULL=1 (the meter's end as the whole hook, as the game first shipped)
-//            must take it past the elves (into the gutter, or along the edge of the deck taking a corner elf at most).
+//   full     the helper off: a step to the right with the right shoulder (-x: the camera is behind the bowler), the line
+//            turned, the throw button held about a second (the power meter fills) and let go. The ball must leave from
+//            the new stance with the power the meter showed and knock elves down.
+//   power    the helper off, straight from the middle: one ball let go after a few frames of holding (weak), one held
+//            until the meter is in its sweet band (strong). The strong ball must leave 40%+ faster, with the power the
+//            meter showed at the release and the sweet band cheered. Control: ELFBOWL_POWER_FIXED=1 (every ball at 0.7,
+//            whatever the meter showed) must fail.
+//   nudge    the same strong ball twice: once with right held while it rolls, once untouched. The nudged ball must
+//            reach the rack 60+ px off the other's line, on the right (-x), with spin wound; the untouched one rolls on
+//            its line. Control: ELFBOWL_NUDGE_OFF=1 (the spin wound and shown but never reaching the ball) must fail.
 //   hurry    Red (a person, the helper on) against a computer bowler for a short game. Red waits a few seconds on
 //            every ball: the star elf must hop along the back row (two or more of its elves, nothing else) while Red
 //            aims; and Red pressing throw on the computer's balls must play them out fast. Control: the same game
@@ -23,10 +25,9 @@
 import { call, openCart, gpusArg } from './lib/romdev.mjs';
 
 const FIELDS = ['game.state', 'game.up', 'game.ff_balls', 'elves.star', 'game.standing', 'game.throws', 'game.done', 'game.gutters', 'game.bumper_hits', 'game.bumpers_up', 'game.totals', 'game.balls',
-  'shot.power_x100', 'shot.spin_x100', 'shot.meter_x100', 'shot.power_set', 'shot.stance', 'bumpers.rise', 'game.helper', 'game.frame'];
+  'shot.power_x100', 'shot.spin_x100', 'shot.fill_x100', 'shot.charging', 'shot.sweet', 'ball.launch_speed', 'ball.x_at_pins', 'ball.z', 'shot.power_set', 'shot.stance', 'bumpers.rise', 'game.helper', 'game.frame'];
 
-// every ball: on the turn card press on, then hold left a second (the line hard left) and press throw; with the helper
-// off a second press stops the meter
+// every ball: on the turn card press on, then hold left a second (the line hard left) and tap throw (the meter's floor)
 const BUMPERS = `(() => {
   let phase = 0, wait = 0, lastThrows = -1;
   return (f, h, t) => {
@@ -40,43 +41,28 @@ const BUMPERS = `(() => {
     phase = 3; return { ports: [{ south: true }], hold: 3 };
   };
 })()`;
-// one full throw: step right, draw back, turn a little left, lock, then stop the meter well off its middle
-const FULL = `(() => {
-  let phase = 0;
+// one throw on the pad: step (r = right shoulder frames), turn (left frames), then hold throw until the meter shows
+// `fill` (or for `hold` frames) and let go; it stops on the release
+const throwBot = ({ step = 0, left = 0, fill = 0, hold = 0 }) => `(() => {
+  let phase = 0, held = 0, fills = [];
   return (f, h, t) => {
     const st = f['game.state'];
-    if (f['game.throws'] >= 1) return { stop: true, result: 'thrown' };
+    if (f['game.throws'] >= 1) return { stop: true, result: { thrown: true, fills } };
     if (st === 2) return { ports: [{ south: true }], hold: 3 };
     if (st !== 3) return { ports: [{}], hold: 6 };
-    switch (phase++) {
-      case 0: return { ports: [{ r: true }], hold: 20 };
-      case 1: return { ports: [{ down: true }], hold: 50 };
-      case 2: return { ports: [{ left: true }], hold: 3 };
-      case 3: return { ports: [{ south: true }], hold: 3 };
-      default:
-        if (f['shot.power_set'] && Math.abs(f['shot.meter_x100']) > 50 && Math.abs(f['shot.meter_x100']) < 70) return { ports: [{ south: true }], hold: 3 };
-        phase = 4; return { ports: [{}], hold: 1 };
-    }
+    if (phase === 0) { phase = 1; if (${step}) return { ports: [{ r: true }], hold: ${step} }; }
+    if (phase === 1) { phase = 2; if (${left}) return { ports: [{ left: true }], hold: ${left} }; }
+    if (phase === 2) { phase = 3; return { ports: [{}], hold: 12 }; }
+    /* holding: a look every frame, so the release lands where the meter is */
+    if (f['shot.charging']) { fills.push(f['shot.fill_x100']); held++; }
+    const done = ${fill} ? f['shot.fill_x100'] >= ${fill} : held >= ${hold};
+    if (f['shot.charging'] && done) return { ports: [{}], hold: 1 };
+    return { ports: [{ south: true }], hold: 1 };
   };
 })()`;
-
-// the strongest curve, from the middle, straight: full power, then stop the meter at its very end
-const STRONG = `(() => {
-  let phase = 0;
-  return (f, h, t) => {
-    const st = f['game.state'];
-    if (f['game.throws'] >= 1) return { stop: true, result: 'thrown' };
-    if (st === 2) return { ports: [{ south: true }], hold: 3 };
-    if (st !== 3) return { ports: [{}], hold: 6 };
-    switch (phase++) {
-      case 0: return { ports: [{ down: true }], hold: 70 };
-      case 1: return { ports: [{ south: true }], hold: 3 };
-      default:
-        if (f['shot.power_set'] && Math.abs(f['shot.meter_x100']) > 92) return { ports: [{ south: true }], hold: 3 };
-        phase = 2; return { ports: [{}], hold: 1 };
-    }
-  };
-})()`;
+const FULL = throwBot({ step: 20, left: 3, hold: 60 });
+const WEAK = throwBot({ hold: 4 });
+const STRONG = throwBot({ fill: 84 });
 // Red against a computer bowler: Red waits about three seconds on each ball (the star elf hops), then rolls; on the
 // computer's balls Red presses throw now and then (hurry) or does nothing (the control). The computer's balls are timed.
 const hurryBot = (hurry) => `(() => {
@@ -98,14 +84,16 @@ const hurryBot = (hurry) => `(() => {
   };
 })()`;
 
-async function run(gpu, helper, script, maxFrames, tag, seats = 'p', extra = '') {
+async function run(gpu, helper, script, maxFrames, tag, seats = 'p', extra = '', roll = null) {
   const h = await openCart('elfbowl', { gpu, seed: 1, tag, load: { firstCommand: `env ELFBOWL_SEATS=${seats} ELFBOWL_SKIP_SETUP=1 ELFBOWL_FRAMES=5 ELFBOWL_HELPER=${helper}${extra}` } });
   try {
-    const r = await call('input', { op: 'policy', script, fields: FIELDS, every: 2, maxFrames }, h.session, { timeoutMs: 1800000 });
-    // the full throw: watch it roll and settle, then read
+    const r = await call('input', { op: 'policy', script, fields: FIELDS, every: script.includes('fills') ? 1 : 2, maxFrames }, h.session, { timeoutMs: 1800000 });
     let f = r.fields;
-    if (r.result === 'thrown') {
-      const at = { stance: f['shot.stance'], power: f['shot.power_x100'], spin: f['shot.spin_x100'] };
+    if (r.result && r.result.thrown) {
+      // the release: what the meter showed and the ball left with; then the roll (with `roll` held) to the rack's front
+      const at = { stance: f['shot.stance'], power: f['shot.power_x100'], sweet: f['shot.sweet'], speed: f['ball.launch_speed'], fills: r.result.fills };
+      const s1 = await call('input', { op: 'sequence', steps: [{ input: { ports: [roll || {}] }, frames: 400 }], fields: FIELDS, stopWhen: { field: 'ball.z', atLeast: 3700 } }, h.session);
+      at.x_at_pins = s1.fields['ball.x_at_pins'], at.curve = s1.fields['shot.spin_x100'];
       const s = await call('input', { op: 'sequence', steps: [{ input: { ports: [{}] }, frames: 600 }], fields: FIELDS, stopWhen: { field: 'game.balls', atLeast: 1 } }, h.session);
       f = { ...s.fields, at };
     }
@@ -133,28 +121,45 @@ for (const gpu of gpusArg()) {
   const fl = await run(gpu, 0, FULL, 3000, 'full');
   const at = fl.f.at || {};
   check(`elfbowl-throws full [${gpu}]`, [
-    ...(fl.result !== 'thrown' ? ['no throw'] : []),
+    ...(!(fl.result && fl.result.thrown) ? ['no throw'] : []),
     ...(!(at.stance < -20) ? [`stance ${at.stance} px: the right shoulder did not step to the right (-x, seen from behind)`] : []),
-    ...(!(at.power >= 75) ? [`power ${at.power}`] : []),
-    ...(!(Math.abs(at.spin) >= 12) ? [`curve ${at.spin}`] : []),
+    ...(!(at.power >= 75) ? [`power ${at.power} after a second's hold`] : []),
     ...(!(fl.f['game.balls'] >= 1 && fl.f['game.standing'] < 10) ? [`${10 - fl.f['game.standing']} elves down`] : []),
-  ], `stepped to ${at.stance && at.stance.toFixed(0)} px, power ${at.power}, curve ${at.spin}, ${10 - fl.f['game.standing']} elves down`);
-  const fc = await run(gpu, 1, FULL, 3000, 'full-ctl');
-  if (fc.f.at && Math.abs(fc.f.at.spin) >= 12) { failed++; console.log(`FAIL elfbowl-throws full control [${gpu}]: the helper's roll curved`); }
-  else console.log(`ok   elfbowl-throws full control [${gpu}]: with the helper the same presses roll straight (curve ${fc.f.at ? fc.f.at.spin : '-'}), as they must`);
+  ], `stepped to ${at.stance && at.stance.toFixed(0)} px, held a second: power ${at.power}, ${10 - fl.f['game.standing']} elves down`);
 
-  const sg = await run(gpu, 0, STRONG, 3000, 'strong');
-  const sat = sg.f.at || {};
-  check(`elfbowl-throws strong [${gpu}]`, [
-    ...(sg.result !== 'thrown' ? ['no throw'] : []),
-    ...(!(Math.abs(sat.spin) >= 45) ? [`curve ${sat.spin}: the meter was not stopped at its end`] : []),
-    ...(!(sat.power >= 95) ? [`power ${sat.power}`] : []),
-    ...(sg.f['game.gutters'] !== 0 ? ['the ball went into the gutter'] : []),
-    ...(!(sg.f['game.balls'] >= 1 && sg.f['game.standing'] < 10) ? ['no elf fell'] : []),
-  ], `the strongest curve from the middle (curve ${sat.spin}, power ${sat.power}) stays on the boards: ${10 - sg.f['game.standing']} elves down`);
-  const sc = await run(gpu, 0, STRONG, 3000, 'strong-ctl', 'p', ' ELFBOWL_CURVE_FULL=1');
-  if (sc.f['game.gutters'] > 0 || sc.f['game.standing'] >= 8) console.log(`ok   elfbowl-throws strong control [${gpu}]: the whole hook at the meter's end takes the same ball past the elves (${sc.f['game.gutters']} gutters, ${10 - sc.f['game.standing']} elves down), as it must`);
-  else { failed++; console.log(`FAIL elfbowl-throws strong control [${gpu}]: the full hook still took ${10 - sc.f['game.standing']} elves: the check cannot see the curve`); }
+  // power from the release
+  const power = async (extra, tag) => {
+    const w = await run(gpu, 0, WEAK, 3000, `weak${tag}`, 'p', extra), s = await run(gpu, 0, STRONG, 3000, `strong${tag}`, 'p', extra);
+    const wa = w.f.at || {}, sa = s.f.at || {}, bad = [];
+    if (!(w.result && w.result.thrown && s.result && s.result.thrown)) bad.push('no throw');
+    if (!(sa.speed >= wa.speed * 1.4)) bad.push(`the strong release left at ${sa.speed} px/s, the weak at ${wa.speed}`);
+    const shown = (a) => (a.fills || []).at(-1);
+    for (const [n, a] of [['weak', wa], ['strong', sa]]) if (!(Math.abs(a.power - shown(a)) <= 4)) bad.push(`the ${n} ball left with power ${a.power}, the meter showed ${shown(a)}`);
+    if (!sa.sweet) bad.push('the strong ball, let go in the sweet band, was not cheered');
+    if (!((sa.fills || []).length >= 20 && sa.fills.every((v, k) => !k || v >= sa.fills[k - 1]))) bad.push(`the meter did not climb while held: ${JSON.stringify(sa.fills)}`);
+    return { bad, wa, sa };
+  };
+  const pw = await power('', '');
+  check(`elfbowl-throws power [${gpu}]`, pw.bad, `let go after 4 frames: power ${pw.wa.power}, ${pw.wa.speed} px/s; held ${(pw.sa.fills || []).length} frames to the sweet band: power ${pw.sa.power}, ${pw.sa.speed} px/s, cheered`);
+  const pc = await power(' ELFBOWL_POWER_FIXED=1', '-ctl');
+  if (pc.bad.length) console.log(`ok   elfbowl-throws power control [${gpu}]: a release that ignores the meter fails as it must (${pc.bad[0]})`);
+  else { failed++; console.log(`FAIL elfbowl-throws power control [${gpu}]: a fixed-power release passed: the check cannot see the meter`); }
+
+  // the nudge
+  const nudge = async (extra, tag) => {
+    const n = await run(gpu, 0, STRONG, 3000, `nudge${tag}`, 'p', extra, { right: true }), z = await run(gpu, 0, STRONG, 3000, `straight${tag}`, 'p', extra);
+    const na = n.f.at || {}, za = z.f.at || {}, bad = [];
+    const off = na.x_at_pins - za.x_at_pins;
+    if (!(off <= -60)) bad.push(`the nudged ball reached the rack at ${na.x_at_pins} px, the straight one at ${za.x_at_pins}: ${off.toFixed(0)} px apart (want 60+ to the right, -x)`);
+    if (!(na.curve >= 60)) bad.push(`spin wound ${na.curve}`);
+    if (!(Math.abs(za.x_at_pins) < 25)) bad.push(`the untouched straight ball reached the rack at ${za.x_at_pins} px`);
+    return { bad, na, za, off, nb: n.f, zb: z.f };
+  };
+  const nu = await nudge('', '');
+  check(`elfbowl-throws nudge [${gpu}]`, nu.bad, `right held while it rolled: spin ${nu.na.curve}, at the rack ${(nu.na.x_at_pins || 0).toFixed(0)} px against ${(nu.za.x_at_pins || 0).toFixed(0)} untouched (${(nu.off || 0).toFixed(0)} px), ${10 - nu.nb['game.standing']} and ${10 - nu.zb['game.standing']} elves down`);
+  const nc = await nudge(' ELFBOWL_NUDGE_OFF=1', '-ctl');
+  if (nc.bad.length) console.log(`ok   elfbowl-throws nudge control [${gpu}]: a spin that never reaches the ball fails as it must (${nc.bad[0]})`);
+  else { failed++; console.log(`FAIL elfbowl-throws nudge control [${gpu}]: the un-steered ball passed: the check cannot see the nudge`); }
 
   const hu = await run(gpu, 1, hurryBot(true), 40000, 'hurry', 'p,c1');
   const hc = await run(gpu, 1, hurryBot(false), 40000, 'hurry-ctl', 'p,c1');

@@ -14,6 +14,11 @@
 //               never more than 0.2 degrees a frame, its pace never changing more than 0.03 a frame (it eases in and
 //               out, no steps), the whole lane covered (+-5.5 degrees), a light push turning it slower than a full one.
 //               Control: ELFBOWL_AIM_STEPPED=1 (the line jumping a degree at a time) must fail.
+//   nudge       elfbowl_simcheck nudge rolls straight balls at three powers with the stick held right, left and not at
+//               all for the whole roll (shot.c winds the spin, the sim bends the ball). Held either way the ball reaches
+//               the rack 70+ px off the un-nudged line, on the side pressed (right on the pad is -x), and still on the
+//               boards (the budget keeps it bowling: no gutter, an elf down); un-nudged it runs straight. Control:
+//               ELFBOWL_NUDGE_OFF=1 (the spin wound but never reaching the ball) must fail.
 //   determinism two runs give the same world hash, and the same scatter ball for ball.
 //   scatter     elfbowl_simcheck scatter throws 23 balls at a fresh rack (solid balls around both pockets, full-power hooks,
 //               slow balls). On every strike the elves are thrown about: one flies at least an elf's height clear of
@@ -126,6 +131,28 @@ function aim(lines) {
   else console.log(`ok   aim: at most ${a.step} degrees a frame, pace changing at most ${a.jerk}, ${a.lo}..${a.hi} degrees, a light push ${a.stick} against ${a.pad}`);
   if (!ac.length) ok = false, console.error('FAIL aim control: the stepped line met the rule');
   else console.log(`ok   aim control fails as it must (${ac.join('; ')})`);
+}
+function nudge(lines) {
+  const n = lines.filter((l) => l.kind === 'nudge'), bad = [];
+  if (n.length !== 9) return [`${n.length} nudge rolls, expected 9`];
+  for (const p of [...new Set(n.map((l) => l.power))]) {
+    const at = (d) => n.find((l) => l.power === p && l.dir === d);
+    const z = at(0), r = at(1), l = at(-1);
+    if (Math.abs(z.x_at_pins) > 10) bad.push(`power ${p}: the un-nudged ball reached the rack ${z.x_at_pins} px off the middle`);
+    for (const [s, d] of [[r, -1], [l, 1]]) {
+      const off = s.x_at_pins - z.x_at_pins;
+      if (!(off * d >= 70)) bad.push(`power ${p}, held ${s.dir > 0 ? 'right' : 'left'}: ${off.toFixed(0)} px off the straight line (want 70+ toward ${d < 0 ? '-x' : '+x'})`);
+      if (s.gutter || !s.crossed || s.down < 1) bad.push(`power ${p}, held ${s.dir > 0 ? 'right' : 'left'}: gutter ${s.gutter}, ${s.down} down: a full nudge must stay bowling`);
+    }
+  }
+  return bad;
+}
+{
+  const l = run('elfbowl_simcheck', 'nudge'), nb = nudge(l), nc = nudge(run('elfbowl_simcheck', 'nudge', { ELFBOWL_NUDGE_OFF: '1' }));
+  if (nb.length) ok = false, console.error('FAIL nudge:\n  ' + nb.join('\n  '));
+  else console.log(`ok   nudge: held right / left from the release the ball reaches the rack at ${l.filter((x) => x.kind === 'nudge').map((x) => x.x_at_pins.toFixed(0)).join(' / ')} px (powers 0.45, 0.7, 1; left, none, right), never in a gutter`);
+  if (!nc.length) ok = false, console.error('FAIL nudge control: a spin that never reached the ball met the rule');
+  else console.log(`ok   nudge control fails as it must (${nc.length} problems, e.g. ${nc[0]})`);
 }
 const sa = run('elfbowl_simcheck', 'scatter'), sb = run('elfbowl_simcheck', 'scatter'), sc = scatter(sa);
 if (sc.length) ok = false, console.error('FAIL scatter:\n  ' + sc.join('\n  '));

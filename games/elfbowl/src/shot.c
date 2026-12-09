@@ -1,4 +1,5 @@
-/* bowling's throw, ported from the original Lua game's love.update aim stage, throw() and its hook. */
+/* bowling's throw (shot.h): the line ported from the original Lua game's love.update aim stage, its throw() and its
+ * hook; the power meter and the nudge are this game's. */
 #include "shot.h"
 
 #include <math.h>
@@ -10,28 +11,10 @@
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-void bw_shot_reset(bw_shot *s) {
-  /* the marker keeps its place and direction between balls (it is a meter, not a setting): only the choices reset */
-  float pos = s->spin_pos, dir = s->spin_dir;
-  memset(s, 0, sizeof *s);
-  s->spin_pos = pos, s->spin_dir = dir == 0 ? 1 : dir;
-}
+void bw_shot_reset(bw_shot *s) { memset(s, 0, sizeof *s); }
 
-float bw_spin_value(float p) {
-  float a = fabsf(p);
-  if (a < BW_SPIN_DEAD) return 0;
-  return (a - BW_SPIN_DEAD) / (1 - BW_SPIN_DEAD) * (p < 0 ? -1.0f : 1.0f);
-}
-
-void bw_shot_tick_meter(bw_shot *s, float dt) {
-  if (!s->power_set || s->spin_set) return;
-  s->spin_pos += s->spin_dir * (dt / BW_SPIN_SWEEP) * 2;
-  if (s->spin_pos >= 1) s->spin_pos = 1, s->spin_dir = -1;
-  else if (s->spin_pos <= -1) s->spin_pos = -1, s->spin_dir = 1;
-}
-
-void bw_shot_pad(bw_shot *s, float steer, bool down, bool up, float dt) {
-  if (s->power_set) return;
+void bw_shot_pad(bw_shot *s, float steer, float dt) {
+  if (s->power_set || s->charging) return;
   /* THE LINE turns smoothly: the stick (or the d-pad, as a full push) sets how fast it turns, from a crawl for a
    * fine adjustment to the whole range in BW_AIM_SWEEP s, and the turning eases in and out over BW_AIM_EASE s, so it never
    * steps or snaps. It stops at the ends of the range. */
@@ -45,22 +28,44 @@ void bw_shot_pad(bw_shot *s, float steer, bool down, bool up, float dt) {
   s->aim += s->aim_vel * dt;
   if (s->aim > MAX_AIM) s->aim = MAX_AIM, s->aim_vel = fminf(0, s->aim_vel);
   if (s->aim < -MAX_AIM) s->aim = -MAX_AIM, s->aim_vel = fmaxf(0, s->aim_vel);
-  /* down draws the ball back, up eases it off: a second from empty to full */
-  if (down) s->pull = fminf(BW_MAX_PULL, s->pull + dt * BW_MAX_PULL);
-  if (up) s->pull = fmaxf(0, s->pull - dt * BW_MAX_PULL);
 }
 
-bool bw_shot_pad_lock(bw_shot *s) {
-  if (s->power_set) return false;
-  s->power_set = true;
-  s->power = s->pull > 0 ? s->pull / BW_MAX_PULL : 0.5f;
-  s->pull = s->power * BW_MAX_PULL;
-  s->dragging = false;
+float bw_power_fill(float t, float floor) {
+  /* up from the floor to full in BW_POWER_RISE s, back down as fast, and again */
+  float ph = fmodf(fmaxf(0, t) / BW_POWER_RISE, 2.0f);
+  float u = ph < 1 ? ph : 2 - ph;
+  return floor + (1 - floor) * u;
+}
+
+void bw_shot_charge_begin(bw_shot *s, float floor) {
+  if (s->power_set || s->charging) return;
+  s->charging = true, s->charge_t = 0, s->floor = floor, s->fill = floor;
+  s->aim_vel = 0;
+}
+
+void bw_shot_charge_tick(bw_shot *s, float dt) {
+  if (!s->charging) return;
+  s->charge_t += dt;
+  s->fill = bw_power_fill(s->charge_t, s->floor);
+}
+
+bool bw_power_sweet(float power) { return power >= BW_POWER_SWEET_LO && power <= BW_POWER_SWEET_HI; }
+
+bool bw_shot_charge_release(bw_shot *s) {
+  if (!s->charging || s->power_set) return false;
+  s->charging = false, s->power_set = true;
+#ifdef ELFBOWL_SHOT_BROKEN
+  s->power = 0.7f; /* the throw check's control: the release ignores the meter */
+#else
+  s->power = s->fill;
+#endif
+  s->sweet = bw_power_sweet(s->power);
   return true;
 }
 
-void bw_shot_drag(bw_shot *s, float dx, float dy, float zx, float zy, float ax, float ay) {
+void bw_shot_drag(bw_shot *s, float dx, float dy, float zx, float zy, float ax, float ay, float floor) {
   if (s->power_set) return;
+  s->dragging = true;
   float det = zx * ay - zy * ax;
   float along_z = 0, along_x = 0;
   if (fabsf(det) > 1e-6f) {
@@ -75,33 +80,53 @@ void bw_shot_drag(bw_shot *s, float dx, float dy, float zx, float zy, float ax, 
   } else {
     s->pull = 0;
   }
+  s->floor = floor;
+  s->fill = s->pull > 0 ? floor + (1 - floor) * s->pull / BW_MAX_PULL : 0;
 }
 
 bool bw_shot_release(bw_shot *s) {
   s->dragging = false;
   if (s->power_set || s->pull <= 0) return false;
   s->power_set = true;
-  s->power = s->pull / BW_MAX_PULL;
+  s->power = s->fill;
+  s->sweet = bw_power_sweet(s->power);
   return true;
-}
-
-void bw_shot_stop_meter(bw_shot *s) {
-  if (!s->power_set || s->spin_set) return;
-  s->spin_set = true;
-  s->spin = bw_spin_value(s->spin_pos) * BW_CURVE_MAX;
 }
 
 float bw_max_speed = BW_MAX_SPEED;
 
 bool bw_shot_launch(const bw_shot *s, float *vx, float *vz) {
-  float frac = s->power_set ? s->power : s->pull / BW_MAX_PULL;
-  float sp = frac * bw_max_speed;
+  float sp = (s->power_set ? s->power : s->fill) * bw_max_speed;
   if (sp < BW_MIN_SPEED) return false;
   *vx = sinf(s->aim) * sp;
   *vz = cosf(s->aim) * sp;
   return true;
 }
 
+float bw_shot_nudge(bw_shot *s, float dir, float dt) {
+  dir = clampf(dir, -1, 1);
+  float left = BW_NUDGE_BUDGET - s->nudge_used;
+  if (dir == 0 || left <= 0) return 0;
+  float want = dir * BW_NUDGE_RATE * dt;
+  float to = clampf(s->curve + want, -1, 1);
+  float d = to - s->curve;
+  if (fabsf(d) > left) d = d > 0 ? left : -left;
+  s->curve += d;
+  s->nudge_used += fabsf(d);
+  return d;
+}
+
+float bw_nudge_acc(float curve, float vz) {
+  /* + curve bends toward the bowler's right, which is -x */
+  return -curve * BW_NUDGE_K * vz * vz;
+}
+
+float bw_nudge_predict(float x, float z, float vx, float vz, float curve, float z_end) {
+  if (vz < 1) return x;
+  float d = fmaxf(0, z_end - z);
+  /* x'' over z is -curve * K; the ball keeps its slope dx/dz = vx / vz */
+  return x + vx / vz * d - 0.5f * curve * BW_NUDGE_K * d * d;
+}
 bool bw_hook(float throw_spin, float f, float *spin, float *acc) {
   if (throw_spin == 0 || f <= BW_HOOK_START || f >= 1.15f) return false;
   /* 0 at the start of the bite, 1 by the pins */

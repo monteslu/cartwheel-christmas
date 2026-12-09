@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // elfbowl's text contrast: every text the game draws (the score cards and the bowler's sheet, the turn card, the setup
-// card, the prompts and help lines, the STRIKE! / SPARE! banners, the results, the title's how-to page) reads against
+// card, the prompts and help lines, the power meter and its cheer, the STRIKE! / SPARE! banners, the results, the title's how-to page) reads against
 // what it sits on, measured on real frames through romdev: 4.5:1, or 3:1 for large text (42 px and up at 1080 lines).
 //
 // With ELFBOWL_CONTRAST_AUDIT=1 the HUD notes each text it draws (games/elfbowl/src/hud.c, the debug field
@@ -26,7 +26,7 @@ const RUNS = [
   ['title', '', [150, 260]], // the title (the shell's own list: pictures kept for the eye), then its how-to page
   ['setup', 'ELFBOWL_SEATS=p,c0,c2', [200]],
   ['person', 'ELFBOWL_SEATS=p,c1 ELFBOWL_SKIP_SETUP=1 ELFBOWL_FRAMES=5', [60, 240]],
-  ['match', 'ELFBOWL_SEATS=c2,c1 ELFBOWL_SKIP_SETUP=1 ELFBOWL_FRAMES=5', [20, 260, 380, 400, 430, 560, 700]],
+  ['match', 'ELFBOWL_SEATS=c2,c1 ELFBOWL_SKIP_SETUP=1 ELFBOWL_FRAMES=5', [20, 110, 170, 260, 380, 400, 430, 560, 700]], // 110: the computer holds the power meter, 170: its release cheered
   ['strike', 'ELFBOWL_SEATS=c2 ELFBOWL_SKIP_SETUP=1 ELFBOWL_FRAMES=10', [20, 50]], // frames after the first strike is counted: its banner
   ['solo', 'ELFBOWL_SEATS=c2 ELFBOWL_SKIP_SETUP=1 ELFBOWL_FRAMES=5', [60, 240]], // frames after the game ends: the results
 ];
@@ -88,7 +88,7 @@ for (const gpu of gpusArg()) {
   writeFileSync(join(dir, 'findings.json'), JSON.stringify({ ...a, judgedTexts: [...a.judgedTexts] }, null, 1));
   const bad = [];
   if (a.empty.length) bad.push(`no text judged at ${a.empty.join(', ')}`);
-  for (const want of ['STRIKE!', 'Red', 'Bowl!', 'Get ready!', 'HOW TO PLAY']) if (!a.judgedTexts.has(want)) bad.push(`"${want}" never judged`);
+  for (const want of ['STRIKE!', 'Red', 'Bowl!', 'Get ready!', 'HOW TO PLAY', 'Power', 'Great!']) if (!a.judgedTexts.has(want)) bad.push(`"${want}" never judged`);
   if (a.fails.length) bad.push(`${a.fails.length} text colour(s) under the rule:\n` + a.fails.map((r) => `     ${r.ratio.toFixed(2)}:1 < ${r.need} "${r.text}" ${r.fill} on ${r.ground}${r.outlined ? ' (outline)' : ''} ${r.px.toFixed(0)} px at ${r.at}, ${r.frame}`).join('\n'));
   if (bad.length) failed++, console.log(`FAIL elfbowl-contrast [${gpu}]: ${a.judged} judged; ${bad.join('; ')}`);
   else console.log(`ok   elfbowl-contrast [${gpu}]: ${a.judged} texts judged (${a.judgedTexts.size} different), lowest ${a.minRatio.toFixed(2)}:1, ${a.minAt}`);

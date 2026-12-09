@@ -212,10 +212,12 @@ void bw_sim_place_ball_at(bw_sim *s, float x) {
   cw_body3d_set_transform(s->ball, at_px(x, BW_BALL_R, BW_FOUL_Z + BW_BALL_R));
   cw_body3d_set_velocity(s->ball, (t3_vec3){ 0, 0, 0 });
   cw_body3d_set_angular_velocity(s->ball, (t3_vec3){ 0, 0, 0 });
-  s->rolling = false, s->settle_t = 0, s->throw_spin = 0;
+  s->rolling = false, s->settle_t = 0, s->throw_spin = 0, s->nudge = 0, s->crossed = false;
   s->hit_rack = s->in_gutter = false;
   s->prev_standing = bw_sim_standing(s);
 }
+
+void bw_sim_set_nudge(bw_sim *s, float curve) { s->nudge = curve < -1 ? -1 : curve > 1 ? 1 : curve; }
 
 void bw_sim_throw(bw_sim *s, float vx, float vz, float throw_spin) {
   if (s->cycling) bw_sim_finish_cycle(s);
@@ -229,6 +231,7 @@ void bw_sim_throw(bw_sim *s, float vx, float vz, float throw_spin) {
   float sp = sqrtf(vx * vx + vz * vz) / BW_HOOK_REF_SPEED;
   s->hook_scale = sp * sp;
   s->hook_rolling = false;
+  s->nudge = 0, s->crossed = false, s->x_at_pins = 0;
   s->rolling = true, s->settle_t = 0;
   s->hit_rack = s->in_gutter = false;
   s->pops = 0;
@@ -373,6 +376,15 @@ bool bw_sim_step(bw_sim *s, float dt) {
       cw_body3d_apply_force(s->ball, (t3_vec3){ U(acc) * m * s->hook_scale, 0, 0 }, NULL);
     }
   }
+  if (s->rolling && s->nudge != 0 && !s->hit_rack && !s->in_gutter) {
+    /* THE NUDGE (bowl.h): the bowler's spin bends the ball across the boards until it reaches the rack */
+    cw_xform3 b = cw_body3d_transform(s->ball);
+    if (P(b.p.y) > BW_BALL_R * 0.6f && P(b.p.z) < BW_PIN_ROW_Z - BW_PIN_SPACING) {
+      float vz = P(cw_body3d_velocity(s->ball).z);
+      float acc = bw_nudge_acc(s->nudge, vz > 0 ? vz : 0);
+      cw_body3d_apply_force(s->ball, (t3_vec3){ U(acc) * cw_body3d_mass(s->ball), 0, 0 }, NULL);
+    }
+  }
   step_cycle(s, dt);
   if (!s->old_pins) pin_pops_before(s);
   cw_world3d_step(s->world, dt);
@@ -391,6 +403,7 @@ bool bw_sim_step(bw_sim *s, float dt) {
       s->in_gutter = true;
       s->ev_gutter = true;
     }
+    if (!s->crossed && bz > BW_PIN_ROW_Z - BW_PIN_SPACING) s->crossed = true, s->x_at_pins = bx;
     /* the crash, once, when the ball reaches the rack */
     if (!s->hit_rack && !s->in_gutter && bz > BW_PIN_ROW_Z - BW_PIN_SPACING) {
       s->hit_rack = true;

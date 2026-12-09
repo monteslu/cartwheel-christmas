@@ -306,48 +306,40 @@ static void sheet_at(int p, float cx, float y, float a) {
 }
 static void sheet(int p, float y) { sheet_at(p, 960, y, 1); }
 
-/* ── the aim ───────────────────────────────────────────────────────── */
+/* ── the aim, the power meter and the nudge ─────────────────────────── */
 
-/* the hook's pull across the lane for a full curve (spin 1) at power p, px, at z: read off the simulation itself
- * (tools/simcheck.c path 0 <power> 0.25, scaled up) for powers 0.3 to 1.0, at 16 points from the foul line to the head
- * pin. The path is very nearly linear in the curve, so a curve c moves the ball c times as far. */
-static float hook_dx(float power, float z) {
-  static const float D[8][16] = {
-    { 0, 1, 2, 4, 5, 6, 7, 8, 8, 8, 6, 4, 0, -6, -17, -51 }, { 0, 1, 3, 6, 9, 12, 14, 15, 15, 14, 10, 4, -7, -25, -56, -125 },
-    { 0, 1, 3, 6, 10, 14, 18, 20, 19, 16, 8, -7, -30, -64, -111, -192 }, { 0, 1, 3, 5, 7, 9, 8, 5, -3, -16, -37, -63, -100, -154, -229, -326 },
-    { 0, 1, 2, 3, 4, 4, 1, -4, -13, -27, -48, -77, -116, -168, -236, -324 }, { 0, 1, 1, 2, 2, 1, -2, -8, -17, -31, -51, -77, -112, -155, -210, -277 },
-    { 0, 0, 1, 1, 1, 0, -4, -10, -19, -33, -52, -77, -109, -148, -196, -258 }, { 0, 0, 1, 1, 0, -1, -5, -11, -21, -34, -52, -76, -106, -143, -188, -247 },
-  };
-  float pi = CW_CLAMP((power - 0.3f) / 0.1f, 0, 6.999f), zi = CW_CLAMP((z - (BW_FOUL_Z + BW_BALL_R)) / (BW_PIN_ROW_Z - BW_FOUL_Z - BW_BALL_R) * 16 - 1, -1, 14.999f);
-  int p0 = (int)pi, z0 = (int)floorf(zi);
-  float pf = pi - (float)p0, zf = zi - (float)z0;
-  float a0 = z0 < 0 ? 0 : D[p0][z0], a1 = D[p0][z0 + 1], b0 = z0 < 0 ? 0 : D[p0 + 1][z0], b1 = D[p0 + 1][z0 + 1];
-  return (a0 + (a1 - a0) * zf) * (1 - pf) + (b0 + (b1 - b0) * zf) * pf;
+/* the ball's outline on screen: its centre and radius (px) */
+static cw_vec2 ball_on_screen(float *rad) {
+  float rx, ry, rz;
+  bw_sim_ball_pos(&G.sim, &rx, &ry, &rz);
+  cw_vec2 bc = to_screen(rx, ry, rz), btop = to_screen(rx, ry + BW_BALL_R, rz), bside = to_screen(rx + BW_BALL_R, ry, rz);
+  *rad = fmaxf(fabsf(btop.y - bc.y), fabsf(bside.x - bc.x));
+  return bc;
+}
+
+/* what the meter shows now: the power held or pulled, or let go at */
+static float meter_power(void) {
+  const bw_shot *s = &G.shot;
+  return s->power_set ? s->power : s->fill;
 }
 
 static void aim_arrow(void) {
   const bw_shot *s = &G.shot;
   const seat_info *st = &G.seat[G.match.up];
-  float frac = s->power_set ? s->power : s->pull / BW_MAX_PULL;
-  float live_spin = s->spin_set ? s->spin : bw_spin_value(s->spin_pos);
+  float frac = meter_power();
   float bx, by, bz;
   bw_sim_ball_pos(&G.sim, &bx, &by, &bz);
   bz = BW_FOUL_Z + BW_BALL_R;
-  /* the ball's outline on screen: from the camera high behind, the ball covers the boards for a way in front of it, and
-   * the line and the arrow start past it */
-  float rx, ry, rz;
-  bw_sim_ball_pos(&G.sim, &rx, &ry, &rz);
-  cw_vec2 bc = to_screen(rx, ry, rz), btop = to_screen(rx, ry + BW_BALL_R, rz), bside = to_screen(rx + BW_BALL_R, ry, rz);
-  float rad = fmaxf(fabsf(btop.y - bc.y), fabsf(bside.x - bc.x));
-  /* where the ball will go: a dotted line of little lights down the lane to the rack, straight along the line, and once
-   * the curve meter runs bending the way (and as far) the meter would curve it now */
+  /* from the camera high behind, the ball covers the boards for a way in front of it: the line and the arrow start past it */
+  float rad;
+  cw_vec2 bc = ball_on_screen(&rad);
+  /* where the ball will go: a dotted line of little lights straight down the line to the rack */
   {
     float len = BW_PIN_ROW_Z - bz;
-    float curve = !st->helper && s->power_set ? live_spin * BW_CURVE_MAX : 0;
     const int n = 32;
     for (int i = 1; i <= n; i++) {
       float f = (float)i / (float)n, dz = f * len;
-      float x = bx + tanf(s->aim) * dz + curve * hook_dx(frac, bz + dz);
+      float x = bx + tanf(s->aim) * dz;
       if (st->helper) x = CW_CLAMP(x, -BW_LANE_W * 0.5f + BW_BALL_R, BW_LANE_W * 0.5f - BW_BALL_R);
       cw_vec2 q = to_screen(x, 4, bz + dz);
       if (hypotf(q.x - bc.x, q.y - bc.y) < rad + 8) continue;
@@ -356,21 +348,20 @@ static void aim_arrow(void) {
     }
   }
   if (frac < 0.001f) return;
-  /* the power: an arrow from the front of the ball up the line, longer and redder the harder the throw (seen from
-   * behind the bowler, a pull drawn back toward the camera would leave the picture), from just past the ball's outline */
+  /* the power: an arrow from the front of the ball up the line, longer and redder the harder the throw */
   float r1 = BW_BALL_R + 420 + frac * 800;
   cw_vec2 bp = to_screen(bx + sinf(s->aim) * r1, 6, bz + cosf(s->aim) * r1);
   float ux = bp.x - bc.x, uy = bp.y - bc.y, ul = sqrtf(ux * ux + uy * uy);
   if (ul < 1) return;
   ux /= ul, uy /= ul;
   float lead = rad + 14;
-  /* never shorter than its head and a stub of shaft: a gentle pull still reads as an arrow */
+  /* never shorter than its head and a stub of shaft: a gentle throw still reads as an arrow */
   if (ul < lead + 70) bp = cw_v2(bc.x + ux * (lead + 70), bc.y + uy * (lead + 70)), ul = lead + 70;
   cw_vec2 pp = cw_v2(bc.x + ux * lead, bc.y + uy * lead);
   ul -= lead;
   float nx = -uy, ny = ux, head = fminf(ul * 0.4f, 60), hw = 24, sw = 9;
   cw_vec2 j = cw_v2(bp.x - ux * head, bp.y - uy * head);
-  cw_color c = rgba(1, 0.84f - 0.6f * frac, 0.22f - 0.16f * frac, s->power_set ? 0.97f : 0.92f);
+  cw_color c = rgba(1, 0.84f - 0.6f * frac, 0.22f - 0.16f * frac, 0.95f);
   cw_vec2 shaft[4] = { cw_v2(pp.x + nx * sw, pp.y + ny * sw), cw_v2(j.x + nx * sw, j.y + ny * sw), cw_v2(j.x - nx * sw, j.y - ny * sw), cw_v2(pp.x - nx * sw, pp.y - ny * sw) };
   cw_vec2 tip[3] = { bp, cw_v2(j.x + nx * hw, j.y + ny * hw), cw_v2(j.x - nx * hw, j.y - ny * hw) };
   cw_r2d_polygon_lines(shaft, 4, 3, rgba(0, 0, 0, 0.5f));
@@ -379,8 +370,69 @@ static void aim_arrow(void) {
   cw_r2d_polygon_lines(tip, 3, 3, rgba(0, 0, 0, 0.55f));
 }
 
-/* the ball's path as the bowler sees it from behind: up the lane from (cx, cy + ht / 2), bending side (-1 left, 1 right,
- * 0 straight) by the end */
+/* the meter's colour at power p: a soft sky blue at the bottom through green and gold to a hot red at the top */
+static cw_color heat(float p) {
+  static const cw_color K[5] = { { 0.45f, 0.78f, 1.0f, 1 }, { 0.35f, 0.88f, 0.48f, 1 }, { 1.0f, 0.86f, 0.25f, 1 }, { 1.0f, 0.52f, 0.16f, 1 }, { 0.95f, 0.16f, 0.14f, 1 } };
+  float x = CW_CLAMP(p, 0, 1) * 4;
+  int i = (int)fminf(3, floorf(x));
+  float f = x - (float)i;
+  return rgba(K[i].r + (K[i + 1].r - K[i].r) * f, K[i].g + (K[i + 1].g - K[i].g) * f, K[i].b + (K[i + 1].b - K[i].b) * f, 1);
+}
+
+/* THE POWER METER: a tall bar beside the ball, filled from the bottom in colours from soft to hot, the sweet band near
+ * its top marked in gold with a star. It fills while the throw button is held (or the finger pulls), and stays a moment
+ * after the release showing the power let go at; a release in the sweet band glows gold and cheers. */
+static void power_meter(void) {
+  const bw_shot *s = &G.shot;
+  bool live = G.state == ST_AIM && !s->power_set;
+  float shown = live ? 1 : fminf(1, G.power_shown / 0.4f);
+  if (shown <= 0.01f) return;
+  float a = shown * shown * (3 - 2 * shown);
+  float p = meter_power();
+  float rad;
+  cw_vec2 bc = ball_on_screen(&rad);
+  if (!live) {
+    /* after the release the ball rolls away: the meter stays where it stood */
+    static cw_vec2 kept;
+    if (G.power_shown > 1.35f || kept.x == 0) kept = bc;
+    bc = kept, rad = 60;
+  }
+  const float W = 74, H = 440;
+  float x = fminf(1920 - W - 150, bc.x + fmaxf(rad, 60) + 240), bot = fminf(1040, bc.y + 70), top = bot - H;
+  /* the panel, the empty tube */
+  cw_r2d_round_rect(cw_rect_make(x - 20, top - 70, W + 40, H + 90), 24, 8, rgba(0.03f, 0.05f, 0.09f, 0.86f * a));
+  cw_r2d_round_rect(cw_rect_make(x, top, W, H), 16, 8, rgba(0.16f, 0.18f, 0.24f, a));
+  text("Power", x + W * 0.5f, top - 58, 36, rgba(QUIET.r, QUIET.g, QUIET.b, a), CW_ALIGN_CENTER);
+  /* the fill, a stack of thin bands in the colour of their height */
+  const int N = 44;
+  int lit = (int)ceilf(p * (float)N - 0.001f);
+  for (int i = 0; i < N; i++) {
+    float h0 = (float)i / N, y = bot - (h0 + 1.0f / N) * H;
+    cw_color c = heat(h0);
+    bool on = i < lit;
+    c.a = a * (on ? 1 : 0.16f);
+    cw_r2d_rect(cw_rect_make(x + 7, y + 1.5f, W - 14, H / N - 1.5f), c);
+  }
+  /* the sweet band: gold edges and a star beside it, glowing while the fill is in it */
+  float sy0 = bot - BW_POWER_SWEET_HI * H, sy1 = bot - BW_POWER_SWEET_LO * H;
+  bool in = bw_power_sweet(p);
+  float glow = in ? 0.75f + 0.25f * sinf(T * 7) : 0.55f;
+  cw_r2d_round_rect_lines(cw_rect_make(x - 6, sy0 - 3, W + 12, sy1 - sy0 + 6), 8, 5, 6, rgba(GOLD.r, GOLD.g, GOLD.b, glow * a));
+  star_shape(x + W + 34, (sy0 + sy1) * 0.5f, in ? 22 : 17, 0, rgba(GOLD.r, GOLD.g, GOLD.b, a));
+  /* the level: a white bar with a pointer on the side */
+  float ly = bot - p * H;
+  cw_r2d_round_rect(cw_rect_make(x - 10, ly - 5, W + 20, 10), 5, 4, rgba(1, 1, 1, a));
+  cw_vec2 tri[3] = { cw_v2(x - 12, ly), cw_v2(x - 34, ly - 14), cw_v2(x - 34, ly + 14) };
+  cw_r2d_polygon(tri, 3, rgba(1, 1, 1, a));
+  /* let go in the band: a cheer over the meter (it swells in and fades) */
+  if (!live && s->sweet) {
+    float k = fminf(1, (1.4f - G.power_shown) / 0.2f);
+    text_over("Great!", x + W * 0.5f, top - 130, 52 * (0.85f + 0.15f * k), rgba(GOLD.r, GOLD.g, GOLD.b, a * k));
+  }
+}
+
+/* the ball's path as the bowler sees it from behind: up the screen from (cx, cy + ht / 2), bending side (-1 left, 1 right)
+ * by the end */
 static void hook_arrow(float cx, float cy, float ht, float side, cw_color c) {
   const int N = 16;
   float w = ht * 0.75f;
@@ -388,45 +440,55 @@ static void hook_arrow(float cx, float cy, float ht, float side, cw_color c) {
   for (int i = 1; i <= N; i++) {
     float t = (float)i / N;
     cw_vec2 p = cw_v2(cx - side * w * 0.3f + side * powf(t, 2.4f) * w, cy + ht * 0.5f - t * ht);
-    cw_r2d_line(prev, p, 4 + t * 4, rgba(c.r, c.g, c.b, 0.5f + t * 0.5f));
+    cw_r2d_line(prev, p, 5 + t * 6, rgba(c.r, c.g, c.b, c.a * (0.5f + t * 0.5f)));
     prev = p;
   }
   float t = 1 - 1.0f / N;
   cw_vec2 b = cw_v2(cx - side * w * 0.3f + side * powf(t, 2.4f) * w, cy + ht * 0.5f - t * ht);
-  float an = atan2f(prev.y - b.y, prev.x - b.x), s = 18;
+  float an = atan2f(prev.y - b.y, prev.x - b.x), s = 24;
   cw_vec2 tri[3] = { cw_v2(prev.x + cosf(an) * s * 0.7f, prev.y + sinf(an) * s * 0.7f), cw_v2(prev.x + cosf(an + 2.5f) * s, prev.y + sinf(an + 2.5f) * s),
                      cw_v2(prev.x + cosf(an - 2.5f) * s, prev.y + sinf(an - 2.5f) * s) };
   cw_r2d_polygon(tri, 3, c);
 }
 
-static void curve_meter(void) {
+/* THE NUDGE as the bowler sees it: a swirl round the ball turning the way its spin is wound (faster and brighter the
+ * more spin), a bent arrow over it pointing where the spin takes it, and lights ahead of it to the rack where it will go */
+static void nudge_hud(void) {
   const bw_shot *s = &G.shot;
-  const float W = 900, X = (1920 - W) * 0.5f, Y = 990, H = 62;
-  const cw_color HL = { 0.55f, 0.85f, 1.0f, 1 }, HR = { 1.0f, 0.62f, 0.45f, 1 };
-  cw_r2d_round_rect(cw_rect_make(X - 22, Y - 52, W + 44, H + 66), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.88f));
-  int up = G.match.up;
-  if (G.seat[up].kind == SEAT_CPU) text("Curve!", 960, Y - 48, 30, QUIET, CW_ALIGN_CENTER);
-  else if (cw_prompt_device_of(up) == CW_PROMPT_TOUCH) text("Tap: curve!", 960, Y - 48, 30, QUIET, CW_ALIGN_CENTER);
-  else prompt("{throw}: curve and roll", up, cw_v2(960, Y - 50), 30, QUIET, CW_ALIGN_CENTER);
-  const int SEG = 40;
-  for (int i = 0; i < SEG; i++) {
-    float t = (float)i / (SEG - 1) * 2 - 1, k = fabsf(t);
-    cw_color c = t < 0 ? HL : HR;
-    cw_r2d_rect(cw_rect_make(X + (float)i * (W / SEG), Y, W / SEG + 1, H), rgba(c.r * k + 0.16f * (1 - k), c.g * k + 0.18f * (1 - k), c.b * k + 0.22f * (1 - k), 0.30f + k * 0.30f));
+  if (G.state != ST_ROLL || G.sim.crossed || G.sim.in_gutter || G.sim.hit_rack) return;
+  float rad;
+  cw_vec2 bc = ball_on_screen(&rad);
+  float c = s->curve, k = fabsf(c);
+  /* on screen, + spin (the bowler's right, -x) bends to the right */
+  float side = c > 0 ? 1.0f : -1.0f;
+  static float turn;
+  turn += side * (1.5f + 9 * k) * (1.0f / 60.0f);
+  if (k > 0.02f) {
+    for (int arm = 0; arm < 3; arm++) {
+      float a0 = turn + (float)arm * 2.0944f;
+      cw_vec2 prev = cw_v2(0, 0);
+      for (int i = 0; i <= 10; i++) {
+        float t = (float)i / 10, an = a0 + side * t * 1.6f, r = rad * (1.12f + 0.18f * t);
+        cw_vec2 q = cw_v2(bc.x + cosf(an) * r, bc.y + sinf(an) * r * 0.55f);
+        if (i) cw_r2d_line(prev, q, 3 + 4 * t, rgba(1, 0.95f, 0.7f, (0.25f + 0.65f * k) * t));
+        prev = q;
+      }
+    }
+    hook_arrow(bc.x, bc.y - rad - 70, 90, side * fminf(1, 0.35f + k), rgba(1, 0.9f, 0.4f, 0.55f + 0.45f * k));
   }
-  float dw = W * BW_SPIN_DEAD;
-  cw_r2d_rect(cw_rect_make(X + W * 0.5f - dw, Y, dw * 2, H), rgba(0.82f, 0.84f, 0.90f, 0.22f));
-  cw_r2d_rect_lines(cw_rect_make(X + W * 0.5f - dw, Y, dw * 2, H), 2, rgba(1, 1, 1, 0.3f));
-  /* the ends curve that way, the middle rolls straight: small paths up the lane, as the ball will go */
-  for (int k = 0; k < 3; k++) {
-    float x = X + W * (0.12f + 0.12f * (float)k);
-    hook_arrow(x, Y + H * 0.5f, H - 14, -1, HL);
-    hook_arrow(X + W - (x - X), Y + H * 0.5f, H - 14, 1, HR);
+  /* the lights ahead: where the ball goes with the spin it has now */
+  float bx, by, bz;
+  bw_sim_ball_pos(&G.sim, &bx, &by, &bz);
+  t3_vec3 v = cw_body3d_velocity(G.sim.ball);
+  float vx = v.x * BW_PPM, vz = v.z * BW_PPM, end = BW_PIN_ROW_Z - BW_PIN_SPACING;
+  if (vz < 100) return;
+  for (int i = 1; i <= 14; i++) {
+    float z = bz + (end - bz) * (float)i / 14;
+    float x = bw_nudge_predict(bx, bz, vx, vz, s->curve, z);
+    cw_vec2 q = to_screen(x, 4, z);
+    if (hypotf(q.x - bc.x, q.y - bc.y) < rad + 8) continue;
+    cw_r2d_circle(q, 6 - 3 * (float)i / 14, 12, rgba(1, 0.92f, 0.55f, 0.75f - 0.35f * (float)i / 14));
   }
-  hook_arrow(960, Y + H * 0.5f, H - 14, 0, rgba(1, 1, 1, 0.9f));
-  float mx = X + (s->spin_pos * 0.5f + 0.5f) * W;
-  cw_r2d_rect(cw_rect_make(mx - 30, Y - 16, 60, H + 32), rgba(1, 1, 1, 0.18f));
-  cw_r2d_rect(cw_rect_make(mx - 14, Y - 12, 28, H + 24), s->spin_set ? GOLD : rgba(1, 1, 1, 1));
 }
 
 /* a computer bowler's ball: the first person at the table may hurry it along (a fast-forward sign while it does) */
@@ -453,20 +515,30 @@ static void hurry_line(void) {
   prompt(line, who, cw_v2(960, y), 36, QUIET, CW_ALIGN_CENTER);
 }
 
+/* the bowler's line at the foot of the screen: what to press now (aiming, holding the meter, steering the roll) */
 static void help_line(void) {
   int up = G.match.up;
   const seat_info *st = &G.seat[up];
-  if (G.state != ST_AIM || G.shot.power_set || st->kind == SEAT_CPU) return;
-  const float y = 1004;
+  const bw_shot *s = &G.shot;
+  if (st->kind == SEAT_CPU) return;
   bool touch = cw_prompt_device_of(up) == CW_PROMPT_TOUCH;
-  const char *line = touch ? (st->helper ? "Pull back from the ball and let go!" : "Pull back from the ball: the angle aims, the length is power")
-                           : st->helper ? "{aim_left|aim_right}: aim    {throw}: roll!"
-                                        : "{aim_left|aim_right}: aim    {step_left|step_right}: step    {pull_back}: power    {throw}: go";
-  cw_vec2 sz = touch ? cw_v2(0, 0) : cw_prompt_text_size(font, line, up, 40);
-  float w = touch ? 1300 : sz.x + 80;
+  const char *line = NULL;
+  if (G.state == ST_AIM && !s->power_set) {
+    if (s->charging) line = "Let go of {throw} to roll!";
+    else if (touch) line = "Pull back from the ball and let go!";
+    else line = st->helper ? "{aim_left|aim_right}: aim    hold {throw}: power, let go: roll!"
+                           : "{aim_left|aim_right}: aim    {step_left|step_right}: step    hold {throw}: power, let go: roll!";
+  } else if (G.state == ST_ROLL && !G.sim.crossed && !G.sim.in_gutter && !G.sim.hit_rack && s->nudge_used < BW_NUDGE_BUDGET) {
+    line = touch ? "Hold a side: steer the spin" : "{aim_left|aim_right}: steer the spin";
+  }
+  if (!line) return;
+  const float y = 1004;
+  bool glyphs = strchr(line, '{') != NULL;
+  cw_vec2 sz = glyphs ? cw_prompt_text_size(font, line, up, 40) : cw_v2(cw_font_measure(font, line, &(cw_text_style){ .size = 40 }).width, 40);
+  float w = sz.x + 80;
   cw_r2d_round_rect(cw_rect_make(960 - w * 0.5f, y - 12, w, 66), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.8f));
-  if (touch) text(line, 960, y, 40, QUIET, CW_ALIGN_CENTER);
-  else prompt(line, up, cw_v2(960, y), 40, QUIET, CW_ALIGN_CENTER);
+  if (glyphs) prompt(line, up, cw_v2(960, y), 40, QUIET, CW_ALIGN_CENTER);
+  else text(line, 960, y, 40, QUIET, CW_ALIGN_CENTER);
 }
 
 /* the turn card: whose ball it is, in their colour, over the lane's near end (the elves stay in view, waving): a cream
@@ -755,12 +827,14 @@ void hud_draw(void) {
     return;
   }
   dizzy();
-  if (G.state == ST_AIM && G.seat[G.match.up].kind != SEAT_CPU) aim_arrow();
-  if (G.state == ST_AIM && G.seat[G.match.up].kind == SEAT_CPU && G.shot.pull > 0) aim_arrow();
+  if (G.state == ST_AIM && (G.seat[G.match.up].kind != SEAT_CPU || G.shot.charging)) aim_arrow();
+  nudge_hud();
   if (G.state != ST_DONE) cards();
   /* the bowler's sheet: on their turn card and for the count; while they aim the rack has the top of the screen */
   if (G.state == ST_TURN || G.state == ST_ROLL) sheet(G.match.up, 124);
-  if (G.state == ST_AIM && G.shot.power_set && !G.seat[G.match.up].helper) curve_meter();
+  /* the power meter: while a person aims (empty until the button is held, so it is there to be read), while anyone
+   * holds it, and a moment after the release */
+  if ((G.state == ST_AIM && (G.seat[G.match.up].kind != SEAT_CPU || G.shot.charging)) || (G.state == ST_ROLL && G.power_shown > 0)) power_meter();
   help_line();
   hurry_line();
   if (G.turn_card && (G.state == ST_TURN || (G.state == ST_AIM && G.state_t < 0.3f))) turn_card();
@@ -784,16 +858,16 @@ void hud_page(cw_vec2 canvas) {
   AUDIT_TEXT("HOW TO PLAY", cw_v2(x - m.width * 0.5f, y), &st);
   y += 120 * s;
   static const char *const L[] = {
-    "{aim_left|aim_right}: aim at the elves. {throw}: roll!",
-    "Bumpers keep the ball out of the gutters.",
-    "No bumpers? Then {pull_back} draws the ball back for power,",
-    "{step_left|step_right} steps across, and a meter sets the curve.",
+    "{aim_left|aim_right}: aim at the elves.",
+    "Hold {throw}: the power meter fills. Let go to roll!",
+    "Rolling? {aim_left|aim_right} steers the spin: hook it in!",
+    "{step_left|step_right} steps across. Bumpers keep it out of the gutters.",
     "The gold star hat hops along the back: knock it down for a star!",
     "All ten in one ball: a STRIKE! In two: a SPARE!",
   };
   for (int i = 0; i < 6; i++) {
     audit_prompt(L[i], -1, cw_v2(x, y), 40 * s, QUIET, CW_ALIGN_CENTER, __LINE__);
-    y += (i == 2 ? 62 : 86) * s;
+    y += 86 * s;
   }
   star_shape(x - 520 * s, 690 * s, 22 * s, 0, GOLD);
   audit_publish();

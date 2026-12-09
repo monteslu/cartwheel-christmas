@@ -55,6 +55,9 @@ typedef struct bw_sim {
   bool old_pins;         /* the scatter check's control (bw_sim_build), never in play */
   int hook_control;      /* the hook checks' controls, never in play: BW_HOOK_PUSH_ONLY, BW_HOOK_ORIGINAL_LOW */
   bool hook_rolling;     /* the ball could not afford the skid any more and rolls (bowl.h) */
+  float nudge;           /* the side spin the bowler has wound on (shot.h's curve), -1..1: bw_sim_set_nudge */
+  bool crossed;          /* the ball has reached the rack's front this ball (x_at_pins is where) */
+  float x_at_pins;       /* px across, where the ball reached the head pin's row less a pin spacing */
   bool rolling;
   float settle_t;
   bool hit_rack, in_gutter;
@@ -89,6 +92,9 @@ void bw_sim_place_ball_at(bw_sim *s, float x);
 void bw_sim_set_bumpers(bw_sim *s, bool up);
 /* throws it: velocity in px/s, and the curve it was thrown with (-1..1) for the hook */
 void bw_sim_throw(bw_sim *s, float vx, float vz, float throw_spin);
+
+/* the spin the bowler steers while the ball rolls (shot.h bw_shot_nudge): bends the ball until it reaches the rack */
+void bw_sim_set_nudge(bw_sim *s, float curve);
 
 /* One fixed step (1/60 s): the hook, the world, the events, the settle clock. Returns true when the ball has come to
  * rest with the pins still (the original's endOfBall moment). */

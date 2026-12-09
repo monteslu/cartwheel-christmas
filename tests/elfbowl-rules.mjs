@@ -11,6 +11,12 @@
 //
 // Control: elfbowl_rules_check_broken (a strike's bonus forgets its second ball) must fail.
 //
+// THE THROW's rules too (games/elfbowl/tools/shot_check.c over src/shot.c): the power meter climbs from its floor to full
+// in BW_POWER_RISE s and back, and the power let go at is what it showed, so a quick release throws a weak ball and a
+// release near the top a strong one (40%+ faster), a tap still throws (the floor; the helper's floor is firmer), the
+// sweet band is near the top; the nudge winds spin no further than a full curve and stops at its budget; the bend goes
+// the way it is wound. Control: elfbowl_shot_check_broken (the release ignores the meter) must fail.
+//
 //   node tests/elfbowl-rules.mjs [--bin <dir with elfbowl_rules_check>]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
@@ -20,7 +26,7 @@ import { oracle } from './lib/bowling-oracle.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-function findBin(name) {
+function findBin(name, tool = 'rules_check', src = 'rules.c', broken = 'ELFBOWL_RULES_BROKEN') {
   const i = process.argv.indexOf('--bin');
   if (i > 0) return join(process.argv[i + 1], name);
   const walk = (d, depth) => {
@@ -37,7 +43,7 @@ function findBin(name) {
   // no native build (CI runs the rules before any build): the rules alone, compiled here with the system's C compiler
   const out = join(ROOT, 'out/elfbowl-rules'), bin = join(out, name), G = join(ROOT, 'games/elfbowl');
   mkdirSync(out, { recursive: true });
-  execFileSync(process.env.CC || 'cc', ['-O2', '-std=c11', ...(name.endsWith('_broken') ? ['-DELFBOWL_RULES_BROKEN=1'] : []), '-o', bin, join(G, 'tools/rules_check.c'), join(G, 'src/rules.c')], { stdio: 'inherit' });
+  execFileSync(process.env.CC || 'cc', ['-O2', '-std=c11', ...(name.endsWith('_broken') ? [`-D${broken}=1`] : []), '-o', bin, join(G, `tools/${tool}.c`), join(G, `src/${src}`), '-lm'], { stdio: 'inherit' });
   return bin;
 }
 
@@ -164,4 +170,36 @@ if (!control.bad.length) {
   ok = false;
   console.error('FAIL: the control (a strike forgets its second bonus ball) passed: this check cannot see a scoring bug');
 } else console.log(`ok: the control fails as it must (${control.bad.length} disagreements)`);
+
+// ── the throw ─────────────────────────────────────────────────────────
+function throwRules(bin) {
+  const L = execFileSync(bin, { encoding: 'utf8' }).trim().split('\n').map((l) => JSON.parse(l));
+  const bad = [], pw = (h) => L.filter((l) => l.kind === 'power' && l.helper === h);
+  for (const h of [0, 1]) {
+    const p = pw(h), floor = h ? 0.6 : 0.3, at = (fr) => p.find((l) => l.frames === fr);
+    if (p.length < 8) { bad.push(`helper ${h}: ${p.length} power rows`); continue; }
+    for (const l of p) if (Math.abs(l.power - l.fill) > 1e-3) bad.push(`helper ${h}, held ${l.frames} frames: let go at ${l.power}, the meter showed ${l.fill}`);
+    const tap = at(1), weak = at(15), strong = at(60), over = at(100);
+    if (!tap.goes || Math.abs(tap.power - floor) > 0.02) bad.push(`helper ${h}: a tap threw ${tap.power} (goes ${tap.goes}), the floor is ${floor}`);
+    if (!(strong.speed >= weak.speed * 1.4)) bad.push(`helper ${h}: held a second ${strong.speed} px/s against a quarter second ${weak.speed}: the release must set the power`);
+    if (!(at(63).power > 0.97)) bad.push(`helper ${h}: held its rise the meter reached ${at(63).power}, not full`);
+    if (!(over.power < strong.power - 0.2)) bad.push(`helper ${h}: held on past full the meter did not come back down (${over.power})`);
+    for (let k = 1; k < p.length; k++) if (p[k].frames <= 63 && p[k].power < p[k - 1].power) bad.push(`helper ${h}: the meter fell on its way up at ${p[k].frames} frames`);
+    const sweet = p.filter((l) => l.sweet);
+    if (!sweet.length || sweet.some((l) => l.power < 0.75)) bad.push(`helper ${h}: the sweet band at ${sweet.map((l) => l.power)}`);
+  }
+  const n = L.filter((l) => l.kind === 'nudge');
+  if (n.length !== 3 || Math.abs(n[0].curve - 1) > 1e-3 || Math.abs(n[1].curve - 0.5) > 1e-3 || Math.abs(n[2].curve - 0.5) > 1e-3 || Math.abs(n[2].used - 1.5) > 1e-3)
+    bad.push(`the nudge: ${JSON.stringify(n)} (want a full curve right, then half back with the budget of 1.5 spent, then nothing)`);
+  const b = L.filter((l) => l.kind === 'bend');
+  const bx = (c) => (b.find((l) => l.curve === c) || {}).x;
+  if (!(bx(0) === 0 && bx(1) < -100 && bx(-1) > 100 && Math.abs(bx(0.5) * 2 - bx(1)) < 1)) bad.push(`the bend: ${JSON.stringify(b)} (+ spin bends toward -x, in proportion)`);
+  return { bad, n: L.length };
+}
+const tg = throwRules(findBin('elfbowl_shot_check', 'shot_check', 'shot.c', 'ELFBOWL_SHOT_BROKEN'));
+const tc = throwRules(findBin('elfbowl_shot_check_broken', 'shot_check', 'shot.c', 'ELFBOWL_SHOT_BROKEN'));
+if (tg.bad.length) ok = false, console.error(`FAIL the throw:\n  ${tg.bad.join('\n  ')}`);
+else console.log(`ok: the throw: the power let go at is the meter's, a quarter-second release throws far softer than a full one, a tap throws the floor, the meter turns back down past full; the nudge stops at a full curve and its budget`);
+if (!tc.bad.length) ok = false, console.error('FAIL: the throw control (the release ignores the meter) passed');
+else console.log(`ok: the throw control fails as it must (${tc.bad.length} problems, e.g. ${tc.bad[0]})`);
 process.exit(ok ? 0 : 1);

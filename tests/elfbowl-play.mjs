@@ -27,7 +27,7 @@ const FIELDS = ['shell.screen_now', 'game.state', 'game.playing', 'hud.prompt', 
 // title and join screens, where the shell draws South to play and join; Start on the join screen once joined)
 const BOT = `(() => {
   let joined = false, lastPress = -99;
-  const BTN = { throw: 'south', ui_accept: 'south', ui_back: 'east', pull_back: 'down' };
+  const BTN = { throw: 'south', ui_accept: 'south', ui_back: 'east' };
   return (f, h, t) => {
     const scr = f['shell.screen_now'], st = f['game.state'];
     if (st === 5 && f['game.done']) return { stop: true, result: 'done' };

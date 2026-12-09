@@ -12,6 +12,10 @@
  * bowling_simcheck scatter: THE SCATTER (tests/elfbowl-sim.mjs), {"kind":"scatter", ...} for each of 23 balls from a fresh
  *                          rack: solid balls around both pockets, hooks into the pocket, slow balls
  *
+ * bowling_simcheck nudge: THE NUDGE, {"kind":"nudge", ...} for straight balls at three powers with the stick held left,
+ *                          not at all, and right for the whole roll: where each reached the rack and whether it stayed on
+ *                          the boards
+ *
  * bowling_simcheck path <aim rad> <power 0..1> <spin -1..1>: one ball from a fresh rack, logged as the cart's trace
  * logs it (BP <n> <x> <y> <z> after each step, BE <down> <gutter> <x> <y> <z> at rest), for the hook checks */
 #include <math.h>
@@ -50,6 +54,30 @@ static int roll(float aim, float power, float spin, float *x_at_pins, float *max
 }
 
 static void fresh_rack(void) { bw_sim_reset_rack(&S); }
+
+/* THE NUDGE: a straight ball from the middle at this power, the stick held dir (-1..1) from the release for the whole
+ * roll, as the game winds it (shot.c, then the sim): where it reached the rack's front, whether it went in a gutter, and
+ * the spin wound. ELFBOWL_NUDGE_OFF=1 (the control) winds it but never hands it to the ball. */
+static void nudge(float power, float dir) {
+  fresh_rack();
+  bw_sim_place_ball(&S);
+  bw_shot sh;
+  memset(&sh, 0, sizeof sh);
+  sh.power_set = true, sh.power = power;
+  float vx, vz;
+  bw_shot_launch(&sh, &vx, &vz);
+  bw_sim_throw(&S, vx, vz, 0);
+  bool off = getenv("ELFBOWL_NUDGE_OFF") != NULL, gutter = false;
+  int n = 0;
+  for (; n < 60 * 30; n++) {
+    if (!S.hit_rack && !S.in_gutter && !S.crossed) bw_shot_nudge(&sh, dir, DT);
+    bw_sim_set_nudge(&S, off ? 0 : sh.curve);
+    if (bw_sim_step(&S, DT)) break;
+    if (S.in_gutter) gutter = true;
+  }
+  printf("{\"kind\":\"nudge\",\"power\":%.2f,\"dir\":%.0f,\"x_at_pins\":%.1f,\"crossed\":%s,\"gutter\":%s,\"curve\":%.2f,\"used\":%.2f,\"down\":%d}\n",
+         power, dir, S.x_at_pins, S.crossed ? "true" : "false", gutter ? "true" : "false", sh.curve, sh.nudge_used, bw_sim_count_down(&S));
+}
 
 static int path(float aim, float power, float spin) {
   bw_sim_place_ball(&S);
@@ -150,7 +178,7 @@ int main(int argc, char **argv) {
     int n = 0;
     for (int l = 0; l < 6; l++)
       for (int k = 0; k < legs[l].frames; k++, n++) {
-        bw_shot_pad(&sh, legs[l].steer, false, false, DT);
+        bw_shot_pad(&sh, legs[l].steer, DT);
         float a = sh.aim * 57.29578f;
         if (getenv("ELFBOWL_AIM_STEPPED")) a = roundf(a); /* the control: a line that jumps a degree at a time */
         float d = a - prev;
@@ -195,6 +223,12 @@ int main(int argc, char **argv) {
       for (int side = 1; side >= -1; side -= 2) snprintf(label, sizeof label, "solid %+d", side * t), scatter(label, (float)(side * t), 1.0f, 0);
     for (int t = 70; t <= 90; t += 5) snprintf(label, sizeof label, "hook %+d", t), scatter(label, (float)t, 1.0f, 0.6f);
     for (int t = 80; t <= 110; t += 10) snprintf(label, sizeof label, "light %+d", t), scatter(label, (float)t, 0.33f, 0);
+    return 0;
+  }
+  if (argc >= 2 && !strcmp(argv[1], "nudge")) {
+    static const float POW[] = { 0.32f, 0.45f, 0.7f, 1.0f };
+    for (int p = 0; p < 4; p++)
+      for (int d = -1; d <= 1; d++) nudge(POW[p], (float)d);
     return 0;
   }
   if (argc == 5 && !strcmp(argv[1], "path")) return path(strtof(argv[2], NULL), strtof(argv[3], NULL), strtof(argv[4], NULL));
