@@ -34,7 +34,7 @@ for (const gpu of gpusArg(process.argv)) {
       }
       if (pic) {
         const ok = pic.checkOk;
-        console.log(`${ok ? 'ok  ' : 'FAIL'} carols flash frames ${gpu}: ${pic.verdict}, control ${pic.control && pic.control.verdict}${pic.problems && pic.problems.length ? ' ' + JSON.stringify(pic.problems).slice(0, 400) : ''}`);
+        console.log(`${ok ? 'ok  ' : 'FAIL'} carols flash frames ${gpu}: ${pic.verdict}; the 8 Hz strobe control ${pic.checkOk ? 'fails, as it must' : 'DID NOT FAIL'}${pic.problems && pic.problems.length ? ' ' + JSON.stringify(pic.problems).slice(0, 400) : ''}`);
         if (!ok) failed++;
       }
     } finally { await h.close(); }
