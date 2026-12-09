@@ -18,8 +18,8 @@ if [ "${1:-}" != --compose-only ]; then
   AUTO="$CARTS/workshop_auto.wasc"; GAME="$CARTS/workshop.wasc"
   # the cover and the icon: the toys on the rug, close, an elf among them
   SHOW=(WS_PLAY=1:c1 WS_ALONE=1 WS_SEED=5 WS_SHOWCASE=1 WS_NO_HUD=1)
-  shot "$AUTO" 140 "$OUT/stage-cover.png" --size 3840x2160 "${SHOW[@]}" "WS_COVER=-0.5,2.4,6.6,-0.4,0.5,2.6,38"
-  shot "$AUTO" 140 "$OUT/stage-icon.png" --size 3840x2160 "${SHOW[@]}" "WS_COVER=-1.0,1.35,4.5,-1.15,0.55,2.0,32"
+  shot "$AUTO" 140 "$OUT/stage-cover.png" --size 3840x2160 "${SHOW[@]}" "WS_COVER=-2.3,2.6,7.0,-2.1,0.95,2.6,38"
+  shot "$AUTO" 140 "$OUT/stage-icon.png" --size 3840x2160 "${SHOW[@]}" "WS_COVER=-2.15,1.55,4.9,-2.35,0.78,2.1,32"
   # the background and the title: the whole workshop at work, no HUD
   shot "$AUTO" 1500 "$OUT/stage-wide.png" --size 3840x2160 WS_PLAY=3:c1,c2,c1,c0 WS_SEED=7 WS_NO_HUD=1
   shot "$AUTO" 1500 "$OUT/stage-title.png" --size 3840x2160 WS_PLAY=1:c1,c2,c1,c0 WS_SEED=7 WS_NO_HUD=1 "WS_COVER=0,9.5,9.6,0,0,0.6,44"
@@ -28,7 +28,7 @@ if [ "${1:-}" != --compose-only ]; then
   shot "$AUTO" 2400 "$OUT/play-2.png" WS_PLAY=2:c1,c2,c1,c0 WS_SEED=3
   shot "$AUTO" 2100 "$OUT/play-3.png" WS_PLAY=3:c2,c1,c1,c2 WS_SEED=4
   shot "$GAME" 240 "$OUT/play-ready.png" WS_PLAY=1:p,c0
-  shot "$AUTO" 2280 "$OUT/play-results.png" WS_PLAY=1:c1,c2,c1 WS_SEED=7 WS_SECS=30
+  shot "$AUTO" 2520 "$OUT/play-results.png" WS_PLAY=1:c1,c2,c1 WS_SEED=7 WS_SECS=30
 fi
 [ "${1:-}" = --shots-only ] && exit 0
 

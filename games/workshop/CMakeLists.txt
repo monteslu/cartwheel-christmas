@@ -8,7 +8,7 @@ set(WS_SRC src/main.c src/world.c src/elves.c src/models.c src/mesh.c src/geo.c 
 set(WS_PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/workshop.txt)
 set(WS_DESC "Elves build toys for Santa's sleigh: grab the parts off the belts, hammer them together, paint them, wrap them and load the sleigh before it leaves. One to four friends on one screen with computer elves, three busy nights.")
 cw_add_app(workshop SOURCES ${WS_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets PROGRAMS ${WS_PROGRAMS}
-  TITLE "Elf Toyworks" DESCRIPTION "${WS_DESC}" AUTHOR "Luis Montes")
+  ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Elf Toyworks" DESCRIPTION "${WS_DESC}" AUTHOR "Luis Montes")
 cw_add_app(workshop_auto SOURCES ${WS_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets PROGRAMS ${WS_PROGRAMS}
   TITLE "Elf Toyworks self-playing" DESCRIPTION "Elf Toyworks worked by computer elves in every seat." AUTHOR "Luis Montes")
 target_compile_definitions(workshop_auto PRIVATE WORKSHOP_AUTOPILOT=1)
