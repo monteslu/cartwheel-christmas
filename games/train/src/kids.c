@@ -85,6 +85,14 @@ void kids_init(void) {
 /* where a kid stands for their cursor's tile: a corner of it on the snow (never in the water, never up a face) */
 static t3_vec3 stand_at(const sim_game *G, int i) {
   const sim_seat *s = &G->s[i];
+  if (cheering && G->state == RS_WON) { /* in a row on the snow in front of the train at the station, facing the camera */
+    int gr = 0;
+    for (int r = 0; r < ROWS; r++)
+      if (G->L.t[r][G->L.w - 1].terrain == T_GOAL) gr = r;
+    t3_vec3 g = tile_pos(G->L.w - 2, gr);
+    float x = g.x - 1.5f + ((float)i - 1.5f) * 1.5f, z = g.z + 2.4f + (float)(i % 2) * 0.5f;
+    return (t3_vec3){ x, world_ground(x, z), z };
+  }
   t3_vec3 c = tile_pos(s->c, s->r);
   static const float OFF[8][2] = { { -1.5f, 1.4f }, { 1.5f, 1.4f }, { -1.5f, -1.2f }, { 1.5f, -1.2f }, { -2.4f, 0.4f }, { 2.4f, 0.4f }, { 0, 2.2f }, { -2.2f, 2.2f } };
   int start = i % 2; /* (two kids on one tile stand on different corners) */

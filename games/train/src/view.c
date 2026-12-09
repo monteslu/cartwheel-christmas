@@ -70,12 +70,12 @@ void view_end(const sim_game *G, float t) {
   if (G->state == RS_OUT) g = train3d_engine_pos();
   float k = clampf(t / 2.5f, 0, 1), e = k * k * (3 - 2 * k);
   float x = cx + (g.x - 2 - cx) * e, z = ((float)ROWS * TILE * 0.5f + 1.5f) + (g.z + 1.0f - ((float)ROWS * TILE * 0.5f + 1.5f)) * e;
-  aim(x, z, 43 + (17 - 43) * e, 0.93f + (0.42f - 0.93f) * e, -0.25f * e + 0.05f * cw_sin(t * 0.3f) * e);
+  aim(x, z - 0.5f * e, V_DIST + (21 - V_DIST) * e, V_PITCH + (0.5f - V_PITCH) * e, -0.18f * e + 0.05f * cw_sin(t * 0.3f) * e);
 }
 
 bool view_project(t3_vec3 p, cw_vec2 *out) {
   cw_vec2 cv = cw_r2d_canvas_size();
   float depth;
   *out = cw_camera3d_world_to_screen(cam, (cw_rect){ 0, 0, cv.x, cv.y }, p, &depth);
-  return depth > 0 && depth < 1;
+  return depth > 0;
 }

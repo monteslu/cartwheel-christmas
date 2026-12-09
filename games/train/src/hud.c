@@ -345,13 +345,13 @@ static void end_screen(float size) {
     float a = smooth01((t - 120 - (float)i * 12) / 20.0f);
     if (a <= 0) continue;
     t3_vec3 hp = kid_pos(i);
-    hp.y += 2.0f;
+    hp.y += 2.3f;
     cw_vec2 p;
     if (!view_project(hp, &p)) continue;
     const char *aw = AWARD_NAME[GS.award[i]];
     cw_text_style bs = { .size = size * 0.95f };
     float bw = cw_font_measure(F, aw, &bs).width + size * 1.4f;
-    float x = fminf(fmaxf(p.x, bw * 0.5f + 8), cv.x - bw * 0.5f - 8), y = fmaxf(p.y - size * (1.4f + 1.6f * (float)(i % 2)), size * 9);
+    float x = fminf(fmaxf(p.x, bw * 0.5f + 8), cv.x - bw * 0.5f - 8), y = fmaxf(p.y - size * 1.6f, size * 9);
     cw_r2d_round_rect((cw_rect){ x - bw * 0.5f, y, bw, size * 1.5f }, size * 0.75f, 8, old_pill() ? cw_rgba(1, 0.95f, 0.75f, a) : hexc(KIDS[i].color, a));
     cw_r2d_round_rect((cw_rect){ x - bw * 0.5f + 3, y + 3, bw - 6, size * 1.5f - 6 }, size * 0.7f, 8, old_pill() ? cw_rgba(1, 0.95f, 0.75f, a) : cw_rgba(0.06f, 0.09f, 0.24f, 0.92f * a));
     if (a > 0.3f) text_plain(F, aw, x, y + size * 0.2f, size * 0.95f, old_pill() ? cw_rgba(1, 1, 1, 1) : cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);

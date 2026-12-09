@@ -211,19 +211,25 @@ static bool any_pressed(cw_action a) {
 
 static void give_awards(void) {
   const sim_game *G = &GS.game;
-  for (int i = 0; i < SEATS; i++) {
+  /* each kid the first award they earned that nobody has yet (the most pieces the train ran over first); a kid who
+   * earned none is a Super Helper */
+  bool taken[AW_COUNT] = { false };
+  int order[SEATS] = { 0, 1, 2, 3 };
+  for (int a = 0; a < SEATS; a++)
+    for (int b = a + 1; b < SEATS; b++)
+      if (G->s[order[b]].used > G->s[order[a]].used) { int t = order[a]; order[a] = order[b], order[b] = t; }
+  for (int k = 0; k < SEATS; k++) {
+    int i = order[k];
     const sim_seat *s = &G->s[i];
-    int aw = AW_HELPER;
-    if (s->tunnels > 0) aw = AW_TUNNEL;
-    else if (s->bridges > 0) aw = AW_BRIDGE;
-    else if (s->switches > 0) aw = AW_SWITCH;
-    else if (s->bundles > 0) aw = AW_CRATE;
-    /* the most pieces the train ran over: the track boss */
-    bool best = s->used > 0;
-    for (int j = 0; j < SEATS; j++)
-      if (j != i && G->s[j].used > s->used) best = false;
-    if (best) aw = AW_BUILDER;
-    GS.award[i] = aw;
+    int want[5], n = 0;
+    if (k == 0 && s->used > 0) want[n++] = AW_BUILDER;
+    if (s->tunnels > 0) want[n++] = AW_TUNNEL;
+    if (s->bridges > 0) want[n++] = AW_BRIDGE;
+    if (s->switches > 0) want[n++] = AW_SWITCH;
+    if (s->bundles > 0) want[n++] = AW_CRATE;
+    GS.award[i] = AW_HELPER;
+    for (int q = 0; q < n; q++)
+      if (!taken[want[q]]) { GS.award[i] = want[q], taken[want[q]] = true; break; }
   }
 }
 
