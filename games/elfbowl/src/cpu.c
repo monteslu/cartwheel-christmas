@@ -39,7 +39,7 @@ void cpu_plan_ball(cpu_plan *p, int level, const bw_sim *s, float stance_now, bo
   float bz = BW_FOUL_Z + BW_BALL_R;
   p->aim = atan2f(aim_x - p->stance, tz - bz);
   /* the power it means to let go at, and how close to it its hand is */
-  static const float POW[3][2] = { { 0.66f, 0.14f }, { 0.80f, 0.10f }, { 0.84f, 0.08f } };
+  static const float POW[3][2] = { { 0.66f, 0.14f }, { 0.78f, 0.10f }, { 0.82f, 0.08f } };
   static const float SLOP[3] = { 0.10f, 0.05f, 0.02f };
   float floor = helper ? BW_POWER_FLOOR_HELPER : BW_POWER_FLOOR;
   p->power = POW[l][0] + POW[l][1] * rnd() + err() * SLOP[l];
