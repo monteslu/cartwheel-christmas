@@ -12,6 +12,8 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   Starlight Sleigh do, and step down during play on a machine that cannot keep up.
 - **Sled Dash** no longer forces Auto back to High after loading or on a first run; it keeps the start the engine
   chose (High, or the host's preset). A save left on a low step by an older version still goes back to that start once.
+- **Tinsel Tracks** and **Gingerbread Builders** start their graphics on Auto at the host's preset (High without one)
+  after loading; they were left on Very Low, the last step their loading screen draws.
 
 ## 0.16.0
 
