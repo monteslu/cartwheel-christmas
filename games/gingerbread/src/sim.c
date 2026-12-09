@@ -10,13 +10,13 @@
 
 /* the pieces: outlines, materials. Gingerbread grips (friction 0.85), a peppermint rolls. */
 const piece_def PIECE[PK_COUNT] = {
-  [PK_WALL] = { "wall", 0, 0.15f, 0.62f, 0, { { 0 } }, 0.02f, 1.0f, 0.85f, 0.02f, 0, 0.95f, 2 },
-  [PK_SLAB] = { "slab", 0, 1.15f, 0.13f, 0, { { 0 } }, 0.02f, 1.0f, 0.85f, 0.02f, 0, 1.15f, 2 },
-  [PK_ROOF] = { "roof", 1, 0, 0, 3, { { -1.3f, -0.33f }, { 1.3f, -0.33f }, { 0, 0.72f } }, 0.03f, 0.8f, 0.45f, 0.02f, 0, 1.25f, 4 },
-  [PK_BRICK] = { "brick", 0, 0.3f, 0.3f, 0, { { 0 } }, 0.03f, 1.0f, 0.85f, 0.02f, 0, 0.6f, 1 },
+  [PK_WALL] = { "wall", 0, 0.15f, 0.62f, 0, { { 0 } }, 0.02f, 1.0f, 1.1f, 0.0f, 0, 0.95f, 2 },
+  [PK_SLAB] = { "slab", 0, 1.15f, 0.13f, 0, { { 0 } }, 0.02f, 1.0f, 1.1f, 0.0f, 0, 1.15f, 2 },
+  [PK_ROOF] = { "roof", 1, 0, 0, 3, { { -1.3f, -0.33f }, { 1.3f, -0.33f }, { 0, 0.72f } }, 0.03f, 0.8f, 0.7f, 0.0f, 0, 1.25f, 4 },
+  [PK_BRICK] = { "brick", 0, 0.3f, 0.3f, 0, { { 0 } }, 0.03f, 1.0f, 1.1f, 0.0f, 0, 0.6f, 1 },
   [PK_GUMDROP] = { "gumdrop", 1, 0, 0, 7, { { -0.22f, -0.09f }, { 0.22f, -0.09f }, { 0.19f, 0.03f }, { 0.11f, 0.12f }, { 0, 0.15f }, { -0.11f, 0.12f }, { -0.19f, 0.03f } },
-                   0.02f, 0.9f, 0.9f, 0.05f, 0, 0.44f, 4 },
-  [PK_MINT] = { "mint", 2, 0.2f, 0, 0, { { 0 } }, 0, 0.9f, 0.5f, 0.1f, 0.03f, 0.12f, 1 },
+                   0.02f, 0.9f, 1.0f, 0.0f, 0, 0.44f, 4 },
+  [PK_MINT] = { "mint", 2, 0.2f, 0, 0, { { 0 } }, 0, 0.9f, 0.6f, 0.0f, 0.12f, 0.12f, 1 },
   [PK_CANE] = { "cane", 3, 0.075f, 0.42f, 0, { { 0 } }, 0, 0.7f, 0.6f, 0.05f, 0, 0.15f, 4 },
   [PK_ICING] = { "icing", 2, 0.22f, 0, 0, { { 0 } }, 0, 0.5f, 0.6f, 0.0f, 0, 0.3f, 1 },
 };
@@ -54,9 +54,9 @@ int sim_order(uint32_t seed, int round, int i) {
     case 0: case 1: return PK_WALL;
     case 2: return PK_SLAB;
     case 3: return candy_of(r, round);
-    case 4: return r % 3 == 0 ? PK_BRICK : PK_WALL;
+    case 4: return r % 2 ? PK_BRICK : candy_of(r >> 9, round);
     case 5: return candy_of(r >> 3, round);
-    case 6: return cycle % 2 == 1 ? PK_ROOF : PK_SLAB;
+    case 6: return cycle % 2 == 1 ? PK_BRICK : PK_SLAB; /* (a ceiling and the roof come last: spawn) */
     default: return cycle % 3 == 1 ? PK_ICING : candy_of(r >> 6, round);
   }
 }
@@ -137,7 +137,15 @@ static bool overlaps(b2WorldId w, int kind, float x, float y, float a) {
 }
 
 /* user data on bodies: the slot + 1 (0 the plate and the counter) */
-static int slot_of_body(b2BodyId b) { return (int)(intptr_t)b2Body_GetUserData(b) - 1; }
+/* a body's slot (a search: a snapshot restored in place, as the computer elves' look-ahead does, keeps no user data) */
+static int slot_of_body(const sim_board *bd, b2BodyId b) {
+  if (B2_ID_EQUALS(b, bd->plate) || B2_ID_EQUALS(b, bd->counter)) return -1;
+  int u = (int)(intptr_t)b2Body_GetUserData(b) - 1;
+  if (u >= 0 && u < bd->n && B2_ID_EQUALS(bd->p[u].body, b)) return u;
+  for (int i = 0; i < bd->n; i++)
+    if ((bd->p[i].state == P_LIVE || bd->p[i].state == P_OFF) && B2_ID_EQUALS(bd->p[i].body, b)) return i;
+  return -1;
+}
 
 static void make_body(sim_board *bd, int slot, float vx, float vy) {
   sim_piece *p = &bd->p[slot];
@@ -148,7 +156,7 @@ static void make_body(sim_board *bd, int slot, float vx, float vy) {
   def.rotation = rot_of(p->a);
   def.linearVelocity = (b2Vec2){ vx, vy };
   def.userData = (void *)(intptr_t)(slot + 1);
-  def.angularDamping = 0.15f;
+  def.angularDamping = 0.6f, def.linearDamping = 0.1f;
   p->body = b2CreateBody(bd->world, &def);
   b2ShapeDef sd = b2DefaultShapeDef();
   sd.density = d->density, sd.material.friction = d->friction, sd.material.restitution = d->restitution;
@@ -293,7 +301,10 @@ static void spawn(sim_game *g, int s) {
   p->kind = st->next_kind;
   st->next_kind = st->kind_after;
   st->kind_after = next_for(g, st);
-  /* roof time: the last 20 s bring a roof to a house with none (shown in the preview as it comes) */
+  /* the roof: the last piece of every tray (shown in the preview as it comes), and in the last 20 s a roof to a house
+   * with none */
+  if (st->left - 1 == 2 && (g->mode == MODE_CONTEST || s == 0)) st->next_kind = PK_SLAB;
+  if (st->left - 1 == 1 && (g->mode == MODE_CONTEST || s == 0)) st->next_kind = PK_ROOF;
   if (g->time_left < 20 && !bd->roof_on_top && st->next_kind != PK_ROOF && st->roofs_placed == 0) st->next_kind = PK_ROOF;
   p->state = P_FALLING, p->seat = s;
   p->variant = (int)(rng_next(&st->rng) % 4);
@@ -316,7 +327,7 @@ static void land(sim_game *g, int s, cast_hit hit) {
   if (p->kind == PK_ICING) {
     /* caught when it touches the house or the board; on the counter it is gone */
     b2BodyId hb = b2Shape_GetBody(hit.shape);
-    int other = slot_of_body(hb);
+    int other = slot_of_body(bd, hb);
     bool caught = B2_ID_EQUALS(hb, bd->plate) || (other >= 0 && bd->p[other].state == P_LIVE && bd->p[other].on_house);
     if (caught) st->icing = st->icing < 9 ? st->icing + 1 : 9, st->events |= EV_ICING_GOT;
     else st->events |= EV_ICING_MISS;
@@ -389,7 +400,7 @@ static int ice(sim_board *bd) {
       b2BodyId a = b2Shape_GetBody(cd[k].shapeIdA), b = b2Shape_GetBody(cd[k].shapeIdB);
       b2BodyId other = B2_ID_EQUALS(a, p->body) ? b : a;
       if (B2_ID_EQUALS(other, bd->counter)) continue;
-      int o = slot_of_body(other);
+      int o = slot_of_body(bd, other);
       if (o >= 0 && (bd->p[o].state != P_LIVE || !bd->p[o].on_house)) continue;
       if (o >= 0 && o < i && bd->p[o].on_house) continue; /* each pair once (the lower slot makes it) */
       if (welded(p->body, other)) continue;
@@ -427,7 +438,7 @@ static void survey(sim_game *g, sim_board *bd, bool profile) {
       b2BodyId a = b2Shape_GetBody(cd[k].shapeIdA), b = b2Shape_GetBody(cd[k].shapeIdB);
       b2BodyId other = B2_ID_EQUALS(a, p->body) ? b : a;
       if (B2_ID_EQUALS(other, bd->plate)) adj_plate[i] = true;
-      int o = slot_of_body(other);
+      int o = slot_of_body(bd, other);
       if (o >= 0 && o < MAX_PIECES) adj[i][o >> 6] |= 1ull << (o & 63), adj[o][i >> 6] |= 1ull << (i & 63);
     }
   }
@@ -726,25 +737,179 @@ static float score_spot(const sim_game *g, const sim_seat *st, const sim_board *
   return s;
 }
 
+/* the flat places on top of the house (and the bare board): runs of the profile within 5 cm of one height, at least
+ * 0.45 m wide, on the board */
+typedef struct { float y, x0, x1; } plat;
+static int platforms(const sim_board *bd, plat *out, int cap) {
+  int n = 0, c = 0;
+  while (c < PROFILE_N) {
+    float x = sim_col_x(bd, c);
+    if (x < -bd->half_w + 0.03f || x > bd->half_w - 0.03f || bd->profile[c] < -0.1f) { c++; continue; }
+    int e = c;
+    float lo = bd->profile[c], hi = lo;
+    while (e + 1 < PROFILE_N) {
+      float v = bd->profile[e + 1], xx = sim_col_x(bd, e + 1);
+      if (xx > bd->half_w - 0.03f || fmaxf(hi, v) - fminf(lo, v) > 0.05f) break;
+      lo = fminf(lo, v), hi = fmaxf(hi, v), e++;
+    }
+    float w = (float)(e - c + 1) * (2 * bd->half_w + 1.2f) / (float)PROFILE_N;
+    if (w >= 0.45f && n < cap) out[n].y = hi, out[n].x0 = sim_col_x(bd, c) - 0.02f, out[n].x1 = sim_col_x(bd, e) + 0.02f, n++;
+    c = e + 1;
+  }
+  return n;
+}
+static float prof_at(const sim_board *bd, float x) { return bd->profile[sim_col(bd, x)]; }
+
+typedef struct { float x, s; int t; } cand;
+static int add_cand(cand *c, int n, int cap, float x, int t, float s) {
+  if (n < cap) c[n].x = x, c[n].t = t, c[n].s = s, n++;
+  return n;
+}
+/* where a house builder would put this piece: walls in pairs at the ends of a wide flat, a slab across two walls of
+ * the same height, a roof on the widest top, bricks and candy on flats */
+static int blueprint(const sim_board *bd, int kind, cand *c, int cap) {
+  plat P[32];
+  int np = platforms(bd, P, 32), n = 0;
+  for (int i = 0; i < np; i++) {
+    const plat *p = &P[i];
+    float w = p->x1 - p->x0, mid = (p->x0 + p->x1) * 0.5f;
+    switch (kind) {
+      case PK_WALL:
+      case PK_BRICK: {
+        float hw = kind == PK_WALL ? 0.15f : 0.3f, k = kind == PK_WALL ? 1.0f : 0.6f;
+        if (w >= 1.7f) {
+          /* a wall already standing just past one end: the other end makes the pair */
+          bool left = prof_at(bd, p->x0 - 0.1f) > p->y + 0.5f, right = prof_at(bd, p->x1 + 0.1f) > p->y + 0.5f;
+          float base = (kind == PK_WALL ? 10 : 7) + p->y * k + (w > 2.0f ? 1 : 0);
+          float off = fminf(w * 0.5f - hw - 0.17f, 0.9f); /* within a slab's reach of the other */
+          n = add_cand(c, n, cap, mid - off, 0, base + (right && !left ? 4 : 0) - (left ? 3 : 0));
+          n = add_cand(c, n, cap, mid + off, 0, base + (left && !right ? 4 : 0) - (right ? 3 : 0));
+        } else if (kind == PK_WALL && w >= 1.15f) n = add_cand(c, n, cap, mid, 1, 4 + p->y);
+        else if (w >= 2 * hw + 0.12f) n = add_cand(c, n, cap, mid, 0, (kind == PK_WALL ? 1.5f : 4.0f) + p->y * k);
+        break;
+      }
+      case PK_SLAB:
+        for (int j = i + 1; j < np; j++) {
+          const plat *q = &P[j];
+          if (fabsf(q->y - p->y) > 0.07f) continue;
+          float span = q->x1 - p->x0, cx = (p->x0 + q->x1) * 0.5f;
+          if (span > 2.35f || span < 1.0f) continue;
+          if (cx - 1.15f > p->x1 - 0.08f || cx + 1.15f < q->x0 + 0.08f) continue;
+          n = add_cand(c, n, cap, cx, 0, 14 + p->y);
+        }
+        if (w >= 1.0f) n = add_cand(c, n, cap, mid, 0, 4 + p->y + w);
+        break;
+      case PK_ROOF:
+        if (w >= 1.3f) n = add_cand(c, n, cap, mid, 0, 9 + p->y + w);
+        else n = add_cand(c, n, cap, mid, 0, 2 + p->y);
+        break;
+      case PK_GUMDROP:
+      case PK_MINT:
+      case PK_CANE:
+        if (w >= 1.7f) n = add_cand(c, n, cap, mid + (kind == PK_CANE ? 0 : 0.25f * (float)((i % 3) - 1)), kind == PK_CANE ? 1 : 0, 5 + p->y * 0.5f);
+        else if (w >= 0.5f) n = add_cand(c, n, cap, mid, kind == PK_CANE ? 1 : 0, 4 + p->y * 0.5f);
+        break;
+      case PK_ICING: n = add_cand(c, n, cap, mid, 0, p->y); break;
+    }
+  }
+  for (int k = 0; k < n; k++) {
+    float lim = bd->half_w - 0.1f;
+    c[k].x = c[k].x < -lim ? -lim : c[k].x > lim ? lim : c[k].x;
+  }
+  return n;
+}
+/* the look-ahead: the piece set down at (x, turn) in the board's world, the world stepped LOOK ticks, then put back
+ * exactly as it was (a Box2D snapshot restored in place). How much fell off the board, how far the piece turned. */
+#define LOOK 110
+static uint8_t *snap_buf;
+static int snap_cap;
+static float look_ahead(sim_board *bd, int kind, float x, int turn, float y) {
+  int need = b2World_GetSnapshot(bd->world, NULL, 0);
+  if (need <= 0) return 0;
+  if (need > snap_cap) {
+    snap_cap = need * 2;
+    snap_buf = realloc(snap_buf, (size_t)snap_cap);
+    if (!snap_buf) abort();
+  }
+  b2World_GetSnapshot(bd->world, snap_buf, snap_cap);
+  float a = (float)turn * 1.5707964f;
+  int slot = free_slot(bd);
+  if (slot < 0) return 0;
+  sim_piece save = bd->p[slot];
+  int saved_n = bd->n;
+  bd->p[slot].kind = kind, bd->p[slot].x = x, bd->p[slot].y = y, bd->p[slot].a = a;
+  make_body(bd, slot, 0, -1.0f);
+  b2BodyId tmp = bd->p[slot].body;
+  /* the bodies resting now may be asleep: wake the ones the piece lands near (it wakes what it touches anyway) */
+  for (int k = 0; k < LOOK; k++) b2World_Step(bd->world, TICK, 4);
+  float bad = 0;
+  for (int i = 0; i < bd->n; i++) {
+    const sim_piece *q = &bd->p[i];
+    if (i != slot && q->state != P_LIVE) continue;
+    b2BodyId body = i == slot ? tmp : q->body;
+    b2AABB bb = b2Body_ComputeBounds(body);
+    if (bb.lowerBound.y < OFF_Y) bad += i == slot ? 3.0f : 2.0f;
+    else {
+      b2Vec2 v = b2Body_GetLinearVelocity(body);
+      if (fabsf(v.x) + fabsf(v.y) > 0.8f) bad += 0.7f; /* still sliding: likely to go */
+    }
+  }
+  float da = fabsf(b2Rot_GetAngle(b2Body_GetRotation(tmp)) - a);
+  while (da > 3.1415927f) da = fabsf(da - 6.2831853f);
+  if (kind != PK_MINT) bad += fminf(da, 1.0f) * 1.5f;
+  if (!b2World_RestoreFromSnapshot(bd->world, snap_buf, need)) CW_FATAL("gingerbread: the look-ahead could not restore its board");
+  bd->p[slot] = save, bd->n = saved_n;
+  return bad;
+}
+
 static void cpu_plan(sim_game *g, int s) {
   sim_seat *st = &g->s[s];
   sim_board *bd = &g->b[st->board];
   sim_piece *p = &bd->p[st->piece];
-  static const float ERR[3] = { 0.28f, 0.1f, 0.03f };
-  float best = -1e9f, bx = p->x;
-  int bt = 0;
-  int turns = PIECE[p->kind].turns;
+  static const float ERR[3] = { 0.22f, 0.08f, 0.03f };
+  int lv = st->level < 0 ? 0 : st->level > 2 ? 2 : st->level;
+  enum { CAP = 48 };
+  cand c[CAP];
+  int nc = blueprint(bd, p->kind, c, CAP);
   float y;
-  for (int t = 0; t < (turns >= 2 ? 2 : 1); t++)
-    for (float x = -bd->half_w + 0.15f; x <= bd->half_w - 0.15f; x += 0.1f) {
-      float sc = score_spot(g, st, bd, p->kind, t, x, &y);
-      /* Together: keep to your own part of the board when it is as good */
-      if (g->mode == MODE_TOGETHER) sc -= fabsf(x - st->lane_x) * 0.15f;
-      if (sc > best) best = sc, bx = x, bt = t;
+  /* nowhere a builder would choose: the best of the old column-by-column scores */
+  if (!nc) {
+    float best = -1e9f;
+    for (int t = 0; t < (PIECE[p->kind].turns >= 2 ? 2 : 1); t++)
+      for (float x = -bd->half_w + 0.15f; x <= bd->half_w - 0.15f; x += 0.1f) {
+        float sc = score_spot(g, st, bd, p->kind, t, x, &y);
+        if (sc > best && nc < CAP) best = sc, c[0].x = x, c[0].t = t, c[0].s = sc, nc = 1;
+      }
+    if (!nc) { st->aim_x = p->x, st->aim_turn = p->turn; return; }
+  }
+  /* Together: keep to your own part of the board when it is as good */
+  if (g->mode == MODE_TOGETHER)
+    for (int k = 0; k < nc; k++) c[k].s -= fabsf(c[k].x - st->lane_x) * 0.4f;
+  /* the best few, tried in its head first by a Normal or Clever elf (a Gentle one goes with a good idea) */
+  enum { TOP = 4 };
+  int top[TOP] = { 0 }, nt = 0;
+  for (int r = 0; r < TOP && r < nc; r++) {
+    int b = -1;
+    for (int k = 0; k < nc; k++) {
+      bool used = false;
+      for (int u = 0; u < nt; u++) used |= top[u] == k;
+      if (!used && (b < 0 || c[k].s > c[b].s)) b = k;
     }
-  float e = ERR[st->level < 0 ? 0 : st->level > 2 ? 2 : st->level];
-  st->aim_x = bx + (rng01(&st->rng) * 2 - 1) * e;
-  st->aim_turn = bt;
+    if (b >= 0) top[nt++] = b;
+  }
+  int pick = top[0];
+  if (lv >= CPU_NORMAL && p->kind != PK_ICING) {
+    float best = -1e9f;
+    for (int u = 0; u < nt; u++) {
+      cand *k = &c[top[u]];
+      float ly = land_y(bd, p->kind, k->x, (float)k->t * 1.5707964f, fmaxf(bd->top, 0) + 2.5f);
+      if (ly < -1) continue;
+      float sc = k->s - look_ahead(bd, p->kind, k->x, k->t, ly) * (lv == CPU_CLEVER ? 5.0f : 3.0f);
+      if (sc > best) best = sc, pick = top[u];
+    }
+  } else if (nt > 1 && rng01(&st->rng) < 0.35f) pick = top[1];
+  st->aim_x = c[pick].x + (rng01(&st->rng) * 2 - 1) * ERR[lv];
+  st->aim_turn = c[pick].t;
 }
 
 void sim_cpu_input(sim_game *g, int s, sim_input *in) {

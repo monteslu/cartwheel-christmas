@@ -101,6 +101,8 @@ static int round_run(int mode, int round, int players, int level, uint32_t seed,
     if (G.b[b].height > *best_h) *best_h = G.b[b].height;
   }
   for (int s = 0; s < G.seats; s++) *placed += G.s[s].placed;
+  if (mode == MODE_CONTEST && !idle_person)
+    for (int s = 0; s < G.seats; s++) CHECK(G.s[s].roofs_placed >= 1, "round %d: seat %d got its roof (the last piece of its tray)", round + 1, s);
   *hash = G.hash;
   if (verbose) {
     for (int b = 0; b < G.boards; b++)
@@ -164,8 +166,8 @@ static void judges(void) {
   for (int r = 0; r < ROUNDS; r++) {
     int seen[PK_COUNT] = { 0 };
     for (int i = 0; i < 24; i++) seen[sim_order(9, r, i)]++;
-    CHECK(seen[PK_WALL] >= 6 && seen[PK_SLAB] >= 3 && seen[PK_ROOF] >= 1 && seen[PK_ICING] >= 1 && (seen[PK_GUMDROP] + seen[PK_MINT] + seen[PK_CANE]) >= 5,
-          "round %d's order has every kind", r + 1);
+    CHECK(seen[PK_WALL] >= 6 && seen[PK_SLAB] >= 3 && seen[PK_ROOF] == 0 && seen[PK_ICING] >= 1 && (seen[PK_GUMDROP] + seen[PK_MINT] + seen[PK_CANE]) >= 5,
+          "round %d's order has every kind but the roof (it comes last)", r + 1);
   }
 }
 
