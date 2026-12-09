@@ -237,21 +237,31 @@ static void race_hud(int i, float size) {
   if (R->state == RACE_GO && R->time > 1.0f && R->time < 9.0f && !r->air)
     prompt_pill(small ? "{steer_left|steer_right} steer  {tuck} faster" : "{steer_left|steer_right} steer      {tuck} hold to go faster", i, rc.x + rc.w * 0.5f, rc.y + rc.h - S * 2.4f, S * 1.25f,
                 smooth01((R->time - 1.0f) * 2) * (1 - smooth01((R->time - 8.0f) * 1.5f)));
+  /* the words of the ride sit in a band just under the top bar, above the hill ahead, so they never cover where the
+   * rider is going: a ramp's sign on one row, a word for the moment on the row under it */
+  const float band = rc.y + S * 3.5f;
   /* a ramp ahead: a sign (a word for the moment then pops up under it, not over it) */
   bool sign = false;
   for (int k = 0; k < R->hill->ramps; k++) {
     float ds = R->hill->ramp[k].s - r->s;
     if (ds > 10 && ds < 60 && !r->air && R->state == RACE_GO && R->time < 70) {
-      /* a jump sign: a ramp and an arc, then the word; it pops up and away by its size, solid while it shows */
-      float k = smooth01((60 - ds) / 8) * smooth01((ds - 10) / 6), cx = rc.x + rc.w * 0.5f, y = rc.y + rc.h * (small ? 0.24f : 0.2f);
+      /* a jump sign on one row: a ramp, the word, and what to press in the air; it pops up and away by its size (from its
+       * middle), solid while it shows */
+      float k = smooth01((60 - ds) / 8) * smooth01((ds - 10) / 6), cx = rc.x + rc.w * 0.5f;
       if (k < 0.03f) break;
-      float a = 1, S0 = S;
-      S *= 0.5f + 0.5f * k;
-      cw_vec2 tri[3] = { cw_v2(cx - S * 3.6f, y + S * 1.5f), cw_v2(cx - S * 2.0f, y + S * 1.5f), cw_v2(cx - S * 2.0f, y + S * 0.6f) };
+      float a = 1, S0 = S, q = 0.5f + 0.5f * k;
+      S *= q;
+      const char *hint = "in the air: {spin}";
+      cw_text_style js = { .size = S * 2.0f };
+      float jw = cw_font_measure(FT, "Jump!", &js).width, ph = S * 1.2f;
+      cw_vec2 pz = cw_prompt_text_size(F, hint, i, ph);
+      float gap = S * 0.9f, iw = S * 1.9f, row = iw + jw + gap + pz.x + ph * 1.2f, x0 = cx - row * 0.5f;
+      float y = band + S0 * 1.3f * (1 - q); /* the row's top, kept centred on its line as it grows */
+      cw_vec2 tri[3] = { cw_v2(x0, y + S * 2.0f), cw_v2(x0 + S * 1.6f, y + S * 2.0f), cw_v2(x0 + S * 1.6f, y + S * 1.1f) };
       cw_r2d_polyline(tri, 3, S * 0.3f, true, cw_rgba(0.05f, 0.09f, 0.26f, 0.8f * a));
       cw_r2d_polyline(tri, 3, S * 0.16f, true, cw_rgba(0.5f, 0.8f, 1, a));
-      textf(FT, "Jump!", cx + S * 0.6f, y, S * 2.0f, cw_rgba(1, 0.86f, 0.3f, a), CW_ALIGN_CENTER);
-      prompt_pill("in the air: {spin}", i, cx, y + S * 2.6f, S * 1.2f, a);
+      textf(FT, "Jump!", x0 + iw, y, S * 2.0f, cw_rgba(1, 0.86f, 0.3f, a), CW_ALIGN_LEFT);
+      prompt_pill(hint, i, x0 + iw + jw + gap + ph * 0.6f + pz.x * 0.5f, y + S * 1.25f - pz.y * 0.5f, ph, a);
       S = S0;
       sign = true;
       break;
@@ -259,7 +269,9 @@ static void race_hud(int i, float size) {
   }
   /* the word for the moment */
   toast *t = &TO[i];
-  if (t->text[0] && t->t < TOAST_LEN) {
+  /* a word that comes while GO is still up waits for it to pop away, then pops in where the others do */
+  if (t->text[0] && t->t < TOAST_IN && R->state == RACE_GO && R->time < 0.8f) t->t = -1;
+  if (t->text[0] && t->t >= 0 && t->t < TOAST_LEN) {
     float u = (float)t->t / (float)TOAST_LEN, pop;
     if (t->t < TOAST_IN) { /* in: an ease out with a little overshoot */
       float q = (float)t->t / (float)TOAST_IN - 1;
@@ -272,7 +284,7 @@ static void race_hud(int i, float size) {
     if (i == 0) pop = flash_feed(&fm_toast, pop);
     float a = pop > 0.02f ? 1.0f : 0.0f; /* solid while it is there */
     if (a > 0) {
-    float sz = S * 2.3f * pop, cx = rc.x + rc.w * 0.5f, y = (sign ? rc.y + rc.h * (small ? 0.24f : 0.2f) + S * 4.4f : R->state == RACE_GO && R->time < 1.2f ? rc.y + rc.h * 0.3f + S * 3.2f : rc.y + rc.h * 0.36f) - u * S * 0.6f + S * 2.3f * (1 - pop) * 0.5f;
+    float sz = S * 2.3f * pop, cx = rc.x + rc.w * 0.5f, y = (sign ? band + S * 3.0f : band) - u * S * 0.6f + S * 2.3f * (1 - pop) * 0.5f;
     cw_text_style ms = { .size = sz };
     float tw = cw_font_measure(FT, t->text, &ms).width;
     if (!strcmp(t->text, "Present!")) gift(cx - tw * 0.5f - sz * 0.6f, y + sz * 0.62f, sz * 0.9f, 0xe33b2e);

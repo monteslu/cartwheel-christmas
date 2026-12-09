@@ -2,6 +2,13 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.11.1
+
+- **Sled Dash**: the words that pop up during a race (presents, candy gates, big air, tricks, the start) and the
+  jump sign now sit in a band just under the top bar, above the hill ahead, so they no longer cover where the rider is
+  going. The jump sign is one row (ramp, "Jump!", what to press in the air), and "Super start!" waits for GO to pop
+  away before it shows.
+
 ## 0.11.0
 
 - **Sled Dash**: no more stutter in a race. Every shader and render pipeline the game can use (all three hills, every
