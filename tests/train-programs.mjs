@@ -24,7 +24,8 @@ if (control && !process.env.TRAIN_PROGCTL_BUILT) {
   mkdirSync(join(ROOT, 'out/progctl/shaders'), { recursive: true });
   mkdirSync(dir, { recursive: true });
   for (const f of ['sparkle.mjs']) copyFileSync(join(ROOT, 'games/train/shaders', f), join(ROOT, 'out/progctl/shaders', f));
-  const DROP = process.env.TRAIN_DROP || '';
+  const DROP = process.env.TRAIN_DROP || 'standard+map+vcol+rep+nmap+senv+l0001+xcsm_plain_sparkle';
+  if (!DROP.trim()) { console.error('FAIL control: TRAIN_DROP is empty (no line to take out)'); process.exit(1); }
   const src = readFileSync(join(ROOT, 'games/train/programs/train.txt'), 'utf8');
   if (!src.split('\n').includes(DROP)) { console.error(`FAIL control: the table has no line ${DROP} to take out`); process.exit(1); }
   writeFileSync(join(dir, 'train_progctl.txt'), src.split('\n').filter((l) => l !== DROP).join('\n').replace(/^# closure:.*$/m, '') + '\n# closure: off\n');
