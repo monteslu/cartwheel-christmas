@@ -19,3 +19,10 @@ points+vcol
 basic+vcol+trans+ds
 # closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
 basic+vcol+fog+trans+ds
+# closure (tools/programs.mjs): 6 state(s), the surveyed materials in the environments surveyed for their class
+depth+xclusterns_csm
+depth+xclusterns_csm_plain
+standard+fog+ds+l0001+xclusterns_csm
+standard+fog+ds+l0001+xclusterns_csm_plain
+standard+fog+l0001+xclusterns_csm
+standard+fog+l0001+xclusterns_csm_plain

@@ -326,6 +326,7 @@ static void render(void *u, double alpha) {
   cw_r2d_end();
   cw_shell_draw(); /* the menus' backdrop and the title's pages (hud.c) are noted too */
   hud_audit_end();
+  cw_quality_auto_measure(cw_shell_screen_now() == CW_SHELL_PLAY && G.mode == M_PLAY);
 }
 
 static void draw_background(cw_shell_screen screen, cw_vec2 canvas, void *u) {
@@ -395,8 +396,9 @@ static void init(void *u) {
   for (int i = 0; i < MAXP; i++) d.seat_names[i] = SEAT_NAME[i], d.seat_colors[i] = cw_hex(SEAT_HEX[i]);
   hud_init();
   d.font = hud_font_ui();
+  /* graphics start on Auto (at the host's preferred preset's rung, else High's); a saved choice wins */
+  cw_quality_auto(true, 0);
   cw_shell_init(&d);
-  cw_quality_full_resolution(true);
   fx_sounds_init();
   cw_node root = cw_tree_root(cw_scene_app_tree());
   cw_node level = cw_node_get(root, "Level");

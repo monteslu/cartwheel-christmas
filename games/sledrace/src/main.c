@@ -37,8 +37,9 @@ int g_bot; /* the newcomer bot */
 float g_cue_arrow[MAX_PLAYERS], g_cue_trick[MAX_PLAYERS];
 static int loops_left = -1;
 
-/* tuned: 1 once this build has put Auto graphics back at its top rung (a save from a build that made programs in
- * play holds the rung those frames drove Auto down to, on any machine) */
+/* tuned: 1 once this build has put Auto graphics back at the rung it starts on (the top, or the host's preferred
+ * preset's: a save from a build that made programs in play holds the rung those frames drove Auto down to, on any
+ * machine) */
 typedef struct { int32_t best_ms[HILLS], cups_won, races, tuned; } save_data;
 
 const char *const AWARD_NAME[AW_COUNT] = { "Winner!", "Second!", "Third!", "Trick Star", "Big Air", "Present Hunter", "Smooth Rider", "Super Start", "Speedy Sledder", "Gate Ace", "Great Ride!" };
@@ -574,6 +575,8 @@ static void init(void *user) {
   a_left = cw_action_find("steer_left"), a_right = cw_action_find("steer_right"), a_tuck = cw_action_find("tuck");
   a_spin = cw_action_find("spin"), a_flip = cw_action_find("flip"), a_grab = cw_action_find("grab");
   cw_quality_auto(true, 0);
+  /* where the engine starts Auto before a saved choice applies: High's rung, or the host's preferred preset's */
+  cw_quality auto_start = cw_quality_get();
   static const char *const titles[2] = { "How to play", "Credits" };
   cw_shell_desc d = {
     .title = "Sled Dash",
@@ -596,7 +599,7 @@ static void init(void *user) {
   {
     save_data *sv = cw_shell_game_save();
     if (sv && !sv->tuned && !cw_is_deterministic_run()) {
-      if (cw_quality_is_auto()) cw_quality_set(CW_QUALITY_HIGH, false);
+      if (cw_quality_is_auto()) cw_quality_set(auto_start, false);
       sv->tuned = 1;
       cw_shell_save_commit();
     }
