@@ -88,6 +88,7 @@ typedef struct {
 
 /* the hooks: is (r, c) on the tree; the top branch of column c */
 bool orn_valid(int r, int c);
+void orn_tree_dress(orn_tree *t, uint32_t seed);
 int orn_col_top(int c);
 /* the branch an ornament dropped in column c lands on (-1: the column is full) */
 int orn_landing(const orn_tree *t, int c);

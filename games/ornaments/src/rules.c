@@ -257,6 +257,26 @@ void orn_cpu_input(orn_night *n, int i, orn_input *in) {
   t->cpu_wait = 8;
 }
 
+/* a night's tree starts dressed: the bottom two branches full and the ends of the third, ornaments placed so that no
+ * three of a kind are in a line yet (a snowflake never), so every drop has rows to match against from the first one */
+void orn_tree_dress(orn_tree *t, uint32_t seed) {
+  int kinds = t->kinds;
+  uint32_t pr = seed * 747796405u + 2891336453u;
+  for (int r = ORN_ROWS - 1; r >= ORN_ROWS - 3; r--)
+    for (int c = 0; c < ORN_COLS; c++) {
+      if (r == ORN_ROWS - 3 && c >= 2 && c <= ORN_COLS - 3) continue;
+      if (!orn_valid(r, c)) continue;
+      uint8_t k = 0;
+      for (int tries = 0; tries < 32 && !k; tries++) {
+        uint8_t kk = (uint8_t)(1 + (xs(&pr) >> 16) % (uint32_t)kinds);
+        bool across = c >= 2 && t->cell[r][c - 1] == kk && t->cell[r][c - 2] == kk;
+        bool down = r <= ORN_ROWS - 3 && t->cell[r + 1][c] == kk && t->cell[r + 2][c] == kk;
+        if (!across && !down) k = kk;
+      }
+      t->cell[r][c] = k ? k : (uint8_t)(1 + (c + r) % kinds);
+    }
+}
+
 void orn_night_init(orn_night *n, int trees, int humans, int night, int cpu_level, uint32_t seed, bool hints) {
   memset(n, 0, sizeof *n);
   n->trees = trees < 1 ? 1 : trees > ORN_SEATS ? ORN_SEATS : trees;
@@ -272,6 +292,7 @@ void orn_night_init(orn_night *n, int trees, int humans, int night, int cpu_leve
     orn_tree_init(&n->t[i], orn_night_kinds(night), orn_night_target(night), seed * 31u + (uint32_t)night * 977u + 5u);
     n->t[i].cpu = i >= humans;
     n->t[i].cpu_level = cpu_level;
+    orn_tree_dress(&n->t[i], seed * 131u + (uint32_t)night * 7919u + 3u);
     orn_tree_hint(&n->t[i]);
   }
 }

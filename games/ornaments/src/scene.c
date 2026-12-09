@@ -719,6 +719,16 @@ void scene_night(const orn_night *n) {
     T->hook_x = (float)(n->t[i].col - 3) * TL_DX, T->hook_v = 0;
     T->toss_t = T->swap_t = 999;
     T->last_drops = 0, T->last_swaps = 0, T->done_k = 0;
+    /* the ornaments the night starts with (orn_tree_dress), already hanging */
+    if (i < n->trees)
+      for (int r = 0; r < ORN_ROWS; r++)
+        for (int c = 0; c < ORN_COLS; c++) {
+          int kind = n->t[i].cell[r][c], k;
+          if (!kind || (k = spr_new(T)) < 0) continue;
+          T->S[k] = (spr){ (uint8_t)kind, S_HANG, (int8_t)r, (int8_t)c, (float)r, 0, 1 };
+          T->S[k].sw = 0.05f * sinf((float)(r * 7 + c) * 1.7f);
+          T->grid[r][c] = k;
+        }
   }
   V.gn = 0;
 }
@@ -840,7 +850,7 @@ void scene_tick(const orn_night *n) {
 static int nb[7], nc[7], nth;
 static void put_ornament(int kind, t3_vec3 hook, float hang, float sw, float scale, bool thread) {
   if (kind < 1 || kind > 6) return;
-  scale *= 1.12f; /* the models are sized to the grid; drawn a little bigger, they fill the tree */
+  scale *= 1.2f; /* the models are sized to the grid; drawn bigger, they fill the tree and read from across the room */
   float top = TL_KIND_TOP[kind] * scale;
   /* the loop's top hangs hang metres under the hook, the ornament swung sw about the hook */
   float sx = sinf(sw), cx = cosf(sw);
