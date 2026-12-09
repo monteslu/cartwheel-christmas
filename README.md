@@ -56,12 +56,16 @@ wears the gold star hat and hops along the back row while you aim: knock it down
 turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats; press throw while a computer bowls to
 hurry its ball along.
 
-- **Little ones**: bumpers (candy-cane rails rise out of the gutters) and an easy roll: aim, press, it rolls. On by
-  default.
-- **Grown-ups**: turn the bumpers off for the real game: step across the approach, draw the ball back for power, aim the
-  line and stop the curve meter to hook it into the pocket. A line of lights shows where the curve will take it, and
-  even the strongest curve from the middle reaches the elves. Real pin action, real scoring.
-- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go). At the
+- **The throw**: aim the line, then hold the throw button: a big power meter beside the ball fills from a soft blue to a
+  hot red and back down again. Let go and the ball rolls with the power it shows; let go in the gold band near the top
+  for the best ball. While it rolls, push left or right to put spin on it and hook it into the pocket: a swirl on the
+  ball and a trail of lights ahead of it show the spin and where it is going. There is only so much spin to give, so it
+  stays bowling.
+- **Little ones**: bumpers (candy-cane rails rise out of the gutters) and a firmer quick tap, so a tap of the button
+  always reaches the elves. On by default.
+- **Grown-ups**: turn the bumpers off for the real game: step across the approach, pick the power and steer the hook.
+  Real pin action, real scoring.
+- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go, hold a side of the screen to steer). At the
   end every bowler's whole card shows beside the elves cheering under the winner's ornament.
 
 ![A strike: the elves fly and the crowd cheers](docs/screenshots/elfbowl-2.jpg)
@@ -138,6 +142,147 @@ frame time of four sleighs over Town Square on High and Very Low, a present's si
 the v0.6.0 cart, every text at 4.5:1 against what it sits on, and no "no program" banner on any preset through a
 player's whole path).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
+
+### Tinsel Tracks (`train`)
+
+![Tinsel Tracks: the little steam engine and its toy wagons crossing the river on a trestle bridge](docs/screenshots/train.jpg)
+
+Lay the track ahead of a little Christmas steam engine and get it to the station, one piece at a time, before it runs
+out of rails. Six stops on the way to the North Pole (Snowy Meadow, Frozen River, Mountain Pass, Switch Yard, Forest
+Village, North Pole), from a blue morning to a rosy dusk: go round the firs, cottages and snowmen, build a trestle
+bridge over the river, dig a tunnel through the mountain, throw a switch to take the loop past a station, and pick up
+the toy wagons waiting there (presents, a teddy bear, a rocking horse, a Christmas tree, candy), each one hopping onto
+the train in a shower of glitter. The engine chuffs along on its own at a gentle pace, slows to a stop where the
+track ends and toots for more, and goes on as soon as a piece joins on.
+
+- One to four players together on one screen, each a kid who runs to their tile carrying a crate of track over their
+  head; computer kids (Gentle, Busy or Off) fill the empty seats. A Gentle helper only lends a hand when the train is
+  about to stop, so the way is the children's.
+- The piece in your hands turns to join the track next to it; the gold tile always shows where the track can go next
+  and the piece that fits, so a newcomer can follow it alone. Crates of track along the way give three more pieces.
+- Three stars a stop: the station, every toy wagon, and on time (the train hardly waited). The stops unlock one by one
+  on the map, and the stars you won are kept.
+- Music: Jingle Bells, We Wish You a Merry Christmas and Deck the Halls (public domain) in our own arrangements.
+
+| Pad | |
+|---|---|
+| Stick or d-pad | Walk to a tile |
+| South | Lay a piece (or throw the switch you stand on) |
+| West | Turn the piece |
+| East | Take a piece back |
+| North (hold) | Whistle: the train hurries |
+| Shoulders | Jump to the end of the track |
+| Start | Pause |
+
+![The Switch Yard: the switch thrown, the train taking the loop past the station](docs/screenshots/train-2.jpg)
+
+Tests: `node tests/train-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file train-gates.json`
+(computer-played rounds on one stop and all six, a newcomer from the gold tile alone, an idle seat, the core moments as
+frame bursts, grounding, flashes, contrast, no "no program" banner on any preset, nothing built in play).
+Models: `games/train/tools/make-models.sh` (Blender, headless); music: `node games/train/tools/make-audio.mjs`;
+launcher art: `games/train/tools/make-art.sh`. Codename `train` (`games/train`); credits in
+[games/train/CREDITS](games/train/CREDITS).
+
+### Elf Toyworks (`workshop`)
+
+![Elf Toyworks](docs/screenshots/workshop.jpg)
+
+Santa's sleigh leaves at the end of the night, and the toy workshop has orders to fill. Up to four elves share one
+workshop: grab a tray of toy parts as it rides out of the candy-striped chute along the belt, put it on a bench and
+hold the work button while the parts hop into place under the hammer, set the wooden toy on the turntable of a paint
+booth of the colour the order board wants, wrap it at a wrap table while the box rises round it fold by fold, and drop
+the present into the sleigh at the loading door. Trains, teddies, cars and rockets in red, blue and yellow; a present
+that fills an order on the board earns the most, a fast one a bonus, any other present something too.
+
+- Three nights, each with its own layout, a little busier than the last: Cosy Start (trains and teddies, two booths,
+  one belt), Busy Belts (cars and yellow paint join; the long belt turns round now and then, after its frame glows
+  gold, and the chute jams until an elf bangs its box loose) and Sleigh Eve (rockets, two chutes, and a paint shop
+  that rolls along its rail from one bay to the other).
+- One to four people on pads; computer elves (Easy, Normal, Hard) fill the other seats, and a person alone gets an
+  Easy helper. Helpers leave a person's next job to them, and take it over only after a while with no pad touched.
+- No reading needed: a bouncing arrow in the elf's colour floats over where the toy in hand goes next (the bench, the
+  booth of a colour the board wants, the wrap table, the sleigh), and a bubble over the elf shows the button to press
+  there; progress rings fill over the stations. Stars for the night, an award for every elf, and the next night.
+
+| Pad | |
+|---|---|
+| Stick or d-pad | Walk |
+| South | Grab and put down |
+| West (hold) | Work: hammer, wrap, bang a jammed chute |
+| East | Dash |
+| Start | Pause |
+
+Codename `workshop` (`games/workshop`); credits in [games/workshop/CREDITS](games/workshop/CREDITS).
+Tests: `node tests/workshop-rules.mjs` (the rules headless) and `node tests/gate.mjs --gates-file workshop-gates.json`
+(computer nights on 1 and 4 elves on every host, a toy's whole road from chute to sleigh, a newcomer from the cues
+alone, text contrast, flashes, grounding, every graphics preset with no missing program, nothing built in play).
+Launcher art: `games/workshop/tools/make-art.sh`; sounds and music: `games/workshop/tools/make-audio.mjs`.
+
+### Lantern Choir (`carols`)
+
+![Lantern Choir](docs/screenshots/carols.jpg)
+
+Sing carols from house to house down a snowy street at night. Each player is a kid with a lantern and sings a part of
+the carol: the tune, the harmony, the handbells or the low voice. Stars float down a beam of light to each lantern;
+sing as a star reaches the ring round your lantern and your voice is heard in the carol. Sing well and the house in
+front of the choir lights up, window by window, then the string lights along its roof; sing the last chord together
+and the door swings open, warm light spills onto the snow and the family steps out to wave.
+
+- One to four players on one screen; computer carolers (Gentle, Normal, Great) sing every part nobody takes, and
+  never miss a note everyone sings together.
+- Four carols, all public-domain melodies in our own arrangements, sung by voices made in code: Jingle Bells, Deck the
+  Halls, Joy to the World and We Wish You a Merry Christmas, from the gentlest to the busiest. Each is sung at three
+  houses with a walk between them; every house earns up to three stars, and each carol's best is saved.
+- Notes: a star (sing), a star with a tail (hold it to the end of the tail), a bell from the second carol on (ring),
+  and gold rings where every part sings at once. Few notes (the default: at most one a beat) or More.
+- Nothing fails: a missed note dims the lantern for a moment and drops that voice from the carol until the next one.
+  Everyone gets an award at the end (Right on time, Longest run, Bell ringer, Big voice, Team singer, Brightest lantern).
+- Timing is on the carol's own audio clock, with wide windows for small hands (Great within 80 ms, Good within
+  160 ms) and a Sound delay setting for a slow television.
+- Controls: the bottom face button sings (hold it for a long note), the left one rings a bell.
+
+Tests: `node tests/carols-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file carols-gates.json`
+(the notes heard where they are drawn, whole carols sung through the pads by one and four players, a newcomer from
+on-screen cues, flashes, text contrast, grounding, and no missing program or GPU build in play on any preset; GL and
+WebGPU).
+Music: `node games/carols/tools/make-music.mjs`; models: `games/carols/tools/make-models.sh` (Blender, headless);
+launcher art: `games/carols/tools/make-art.sh`.
+
+### Gingerbread Builders (`gingerbread`)
+
+![Gingerbread Builders: four elf bakers stacking gingerbread houses on the kitchen counter](docs/screenshots/gingerbread.jpg)
+
+Build a gingerbread house in a cosy kitchen at night. Gingerbread pieces drop from above one at a time (walls with
+glowing candy-glass windows, long floors, shingled roofs, bricks, gumdrops, peppermints, candy canes and piping bags
+of icing): steer each one as it falls, turn it, drop it fast, and stack a house on your cake board before the pieces
+run out. Everything that lands is real physics: a tall tower sways, a peppermint rolls, a crooked roof slides off and
+crumbles on the counter. Press ice and the whole house sets with royal icing so it holds together. When the pieces are
+gone the elf judges come out and hold up their cards: stars for a tall house, for candy, and for style (a roof on top,
+walls that stand up, few pieces dropped).
+
+- One to four players on one screen. Contest: a board each, computer elves (Gentle, Normal, Clever) on every other
+  board, most stars over three rounds wins. Together: one wide board for everyone, a computer helper for one player.
+- Three rounds that get harder: faster pieces, candy canes, higher targets, and in round three the stand mixer on
+  the counter rattles the boards (it hums and wobbles first, so nobody is caught out).
+- Help for little ones: a see-through piece shows where yours will land, and a gold twinkle shows a good spot
+  (always in round one; Builder help in Settings keeps it on). Dotted lines behind each house show the height for one,
+  two and three stars.
+- Everyone gets an award on the cake podium at the end: Star Baker, Tallest House, Sweetest House, Tidy Baker, Icing
+  Champ, Busy Baker or Great Baker.
+- Controls: stick or d-pad to move the piece, the side face buttons (or the shoulders) to turn it, the bottom face
+  button (or down) to drop it fast, the top face button to ice the house.
+
+![The elf judges hold up their cards](docs/screenshots/gingerbread-2.jpg)
+![Together: one big house for everyone](docs/screenshots/gingerbread-3.jpg)
+
+Tests: `node tests/gingerbread-rules.mjs` (the physics, the judges, the computer elves, determinism, headless),
+`node tests/gate.mjs --gates-file gingerbread-gates.json` (whole computer-played games on one and four players, a
+Together round, an idle seat, a newcomer from cues alone, the wobble moment as a frame burst, flashes, contrast,
+grounding, no program missing on any preset and nothing built on the GPU in play, GL and WebGPU).
+Music (public-domain carols in our own arrangements) and sounds: `games/gingerbread/tools/make-audio.mjs`; launcher art:
+`games/gingerbread/tools/make-art.sh`.
+
+Codename `gingerbread` (`games/gingerbread`); credits in [games/gingerbread/CREDITS](games/gingerbread/CREDITS).
 
 ### Twinkle Tree (`ornaments`)
 

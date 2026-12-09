@@ -5,4 +5,8 @@ snowball
 elfbowl
 sledrace
 sleigh
+train
+workshop
+carols
+gingerbread
 ornaments

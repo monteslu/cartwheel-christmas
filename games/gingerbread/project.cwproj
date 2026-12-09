@@ -1,0 +1,16 @@
+# gingerbread: the input map and the render size (cartwheel/project.h). Pads only: every host maps the keyboard to pad 0.
+name = Gingerbread Builders
+app = gingerbread
+main_scene = main.cwscene
+app_id = org.cartwheel.gingerbread
+# move the falling piece on the stick and the d-pad; drop it fast; turn it either way; ice the house
+input.move_left = pad:left, axis:lx-@0.3
+input.move_right = pad:right, axis:lx+@0.3
+input.drop = pad:south, pad:down, axis:ly+@0.6
+input.turn_left = pad:west, pad:lshoulder
+input.turn_right = pad:east, pad:rshoulder
+input.ice = pad:north
+render.width = 1920
+render.height = 1080
+render.msaa = 4
+render.vsync = true

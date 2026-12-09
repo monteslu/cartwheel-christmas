@@ -1,0 +1,14 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Cosy Start: elves take toy parts off the belt, hammer them together, paint and wrap them for the sleigh" },
+    { "path": "shot-2.jpg", "label": "Busy Belts: the long belt turns round now and then, and the chute jams until an elf bangs it loose" },
+    { "path": "shot-3.jpg", "label": "Sleigh Eve: two chutes, rockets on the order board, and a paint shop that rolls along its rail" },
+    { "path": "shot-4.jpg", "label": "The ready card: the toy's road in pictures, the night picker, each person says ready" },
+    { "path": "shot-5.jpg", "label": "The results: stars for the night and an award for every elf" }
+  ]
+}

@@ -43,7 +43,9 @@ typedef struct game {
   bool in_match, built, sim_built;
   cw_node camera;
   cw_font font;
-  cw_action left, right, back, ease, thr, step_l, step_r;
+  cw_action left, right, thr, step_l, step_r;
+  float roll_t;               /* seconds since the ball left the hand */
+  float power_shown;          /* the power meter stays up this long after the release, showing the power let go at */
   uint32_t ticks;
   /* the pointer */
   bool ptr_down, ptr_was_down, dragging;

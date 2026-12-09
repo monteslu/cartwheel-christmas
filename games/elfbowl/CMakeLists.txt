@@ -9,7 +9,7 @@
 set(EB_SIM src/rules.c src/shot.c src/sim.c)
 set(EB_SRC src/main.c src/project.c src/view.c src/elves.c src/dress.c src/geo.c src/tex.c src/sound.c src/hud.c src/cpu.c ${EB_SIM})
 set(EB_PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/elfbowl.txt)
-set(EB_DESC "Bowl a shiny ornament at ten wobbly elves who tumble, giggle and hop back up. Aim, power and a curve meter for grown-ups, bumpers and an easy roll for little ones. One to four players take turns, with computer bowlers for empty seats. Short or full games.")
+set(EB_DESC "Bowl a shiny ornament at ten wobbly elves who tumble, giggle and hop back up. Hold for power, let go and steer the spin as it rolls, with bumpers for little ones. One to four players take turns, with computer bowlers for empty seats. Short or full games.")
 cw_add_app(elfbowl SOURCES ${EB_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt PROGRAMS ${EB_PROGRAMS}
   ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Jingle Pins" DESCRIPTION "${EB_DESC}" AUTHOR "Luis Montes")
 cw_add_app(elfbowl_auto SOURCES ${EB_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt PROGRAMS ${EB_PROGRAMS}
@@ -35,4 +35,12 @@ if(NOT CW_CART)
   add_executable(elfbowl_simcheck_oldpins tools/simcheck.c ${EB_SIM})
   target_link_libraries(elfbowl_simcheck_oldpins PRIVATE cartwheel m)
   target_compile_definitions(elfbowl_simcheck_oldpins PRIVATE ELFBOWL_OLD_PIN_ACTION=1)
+endif()
+# elfbowl_shot_check: the throw's power meter and nudge against tests/elfbowl-rules.mjs (native); _broken its control
+if(NOT CW_CART)
+  add_executable(elfbowl_shot_check tools/shot_check.c src/shot.c)
+  target_link_libraries(elfbowl_shot_check PRIVATE m)
+  add_executable(elfbowl_shot_check_broken tools/shot_check.c src/shot.c)
+  target_link_libraries(elfbowl_shot_check_broken PRIVATE m)
+  target_compile_definitions(elfbowl_shot_check_broken PRIVATE ELFBOWL_SHOT_BROKEN=1)
 endif()

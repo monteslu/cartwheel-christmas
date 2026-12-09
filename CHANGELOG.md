@@ -2,7 +2,7 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
-## 0.12.0
+## 0.17.0
 
 - **Twinkle Tree** (new): an ornament match puzzle on big Christmas trees for one to four players on one screen. Every
   seat decorates its own tree in a cosy living room at night: move the gold hook, drop the ornament down its column,
@@ -12,6 +12,63 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   starts with its bottom branches dressed, six ornaments with their own shapes (a silver snowflake counts as any), three
   nights a game with stars and an award for everyone, computer kids for empty seats, a gold arrow that shows a good
   drop to new players, music on O Christmas Tree and Joy to the World (public domain) in our own arrangements.
+
+## 0.16.0
+
+- **Gingerbread Builders** (new): build a gingerbread house in a cosy kitchen at night. Walls, floors, roofs, bricks,
+  gumdrops, peppermints, candy canes and icing bags drop one at a time; steer, turn and drop each one onto your cake
+  board, and everything that lands is real physics: a tall tower sways and a crooked roof slides off and crumbles.
+  Ice the house to set it. Elf judges hold up cards with stars for height, candy and style after each of three rounds,
+  and everyone gets an award on the cake podium. One to four players on one screen: Contest (a board each, computer
+  elves on the empty boards) or Together (one wide board for everyone). A see-through piece and a gold twinkle show
+  newcomers where to build. Gates: whole computer-played games on one and four players, Together, an idle seat, a
+  newcomer from on-screen cues, the wobble moment, flashes, contrast, grounding, programs on every preset and nothing
+  built on the GPU in play, GL and WebGPU.
+
+## 0.15.0
+
+- **Tinsel Tracks** (new): a toy train track builder for one to four players. Lay track one piece at a time ahead of a
+  little Christmas steam engine and get it to the station before the rails run out, over six stops to the North Pole:
+  round firs and cottages, a trestle bridge over a frozen river, a tunnel through a mountain, a switch to take the loop
+  past a station, and toy wagons to pick up on the way. The piece in hand turns itself to join the track, a gold tile
+  shows where the track can go next, computer kids fill empty seats, and every stop gives up to three stars and an
+  award for each kid. Music: public-domain tunes in our own arrangements. Gates for the rules, computer-played games on
+  one and four players, a newcomer from the gold tile alone, the core moments as frame bursts, contrast, flashes,
+  grounding, programs on every preset and nothing built in play.
+
+## 0.14.0
+
+- **Lantern Choir** (new game): sing carols from house to house down a snowy street at night. One to four players
+  each hold a lantern and sing a part (the tune, the harmony, the handbells or the low voice) as stars and bells float
+  down a beam of light to the lantern; computer carolers sing every part nobody takes. Singing in time lights the house
+  window by window, then its string lights; the last chord sung together opens the door and the family steps out to
+  wave. Four public-domain carols (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Joy to the World) in
+  our own arrangements with voices made in code, three houses each with up to three stars, an award for every caroler,
+  and each carol's best saved. Nothing fails: a missed note only dims the lantern. Wide timing windows on the carol's
+  own audio clock and a Sound delay setting.
+
+## 0.13.0
+
+- **Elf Toyworks** (new): a toy workshop rush for one to four elves on one screen. Grab a tray of toy parts off the
+  belt, hammer the toy together at a bench, paint it in a booth of the colour the order board wants, wrap it at a wrap
+  table and drop the present into Santa's sleigh before the night runs out. Three nights, each with its own layout and
+  a little busier than the last: Cosy Start, Busy Belts (a belt that turns round, a chute that jams) and Sleigh Eve (a
+  paint shop that rolls along its rail). Computer elves (Easy, Normal, Hard) fill empty seats; a bouncing arrow and a
+  button bubble show a newcomer where the toy goes next, so no reading is needed. Stars for the night and an award for
+  every elf. Music: our own arrangements of public-domain carols. Graphics start on Auto.
+
+## 0.12.0
+
+- **Jingle Pins**: a power meter and spin you steer. Hold the throw button and a big meter beside the ball fills, from
+  a soft blue up to a hot red and back down again; let go and the ball rolls with the power it shows, and the meter
+  stays a moment to show it, with a cheer for a ball let go in the gold band near the top. A quick tap still rolls,
+  firmer with the bumpers up, so little ones always reach the elves. While the ball rolls, left and right put spin on
+  it and hook it across the lane, within a limit so it stays bowling; a swirl on the ball, a bent arrow and a trail of
+  lights ahead of it show the spin and where it is going. On a touch screen, pull back and let go, then hold a side of
+  the screen to steer. Computer bowlers hold and let go of the same meter and steer their balls by level. This replaces
+  the curve meter and drawing the ball back with down. New checks: the power let go at is the meter's and a strong
+  release is much faster than a weak one, the spin steers the ball across the lane, and the meter's text holds its
+  contrast.
 
 ## 0.11.1
 

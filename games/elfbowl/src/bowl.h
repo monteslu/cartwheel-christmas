@@ -97,7 +97,8 @@
 #define BW_BALL_ANG_DAMP 0.12f
 #define BW_SUBSTEPS 8
 
-/* the throw: one pull sets direction and power, a sweeping meter sets the curve */
+/* the throw: the line, then the power meter (hold the throw button, let go), then the nudge while the ball rolls; a
+ * finger pulls back from the ball instead, the pull's length the power */
 #define BW_MAX_PULL 300.0f           /* finger travel for full power (the newest tuning: 180 -> 300) */
 #define BW_MAX_SPEED 2400.0f         /* px per second at full power: the ball crosses the lane in about a second and a half and still
                                       * meets the elves near 2000 px/s, so a full ball hits hard (the original rolled at 1500) */
@@ -128,12 +129,28 @@
 #define BW_HOOK_ROLL_PUSH 1.5f
 #define BW_HOOK_ROLL_AT 0.80f        /* past this share of the run the skid ends and the ball rolls into the rack */
 #define BW_HOOK_ROLL_SPIN 2.0f
-#define BW_SPIN_SWEEP 1.7f           /* seconds for one end-to-end pass of the curve meter */
-#define BW_SPIN_DEAD 0.16f           /* the middle of the meter that reads as straight */
-/* the strongest curve the meter gives, as a share of the hook above: from the middle of the approach, aimed straight,
- * a full curve still reaches the rack (about the 2 or the 3 elf), so a grown-up who steps across and angles out is
- * rewarded with the pocket rather than sent into the gutter (tests/elfbowl-throws.mjs) */
-#define BW_CURVE_MAX 0.55f
+/* (The hook above is the original's curve set at the release; the game no longer throws with one, the nudge below
+ * steers the spin while the ball rolls instead. It stays for the simulation check's hooked balls, tools/simcheck.c.) */
+
+/* THE POWER METER: held, the throw button fills it from its floor to full in POWER_RISE s, then it empties back to the
+ * floor as fast, over and over; letting go throws with the power it shows. Nothing is timed: a bowler can hold as long
+ * as they like. The floor is what a quick tap throws: a medium ball for the full throw, a firm one with the helper on, so
+ * a small child's tap always reaches the elves. The sweet band near the top is the best ball: a release in it is cheered. */
+#define BW_POWER_RISE 1.05f
+#define BW_POWER_FLOOR 0.30f
+#define BW_POWER_FLOOR_HELPER 0.60f
+#define BW_POWER_SWEET_LO 0.80f
+#define BW_POWER_SWEET_HI 0.94f
+/* THE NUDGE: while the ball rolls to the elves, holding left or right winds its side spin that way at NUDGE_RATE a
+ * second, up to a full curve (1) either way; spin once wound stays on the ball. A ball has NUDGE_BUDGET of winding in all
+ * (a full curve and half back), so it stays bowling, not driving. The spin bends the ball across the lane with a
+ * sideways push of NUDGE_K * curve * vz^2 px/s^2, which is a bend of NUDGE_K * curve per px down the lane whatever the
+ * speed (x'' over z): a full curve wound from the hand bends a full-power ball about 120 px by the head pin (an elf and
+ * a quarter: from the middle into the pocket, or out to a corner elf), a slow one a little further. It bites on the
+ * boards up to the rack, never in a gutter. */
+#define BW_NUDGE_RATE 2.2f
+#define BW_NUDGE_BUDGET 1.5f
+#define BW_NUDGE_K 3.8e-5f
 /* THE LINE: down the lane from the foul line the boards run 3100 px to the head pin and only 172 px each side of it,
  * so the useful line is a few degrees: the range is the lane and its gutters (6 degrees puts the ball in the gutter
  * by the pins), and the whole of the stick's travel goes to it */

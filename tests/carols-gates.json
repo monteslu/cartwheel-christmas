@@ -1,0 +1,32 @@
+[
+  {
+    "name": "carols-sync",
+    "script": "tests/carols-sync.mjs",
+    "note": "romdev, GL and WebGPU: a carol sung by the computer with one part heard alone (the handbells, then the low voice), the host's audio recorded over the very frames the game's song clock is read on: at least 75% of that part's notes have an onset within 45 ms of their chart time and the median offset is within 25 ms. The control (the chart moved 150 ms) must fail."
+  },
+  {
+    "name": "carols-play",
+    "script": "tests/carols-play.mjs",
+    "note": "romdev, GL and WebGPU, through the pads: a bot that reads only the lanes the screen draws sings Jingle Bells to its results with one person and with four, every house lit with three stars and its door open; three people on Deck the Halls on the More charts with the handbells rung on their own button, three stars a house; a newcomer bot (late, uneven, a missed note now and then, the sing button only) finishes with a star at every house. Controls: the bot 260 ms late and a person who never presses must both fail."
+  },
+  {
+    "name": "carols-flash",
+    "script": "tests/carols-flash.mjs",
+    "note": "romdev, GL and WebGPU: Deck the Halls sung through a house and its door opening, the game's flash meters (the lanterns' light, the house bar's swell) at most 3 flashes a second and romdev's frame flash check on the pictures (WCAG 2.3.1 / Harding) passing with its own strobe control failing; the meters' control (CAROLS_STROBE=1) must fail."
+  },
+  {
+    "name": "carols-contrast",
+    "script": "tests/carols-contrast.mjs",
+    "note": "romdev, GL and WebGPU: every text the game draws (the count-in, the words over the lanterns, the house numbers, prompts, results), as its audit notes it (CAROLS_CONTRAST_AUDIT=1), at 4.5:1 against what it sits on, 3:1 from 42 px at 1080 lines. The control (dark words, no outline) must fail."
+  },
+  {
+    "name": "carols-grounding",
+    "script": "tests/carols-grounding.mjs",
+    "note": "romdev: every model on every carol's street (houses, the row behind, pines, lamps, fences, bushes, snowman, bench, the big tree and its presents) stands on the snow; the control lifts every model (CAROLS_LIFT=1) and must fail."
+  },
+  {
+    "name": "carols-programs",
+    "script": "tests/carols-programs.mjs",
+    "note": "romdev, GL and WebGPU: the release cart loaded unseeded, played with a pad from the title through two carols to their results with the graphics preset switched through every one and back: no state without a program, no red banner, nothing built on the GPU after the loading screen (cn.builds_late). Its controls (--control) leave the warm-up's last step out and take a line out of the program table, and must both fail."
+  }
+]

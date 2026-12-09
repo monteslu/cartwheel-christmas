@@ -1,0 +1,87 @@
+[scene format=1]
+
+; Elf Toyworks: the camera over the workshop floor, a warm key light from the front left (the lanterns), a cool fill
+; from the windows, the room's mirror for the lacquer and the post stack. The workshop itself (the room, the stations,
+; the toys, the sleigh, the elves) is built in code (src/world.c) under Level.
+[node name="Level" type="Node3D"]
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(0, 12.5, 6.7)
+rotation = vec3(-1.057, 0, 0)
+fov = 38
+near = 0.5
+far = 80
+
+[node name="Env" parent="." type="WorldEnvironment"]
+background = color(0.06, 0.04, 0.05, 1)
+ambient_color = color(1.0, 0.88, 0.76, 1)
+ambient_energy = 0.32
+sky_color = color(1.0, 0.9, 0.78, 1)
+ground_color = color(0.6, 0.38, 0.22, 1)
+hemi_energy = 0.75
+
+; the key: warm, from high front left, soft shadows over the floor
+[node name="Sun" parent="." type="DirectionalLight3D"]
+rotation = vec3(-1.0, -0.55, 0)
+color = color(1, 0.86, 0.7, 1)
+energy = 2.8
+shadow = true
+shadow_size = 4096
+shadow_extent = 14
+shadow_far = 60
+shadow_bias = -0.0004
+shadow_normal_bias = 0.03
+
+; the fill: cool night light from the windows at the back
+[node name="Fill" parent="." type="DirectionalLight3D"]
+rotation = vec3(-0.6, 2.9, 0)
+color = color(0.6, 0.72, 1, 1)
+energy = 0.7
+
+; three warm lamps over the floor: soft pools of light under the beams (no shadows)
+[node name="LampL" parent="." type="OmniLight3D"]
+position = vec3(-4.5, 3.2, -0.5)
+color = color(1, 0.72, 0.42, 1)
+energy = 9
+range = 7
+decay = 2
+
+[node name="LampM" parent="." type="OmniLight3D"]
+position = vec3(0.5, 3.2, 1.2)
+color = color(1, 0.75, 0.45, 1)
+energy = 9
+range = 7
+decay = 2
+
+[node name="LampR" parent="." type="OmniLight3D"]
+position = vec3(5, 3.2, -0.8)
+color = color(1, 0.72, 0.42, 1)
+energy = 9
+range = 7
+decay = 2
+
+; the room's mirror for the lacquer, the paint and the gold: captured once, the stations hidden from it
+[node name="Probe" parent="." type="ReflectionProbe3D"]
+position = vec3(0, 2, 0)
+size = vec3(18, 6, 12)
+box_projection = true
+ambient = false
+resolution = 128
+update_mode = ONCE
+near = 0.1
+far = 60
+
+[node name="Post" parent="." type="PostProcess"]
+tonemap = NEUTRAL
+exposure = 1.05
+bloom = true
+bloom_intensity = 0.06
+bloom_threshold = 1.6
+bloom_knee = 0.6
+ssao = true
+ssao_radius = 0.45
+ssao_intensity = 0.9
+aa = SMAA
+vignette = true
+vignette_intensity = 0.22
+vignette_smoothness = 0.6

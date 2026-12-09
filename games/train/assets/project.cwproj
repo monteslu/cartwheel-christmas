@@ -1,0 +1,21 @@
+# train (Tinsel Tracks): the input map and the render size (cartwheel/project.h). Pads only: every host maps the
+# keyboard to pad 0.
+name = Tinsel Tracks
+app = train
+main_scene = main.cwscene
+app_id = org.cartwheel.train
+# walk the cursor on the d-pad or the stick; lay, turn, take back and whistle on the face buttons; a shoulder jumps to
+# the end of the track
+input.move_left = pad:left, axis:lx-@0.5
+input.move_right = pad:right, axis:lx+@0.5
+input.move_up = pad:up, axis:ly-@0.5
+input.move_down = pad:down, axis:ly+@0.5
+input.build = pad:south
+input.shape = pad:west
+input.take = pad:east
+input.whistle = pad:north
+input.to_end = pad:lshoulder, pad:rshoulder
+render.width = 1920
+render.height = 1080
+render.msaa = 4
+render.vsync = true

@@ -7,13 +7,14 @@
  *   turn    the bowler's card in their colour (their pad rumbles once), the ball becomes their ornament, the elves
  *           wave hello and one of them wears the star hat, which hops along the back row until the ball is rolled
  *           (knock that elf down to earn a star)
- *   aim     seen from behind the bowler. left / right aim the line, the shoulders step across the approach, down
- *           draws the ball back for power and the throw button locks it; then the curve meter sweeps (a line of lights
- *           shows where it would take the ball) and the throw button sets the curve and rolls. With the helper on the
- *           throw button rolls at once, straight and firm. On a touch screen: pull back from the ball and let go, then
- *           tap. Nothing has to be done in time.
- *   roll    the ball rolls, the elves brace, tumble, laugh and hop back up while the pinsetter clears the deck. A
- *           computer bowler's ball plays out three times as fast once any person presses throw (or taps).
+ *   aim     seen from behind the bowler. left / right aim the line (a line of lights shows it), the shoulders step
+ *           across the approach. Holding the throw button fills the power meter by the ball, up to full and back down,
+ *           over and over; letting go rolls the ball with the power it shows (a tap rolls a medium ball, a firm one with
+ *           the helper on). On a touch screen: pull back from the ball and let go. Nothing has to be done in time.
+ *   roll    while the ball rolls, left / right (or a finger held on that side) wind spin on it that way, within a
+ *           budget, and it bends; a swirl on the ball and lights ahead of it show the spin and where it goes. The elves
+ *           brace, tumble, laugh and hop back up while the pinsetter clears the deck. A computer bowler's ball plays out
+ *           three times as fast once any person presses throw (or taps).
  *   done    the elves cheer under the winner's ornament while confetti falls; every player's score and stars, an award
  *           for everyone, the winner's crown; play again or set up again
  *   elfbowl_auto: computer bowlers in all four seats, for cart-smoke and the soak. */
@@ -61,9 +62,9 @@ static cw_action UI_UP, UI_DOWN, UI_LEFT, UI_RIGHT, UI_OK, UI_BACK;
 static struct {
   int32_t state, up, players, nframes, frame, ball, done, standing, throws, cpu_throws, pad_throws, touch_throws, strikes, spares, gutters,
       bumper_hits, stars[4], totals[4], helper[4], kind[4], cursor, bumpers_up, cycling, playing, rumbles, moods[10], cheers, voices, star,
-      power_x100, aim_mrad, spin_x100, meter, power_set, balls, games, rolls[4][BW_MAX_ROLLS], nrolls[4], snd[SND_COUNT], turns, fx, ff_balls, ff,
+      power_x100, aim_mrad, spin_x100, fill_x100, charging, sweet, nudge_used_x100, launch_speed, power_set, balls, games, rolls[4][BW_MAX_ROLLS], nrolls[4], snd[SND_COUNT], turns, fx, ff_balls, ff,
       pops, scatter_rumbles, hats_off, peak_lift, airborne;
-  float ball_x, ball_y, ball_z, stance, bumper_rise, aim_now;
+  float ball_x, ball_y, ball_z, stance, bumper_rise, aim_now, x_at_pins;
   int32_t ground_n, ground_worst_x1000;
   float bases[30];
   char ground_what[48];
@@ -143,7 +144,7 @@ static void place_ball(void) {
 
 static void plan_cpu(void) {
   seat_info *s = &G.seat[G.match.up];
-  if (s->kind == SEAT_CPU) cpu_plan_ball(&G.cpu, s->level, &G.sim, s->stance);
+  if (s->kind == SEAT_CPU) cpu_plan_ball(&G.cpu, s->level, &G.sim, s->stance, s->helper);
 }
 
 static void begin_turn(void) {
@@ -374,18 +375,13 @@ static void end_of_ball(void) {
   }
 }
 
-/* the curve meter stops where it is. ELFBOWL_CURVE_FULL=1 (the strong-curve check's control) gives the meter's ends the
- * whole hook, as the game first shipped: a full curve from the middle goes into the gutter */
-static void stop_meter(bw_shot *s) {
-  bw_shot_stop_meter(s);
-  const char *full = cw_test_env("ELFBOWL_CURVE_FULL");
-  if (full && atoi(full)) s->spin /= BW_CURVE_MAX;
-}
-
 static void throw_ball(int how) {
   float vx, vz;
   if (!bw_shot_launch(&G.shot, &vx, &vz)) return;
-  bw_sim_throw(&G.sim, vx, vz, G.shot.spin);
+  bw_sim_throw(&G.sim, vx, vz, 0);
+  G.shot.curve = 0, G.shot.nudge_used = 0, G.roll_t = 0, G.power_shown = 1.4f;
+  if (G.shot.sweet) bw_sound_play(SND_STAR, 0.35f, 1.3f);
+  D.launch_speed = (int32_t)lroundf(sqrtf(vx * vx + vz * vz));
   elves_ball();
   G.scatter_rumbled = false, D.peak_lift = 0;
   G.state = ST_ROLL, G.state_t = 0;
@@ -440,27 +436,45 @@ static void screen_axes(void) {
 
 #define STANCE_MAX (BW_LANE_W * 0.5f - BW_BALL_R - 8)
 
+/* THE POWER METER's test switch: ELFBOWL_POWER_FIXED=1 (the power check's control) throws every ball at 0.7 whatever the
+ * meter showed, as a press that ignored the release would */
+static void let_go(bw_shot *s, int how) {
+  if (!bw_shot_charge_release(s)) return;
+  const char *fx = cw_test_env("ELFBOWL_POWER_FIXED");
+  if (fx && atoi(fx)) s->power = 0.7f, s->sweet = bw_power_sweet(s->power);
+  bw_sound_play(SND_CLACK, 0.4f, 1.25f);
+  throw_ball(how);
+}
+
 static void aim_tick(float dt) {
   bw_shot *s = &G.shot;
   seat_info *st = &G.seat[G.match.up];
-  /* a computer bowler's meter runs at twice the pace: it knows when to stop it, and nobody waits on it */
-  bw_shot_tick_meter(s, st->kind == SEAT_CPU ? dt * 2 : dt);
+  float floor = st->helper ? BW_POWER_FLOOR_HELPER : BW_POWER_FLOOR;
   if (st->kind == SEAT_CPU) {
+    /* a computer bowler presses, holds and lets go of the same button: the meter fills for it as it does for a person */
     float stance = st->stance;
-    bool go = cpu_tick(&G.cpu, s, &stance, dt, st->helper);
+    bool hold = cpu_tick(&G.cpu, s, &stance, dt);
     const char *stall = cw_test_env("ELFBOWL_SOAK_BREAK");
-    if (stall && atoi(stall)) go = false; /* the soak's control: computer bowlers who never let go */
+    if (stall && atoi(stall)) hold = true, G.cpu.step = 3; /* the soak's control: computer bowlers who never let go */
     if (stance != st->stance) st->stance = stance, bw_sim_place_ball_at(&G.sim, stance);
-    if (go) {
-      if (!st->helper) stop_meter(s);
-      else s->spin_set = true, s->spin = 0;
-      bw_sound_play(SND_CLACK, 0.4f, 1.25f);
-      throw_ball(2);
-    }
+    if (hold && !s->charging && !s->power_set) bw_shot_charge_begin(s, floor), bw_sound_play(SND_CLACK, 0.3f, 0.9f);
+    else if (hold) bw_shot_charge_tick(s, dt);
+    else if (s->charging) let_go(s, 2);
     return;
   }
-  /* a step across the approach (the shoulders), before the ball is locked. Seen from behind the bowler the lane's +x is
-   * on the left of the screen, so right on the pad is -x, for the step and for the aim */
+  /* the throw button: a fresh press starts the meter, holding fills it, letting go rolls */
+  if (s->charging) {
+    if (held(G.thr)) bw_shot_charge_tick(s, dt);
+    else let_go(s, 0);
+    return;
+  }
+  if (!s->power_set && !G.dragging && pressed(G.thr)) {
+    bw_shot_charge_begin(s, floor);
+    bw_sound_play(SND_CLACK, 0.3f, 0.9f);
+    return;
+  }
+  /* a step across the approach (the shoulders). Seen from behind the bowler the lane's +x is on the left of the screen,
+   * so right on the pad is -x, for the step and for the aim */
   if (!s->power_set && !G.dragging) {
     float step = (held(G.step_l) ? 1.0f : 0) - (held(G.step_r) ? 1.0f : 0);
     if (step != 0) {
@@ -474,47 +488,44 @@ static void aim_tick(float dt) {
     static float smooth_aim;
     bool stepped = stp && atoi(stp);
     if (stepped) s->aim = smooth_aim;
-    bw_shot_pad(s, steer, held(G.back), held(G.ease), dt);
+    bw_shot_pad(s, steer, dt);
     if (stepped) smooth_aim = s->aim, s->aim = roundf(s->aim / 0.01745f) * 0.01745f;
   }
-  if (pressed(G.thr)) {
-    if (!s->power_set) {
-      if (st->helper && s->pull < 1) s->pull = 0.8f * BW_MAX_PULL;
-      if (bw_shot_pad_lock(s)) bw_sound_play(SND_CLACK, 0.35f, 0.9f), G.dragging = false;
-      if (st->helper) {
-        s->spin_set = true, s->spin = 0;
-        throw_ball(0);
-        return;
-      }
-    } else if (!s->spin_set) {
-      stop_meter(s);
-      bw_sound_play(SND_CLACK, 0.4f, 1.25f);
-      throw_ball(0);
-      return;
-    }
-  }
-  /* the pointer: a drag pulls (from wherever it landed), letting go locks it; then a tap stops the meter */
-  if (s->power_set && !s->spin_set) {
-    if (tapped()) {
-      stop_meter(s);
-      bw_sound_play(SND_CLACK, 0.4f, 1.25f);
-      throw_ball(1);
-    }
-    return;
-  }
+  /* the pointer: a drag pulls (from wherever it landed), the meter showing its power; letting go rolls */
   if (G.ptr_down) {
     if (!G.dragging) G.dragging = true, G.drag_x0 = G.ptr_x, G.drag_y0 = G.ptr_y;
-    bw_shot_drag(s, G.ptr_x - G.drag_x0, G.ptr_y - G.drag_y0, G.zx, G.zy, G.ax, G.ay);
+    bw_shot_drag(s, G.ptr_x - G.drag_x0, G.ptr_y - G.drag_y0, G.zx, G.zy, G.ax, G.ay, floor);
   } else if (G.dragging) {
     G.dragging = false;
     if (bw_shot_release(s)) {
-      bw_sound_play(SND_CLACK, 0.35f, 0.9f);
-      if (st->helper) {
-        s->spin_set = true, s->spin = 0;
-        throw_ball(1);
-      }
+      bw_sound_play(SND_CLACK, 0.4f, 1.25f);
+      throw_ball(1);
     }
   }
+}
+
+/* THE NUDGE (bowl.h) while the ball rolls: left / right on the stick or the d-pad (or a finger held on that side of the
+ * screen) wind the ball's spin that way; a computer bowler steers with the same push. ELFBOWL_NUDGE_OFF=1 (the nudge
+ * check's control) winds the spin as shown but never lets it reach the ball. */
+static void nudge_tick(float dt) {
+  bw_shot *s = &G.shot;
+  const seat_info *st = &G.seat[G.match.up];
+  G.roll_t += dt;
+  if (G.sim.hit_rack || G.sim.in_gutter || G.sim.crossed) return;
+  float dir = 0;
+  if (st->kind == SEAT_CPU) {
+    float bx, by, bz;
+    bw_sim_ball_pos(&G.sim, &bx, &by, &bz);
+    t3_vec3 v = cw_body3d_velocity(G.sim.ball);
+    dir = cpu_steer(&G.cpu, G.roll_t, bx, bz, v.x * BW_PPM, v.z * BW_PPM, s->curve);
+  } else {
+    /* right on the pad is the bowler's right (-x), the way + spin bends */
+    dir = cw_action_strength(G.match.up, G.right) - cw_action_strength(G.match.up, G.left);
+    if (G.ptr_down && dir == 0) dir = G.ptr_x > 960 ? 1.0f : -1.0f;
+  }
+  bw_shot_nudge(s, dir, dt);
+  const char *off = cw_test_env("ELFBOWL_NUDGE_OFF");
+  bw_sim_set_nudge(&G.sim, off && atoi(off) ? 0 : s->curve);
 }
 
 #define BIG_SCATTER 6 /* pops in one ball that make it a big scatter (a solid strike makes ten or more) */
@@ -604,11 +615,13 @@ static void publish(void) {
     memcpy(D.rolls[p], G.match.games[p].rolls, sizeof D.rolls[p]);
     D.nrolls[p] = G.match.games[p].nrolls;
   }
-  D.power_x100 = (int32_t)lroundf((G.shot.power_set ? G.shot.power : G.shot.pull / BW_MAX_PULL) * 100);
-  D.spin_x100 = (int32_t)lroundf(G.shot.spin * 100);
+  D.power_x100 = (int32_t)lroundf((G.shot.power_set ? G.shot.power : G.shot.fill) * 100);
+  D.spin_x100 = (int32_t)lroundf(G.shot.curve * 100);
+  D.fill_x100 = (int32_t)lroundf(G.shot.fill * 100), D.charging = G.shot.charging, D.sweet = G.shot.sweet;
+  D.nudge_used_x100 = (int32_t)lroundf(G.shot.nudge_used * 100);
+  D.x_at_pins = G.sim.crossed ? G.sim.x_at_pins : 0;
   D.aim_now = G.shot.aim * 57.29578f;
   D.aim_mrad = (int32_t)lroundf(G.shot.aim * 1000);
-  D.meter = (int32_t)lroundf(G.shot.spin_pos * 100);
   D.power_set = G.shot.power_set;
   D.cycling = G.sim.cycling, D.bumpers_up = G.sim.bumpers_up, D.bumper_rise = dress_bumper_rise();
   D.playing = G.in_match && cw_shell_screen_now() == CW_SHELL_PLAY;
@@ -659,8 +672,10 @@ static void match_tick(float dt) {
     star_tick(dt);
     aim_tick(dt);
     break;
+  case ST_ROLL: nudge_tick(dt); break;
   default: break;
   }
+  if (G.power_shown > 0) G.power_shown -= dt;
   bool ended = bw_sim_step(&G.sim, dt);
   if (!view_ground_cam()) view_camera_update(G.camera, &G.sim, dt);
   /* the launcher art's staged camera (tools/make-art.sh): ELFBOWL_COVER="ex,ey,ez,tx,ty,tz,fov" in the alley's px */
@@ -778,7 +793,7 @@ static bool warmup(void *u) {
 static void init(void *u) {
   (void)u;
   cw_project_load_input();
-  G.left = cw_action_find("aim_left"), G.right = cw_action_find("aim_right"), G.back = cw_action_find("pull_back"), G.ease = cw_action_find("pull_ease");
+  G.left = cw_action_find("aim_left"), G.right = cw_action_find("aim_right"), 
   G.thr = cw_action_find("throw"), G.step_l = cw_action_find("step_left"), G.step_r = cw_action_find("step_right");
   G.font = cw_font_load("fonts/AtkinsonBold.ttf", &(cw_font_desc){ .sdf_padding = 10 });
   cw_prompt_set_font(G.font);
@@ -811,7 +826,8 @@ static void init(void *u) {
     { "game.rolls1", D.rolls[1], BW_MAX_ROLLS }, { "game.nrolls", D.nrolls, 4 }, { "sim.cycling", &D.cycling, 1 }, { "game.playing", &D.playing, 1 },
     { "fx.rumbles", &D.rumbles, 1 }, { "fx.particles", &D.fx, 1 }, { "elves.moods", D.moods, 10 }, { "elves.cheers", &D.cheers, 1 },
     { "elves.voices", &D.voices, 1 }, { "elves.star", &D.star, 1 }, { "game.ff_balls", &D.ff_balls, 1 }, { "game.ff", &D.ff, 1 }, { "shot.power_x100", &D.power_x100, 1 }, { "shot.spin_x100", &D.spin_x100, 1 },
-    { "shot.aim_mrad", &D.aim_mrad, 1 }, { "shot.meter_x100", &D.meter, 1 }, { "shot.power_set", &D.power_set, 1 }, { "snd.count", D.snd, SND_COUNT },
+    { "shot.aim_mrad", &D.aim_mrad, 1 }, { "shot.fill_x100", &D.fill_x100, 1 }, { "shot.charging", &D.charging, 1 }, { "shot.sweet", &D.sweet, 1 },
+    { "shot.nudge_used_x100", &D.nudge_used_x100, 1 }, { "ball.launch_speed", &D.launch_speed, 1 }, { "shot.power_set", &D.power_set, 1 }, { "snd.count", D.snd, SND_COUNT },
     { "elves.pops", &D.pops, 1 }, { "fx.scatter_rumbles", &D.scatter_rumbles, 1 }, { "elves.hats_off", &D.hats_off, 1 },
     { "elves.peak_lift", &D.peak_lift, 1 }, { "elves.airborne", &D.airborne, 1 },
   };
@@ -819,6 +835,7 @@ static void init(void *u) {
   cw_debug_f32("ball.x", &D.ball_x);
   cw_debug_f32("ball.y", &D.ball_y);
   cw_debug_f32("ball.z", &D.ball_z);
+  cw_debug_f32("ball.x_at_pins", &D.x_at_pins); /* where the ball reached the rack's front this ball (0 until it has) */
   cw_debug_f32("shot.stance", &D.stance);
   cw_debug_f32("shot.aim_deg", &D.aim_now); /* the line now, degrees (the aim check) */
   cw_debug_f32("bumpers.rise", &D.bumper_rise);
