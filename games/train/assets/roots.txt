@@ -59,3 +59,9 @@ textures/snow_c.png
 textures/snow_n.png
 models/rocks.glb
 models/props/fir_dress.glb
+textures/stop_0.jpg
+textures/stop_1.jpg
+textures/stop_2.jpg
+textures/stop_3.jpg
+textures/stop_4.jpg
+textures/stop_5.jpg
