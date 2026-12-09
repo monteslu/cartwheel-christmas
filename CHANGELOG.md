@@ -2,6 +2,17 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.12.0
+
+- **Twinkle Tree** (new): an ornament match puzzle on big Christmas trees for one to four players on one screen. Every
+  seat decorates its own tree in a cosy living room at night: move the gold hook, drop the ornament down its column,
+  and three of a kind in a line along a branch or down a column pop in a burst of glitter, with chains when the ones
+  above drop into a new line. Every pop lights the tree a branch further from the star down, its bulbs glowing in their
+  own colours and a gold garland drawn along each lit branch; light the whole tree first to win the night. Each tree
+  starts with its bottom branches dressed, six ornaments with their own shapes (a silver snowflake counts as any), three
+  nights a game with stars and an award for everyone, computer kids for empty seats, a gold arrow that shows a good
+  drop to new players, music on O Christmas Tree and Joy to the World (public domain) in our own arrangements.
+
 ## 0.11.1
 
 - **Sled Dash**: the words that pop up during a race (presents, candy gates, big air, tricks, the start) and the

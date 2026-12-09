@@ -143,13 +143,14 @@ Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `
 
 ![Twinkle Tree: four players, four trees in a cosy room at night](docs/screenshots/ornaments.jpg)
 
-An ornament match puzzle on big Christmas trees for one to four players. Every seat has its own tree in a cosy living
-room at night, its elf at its foot holding up the next ornament. Move the gold hook along the top of the tree and drop
-the ornament: it falls down its column to the lowest free branch. Three of a kind in a row along a branch or down a
-column pop in a burst of glitter, the ornaments above drop into the gaps, and a line that drop makes pops too: a chain.
-Every pop lights your tree a branch further, from the star down, each branch's string of bulbs swelling in and a gold
-bead garland drawn along it. Light the whole tree first to win the night; three nights a game, stars for every tree each
-night and an award for everyone at the end.
+An ornament match puzzle on big Christmas trees for one to four players. Every seat has its own tree in a cosy
+living room at night, its elf at its foot holding up the next ornament, its bottom branches already dressed with
+ornaments waiting for a match. Move the gold hook along the top of the tree and drop the ornament: it falls down
+its column to the lowest free branch. Three of a kind in a row along a branch or down a column pop in a burst of
+glitter, the ornaments above drop into the gaps, and a line that drop makes pops too: a chain. Every pop lights
+your tree a branch further, from the star down, each branch's string of bulbs swelling in, glowing in its own
+colours, and a gold bead garland drawn along it. Light the whole tree first to win the night; three nights a
+game, stars for every tree each night and an award for everyone at the end.
 
 Six ornaments, each its own shape as well as its own colour: a red ball, a gold bell, a blue drop, a green pine cone, a
 purple star, and a silver snowflake that counts as any of them. Night one has four kinds, nights two and three all
