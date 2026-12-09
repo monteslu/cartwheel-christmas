@@ -262,7 +262,7 @@ static void play_hud(float size) {
     float ph = (float)((t < 60 ? t : (t - 60) % 60)) / 60.0f;
     float k = flash_feed(&fm_count, smooth01(ph * 4) * (1 - smooth01((ph - 0.8f) * 5)));
     float sz = size * (1.5f + 0.3f * k);
-    textf(FT, w, cv.x * 0.275f, top + bh * 0.5f - sz * 0.62f, sz, cw_rgba(1, 0.92f, 0.55f, 0.35f + 0.65f * k), CW_ALIGN_CENTER);
+    textf(FT, w, cv.x * 0.275f, top + bh * 0.5f - sz * 0.62f, sz, cw_rgba(1, 0.92f, 0.55f, 1), CW_ALIGN_CENTER); /* full strength: a half-faded word cannot be read; it swells in size only */
   } else if (G->state == RS_RUN && GS.game.ticks < 300) {
     float k = flash_feed(&fm_count, 1 - smooth01(((float)GS.game.ticks - 240) / 50.0f));
     if (k > 0.01f) textf(FT, "Toot toot!", cv.x * 0.275f, top + bh * 0.5f - size * 1.0f, size * 1.6f, cw_rgba(1, 0.92f, 0.55f, k), CW_ALIGN_CENTER);
