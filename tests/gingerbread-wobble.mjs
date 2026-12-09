@@ -4,7 +4,7 @@
 //            rises); its control, the same roof dropped straight, must stay on (nothing lost).
 //   tower    three walls end on end in round three: the mixer shakes the board. Iced, the tower must stand; its control,
 //            the same tower unglued, must fall.
-// Frames every 6 ticks of each burst are written to out/gingerbread-wobble/ to look at. GL and WebGPU.
+// Frames every 20 ticks of each burst are written to out/gingerbread-wobble/ to look at. GL and WebGPU.
 //
 //   node tests/gingerbread-wobble.mjs [--gpu gl|webgpu|gl,webgpu]
 import { mkdirSync } from 'node:fs';
@@ -33,7 +33,7 @@ for (const gpu of gpusArg(process.argv)) {
       await h.step(400); // the title, the mode, the round card: into play
       await h.command(c.cmd);
       const looks = [];
-      for (let f = 6; f < c.frames; f += 6) looks.push({ frame: f, shot: join(OUT, `${gpu}-${c.tag}-${String(f).padStart(4, '0')}.png`) });
+      for (let f = 20; f < c.frames; f += 20) looks.push({ frame: f, shot: join(OUT, `${gpu}-${c.tag}-${String(f).padStart(4, '0')}.png`) });
       await call('input', { op: 'sequence', steps: [{ input: { ports: [{}] }, frames: c.frames }], looks }, h.session, { timeoutMs: 1800000 });
       const lost = (await h.read('gb.board_lost'))[0];
       const ok = c.ok(lost);
