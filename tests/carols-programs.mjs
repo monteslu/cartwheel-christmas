@@ -70,7 +70,7 @@ const script = `(() => {
     } else if (ph === 3) {
       seen.add('results');
       if (n % 30 === 0) port = { south: true };
-    } else if (n % 20 === 10) port = (screen === 0 || screen === undefined) && !seen.has('sing0') && ph !== 1 ? { start: true } : { south: true };
+    } else if (n % 20 === 10) port = screen === 2 ? { start: true } : { south: true }; /* the join screen starts with Start; the title, the pick: confirm */
     return { ports: [port], hold: 1, commands, stop: carols >= 2 || bad.length > 0, shot: n % 900 === 0, result: { carols, seen: [...seen], bad } };
   };
 })()`;
@@ -130,7 +130,7 @@ if (!control) {
   const a = await run('gl', { path: cartPath('carols'), env: 'CAROLS_WARM_SKIP=1', tag: 'warmskip' });
   const b = await run('gl', { path: join(ROOT, 'out/progctl/carols_progctl.wasc'), tag: 'progctl' });
   const aBuilds = a.problems.some((p) => /after loading/.test(p)), bMissing = b.problems.some((p) => /no program|banner/.test(p));
-  console.log(`${aBuilds ? 'ok  ' : 'FAIL'} control (warm-up skipped): ${aBuilds ? 'fails as it must: ' + a.problems.join('; ').slice(0, 300) : 'passed'}`);
+  console.log(`${aBuilds ? 'ok  ' : 'FAIL'} control (warm-up skipped): ${aBuilds ? 'fails as it must: ' + a.problems.join('; ').slice(0, 300) : 'passed'} (${a.frames} frames, ${a.carols} carols, saw ${a.seen})`);
   console.log(`${bMissing ? 'ok  ' : 'FAIL'} control (a table line taken out): ${bMissing ? 'fails as it must: ' + b.problems.join('; ').slice(0, 300) : 'passed'}`);
   if (!aBuilds || !bMissing) failed++;
   rmSync(join(ROOT, 'out/progctl'), { recursive: true, force: true });
