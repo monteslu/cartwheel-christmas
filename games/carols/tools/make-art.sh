@@ -26,6 +26,7 @@ if [ "${1:-}" != --compose-only ]; then
   shot 2125 "$OUT/shot-2.png" CAROLS_SONG=0 CAROLS_CPU=2
   shot 1900 "$OUT/shot-3.png" CAROLS_SONG=1 CAROLS_PEOPLE=2 CAROLS_CPU=2 CAROLS_FEW=0
   shot 4560 "$OUT/shot-4.png" CAROLS_SONG=3 CAROLS_CPU=2
+  [ -n "${CAROLS_ART_SHOTS_ONLY:-}" ] && exit 0  # (the frames only: composed where ImageMagick is)
 fi
 convert -size 2600x760 xc:none -font "$FONT" -pointsize 300 -gravity center \
   -stroke '#141a3a' -strokewidth 36 -fill '#141a3a' -annotate +0+20 'Lantern Choir' \
