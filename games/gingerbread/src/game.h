@@ -122,6 +122,7 @@ void warm_finish(void);
 bool warm_busy(void);
 uint64_t warm_frame(void);
 void game_attract_setup(void);
+void game_warm_pieces(void);
 
 /* builds.c: what the GPU is asked to build, and when */
 void builds_init(void);

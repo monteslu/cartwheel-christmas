@@ -78,6 +78,7 @@ void fx_init(void) {
 }
 
 void fx_burst(int kind, t3_vec3 at) {
+  { const char *e = cw_test_env("GB_NO_FX"); if (e && atoi(e)) return; }
   if (kind < 0 || kind >= FXB_COUNT) return;
   cw_particles_burst(bursts[kind], at, (t3_vec3){ 0, 0, 0 });
 }

@@ -39,7 +39,7 @@ static sim_game attract;
 static bool attract_on;
 static int stage_ice_at = -1; /* the wobble stage: the tick the tower is iced */
 
-typedef struct { int32_t games, best_stars, tuned; } save_data;
+typedef struct { int32_t games, best_stars, unused; } save_data;
 
 static const char *ENV(const char *n) { return cw_test_env(n); }
 static int env_int(const char *n, int def) {
@@ -579,15 +579,6 @@ static void init(void *user) {
   d.title_items[0] = titles[0], d.title_items[1] = titles[1];
   for (int s = 0; s < MAX_PLAYERS; s++) d.seat_names[s] = BAKERS[s].name, d.seat_colors[s] = cw_hex((BAKERS[s].color << 8) | 0xff);
   cw_shell_init(&d);
-  {
-    save_data *sv = cw_shell_game_save();
-    if (sv && !sv->tuned && !cw_is_deterministic_run()) {
-      if (cw_quality_is_auto()) cw_quality_set(CW_QUALITY_HIGH, false);
-      sv->tuned = 1;
-      cw_shell_save_commit();
-    }
-  }
-  if (env_int("GB_CPU", -1) < 0) GS.set_cpu = GS.set_cpu; /* (the setting as saved) */
   a_accept = cw_action_find("ui_accept"), a_back = cw_action_find("ui_back");
   a_ui_left = cw_action_find("ui_left"), a_ui_right = cw_action_find("ui_right");
   world_init();
@@ -664,3 +655,6 @@ int game_best_stars(void) {
   save_data *sv = cw_shell_game_save();
   return sv ? sv->best_stars : 0;
 }
+
+/* the warm-up: the pieces drawn with one of everything (pieces_warm) before the shader phase draws them */
+void game_warm_pieces(void) { pieces_draw(&attract, 1, TICK); }

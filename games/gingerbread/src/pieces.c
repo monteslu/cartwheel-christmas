@@ -497,7 +497,10 @@ void pieces_draw(const sim_game *g, float alpha, float dt) {
     for (int k = 0; k < PK_COUNT; k++) {
       if (!ghost_n[k]) put(ghost[k], &ghost_n[k], (t3_vec3){ (float)k - 4, 3, 0 }, 0, (t3_vec3){ 1, 1, 1 });
       for (int part = 0; part < PART_N; part++)
-        if (K[k].m[part] && !cnt[k][part]) put(K[k].m[part], &cnt[k][part], (t3_vec3){ (float)k - 4, 2, 0 }, 0, (t3_vec3){ 1, 1, 1 });
+        if (K[k].m[part] && !cnt[k][part]) {
+          if (k == PK_GUMDROP && part == PART_BODY) t3_instanced_mesh_set_color_at(K[k].m[part], 0, srgb(GUM_COLORS[0])); /* its colour attribute, as in play */
+          put(K[k].m[part], &cnt[k][part], (t3_vec3){ (float)k - 4, 2, 0 }, 0, (t3_vec3){ 1, 1, 1 });
+        }
     }
     if (!dots_n) put(dots, &dots_n, (t3_vec3){ 0, 4, 0 }, 0, (t3_vec3){ 1, 1, 1 });
     if (!seam_n) put(seam, &seam_n, (t3_vec3){ 0, 2, 0 }, 0, (t3_vec3){ 1, 1, 1 });

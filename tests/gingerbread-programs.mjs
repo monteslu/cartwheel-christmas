@@ -13,6 +13,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSyn
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { call, cartPath, gpusArg, ROOT } from './lib/romdev.mjs';
+import { readImage } from '../deps/cartwheel-engine/tools/lib/png.mjs';
 
 const argv = process.argv.slice(2);
 const control = argv.includes('--control');
@@ -71,10 +72,12 @@ const script = (mode) => `(() => {
   };
 })()`;
 
+// the banner: a band of the engine's red (about #8e1010) right across the top of the frame (the top 5%, averaged)
 function bannerIn(png) {
-  const r = spawnSync('convert', [png, '-crop', '100%x5%+0+0', '+repage', '-scale', '1x1!', '-format', '%[fx:int(255*r)] %[fx:int(255*g)] %[fx:int(255*b)]', 'info:'], { encoding: 'utf8' });
-  const [R, G, B] = r.stdout.trim().split(/\s+/).map(Number);
-  return R > 110 && G < 50 && B < 50;
+  const img = readImage(png);
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let y = 0; y < Math.floor(img.h * 0.05); y++) for (let x = 0; x < img.w; x += 4) { const i = (y * img.w + x) * 4; r += img.rgba[i], g += img.rgba[i + 1], b += img.rgba[i + 2], n++; }
+  return r / n > 110 && g / n < 50 && b / n < 50;
 }
 
 let failed = 0;

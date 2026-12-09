@@ -29,6 +29,7 @@ bool warm_step(void *user) {
     case 1: game_attract_setup(); break;
     case 2:
       pieces_warm(true);
+      game_warm_pieces(); /* every kind and part, the ghost, the drop line, the icing bead and the storey walls given an instance now */
       elves_warm(true);
       fx_warm(true);
       break;
@@ -112,10 +113,12 @@ void warm_finish(void) {
     qsort(items, (size_t)n_items, sizeof *items, by_key);
     for (int i = 0; i < n_items; i++) items[i].first = !i || items[i].key != items[i - 1].key;
     for (int i = 0; i < n_items; i++) items[i].o->visible = true, items[i].o->frustum_culled = false;
+    fx_warm(true); /* every particle system bursting again, so each rung draws it */
     cw_node cam = view_camera();
     t3_vec3 cam_p = cw_node3d_global_position(cam);
     uint32_t saved = cw_quality_saved();
     cw_quality q0 = cw_quality_get();
+    bool was_auto = cw_quality_is_auto();
     static const struct { cw_quality q; int8_t cap[CW_GFX_ENGINE_COUNT]; bool caps, shadows; } RUNG[] = {
       { CW_QUALITY_HIGH, { 0 }, false, true },
       { CW_QUALITY_HIGH, { -1, -1, CW_GFX_SHADOWS_MEDIUM, -1, -1, -1 }, true, false },
@@ -151,7 +154,8 @@ void warm_finish(void) {
     }
     cw_node_set(key, "shadow_size", cw_val_int(4096));
     if (saved) cw_quality_restore(saved);
-    else cw_quality_set(cw_quality_is_auto() ? CW_QUALITY_HIGH : q0, false);
+    else if (was_auto) cw_quality_auto(true, 0); /* Auto, from the host's rung (never a rung forced here) */
+    else cw_quality_set(q0, false);
     for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
     free(items);
     items = NULL, n_items = cap_items = 0;
