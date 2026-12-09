@@ -1,0 +1,29 @@
+# r187 program states carols draws (cmake/programs.cmake, tools/programs.mjs)
+# surveyed (tools/programs.mjs): 24 state(s) the runs drew
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+basic+vcol+bs
+basic+vcol+trans+ds
+depth+skin+xcluster_csm
+depth+skin+xcluster_csm_plain
+depth+skin+xcluster_csm_skinshade
+depth+xcluster_csm
+depth+xcluster_csm_plain
+physical+vcol+fog+skin+l0001+xcluster_csm
+physical+vcol+fog+skin+l0001+xcluster_csm_plain
+physical+vcol+fog+skin+morph+morphn+cc+l0001+xcluster_csm
+physical+vcol+fog+skin+morph+morphn+cc+l0001+xcluster_csm_plain
+physical+vcol+fog+skin+morph+morphn+sheen+l0001+xcluster_csm
+physical+vcol+fog+skin+morph+morphn+sheen+l0001+xcluster_csm_plain
+physical+vcol+fog+skin+morph+morphn+sheen+l0001+xcluster_csm_plain_skinshade
+physical+vcol+fog+skin+morph+morphn+sheen+l0001+xcluster_csm_skinshade
+physical+vcol+fog+skin+sheen+l0001+xcluster_csm
+physical+vcol+fog+skin+sheen+l0001+xcluster_csm_plain
+physical+vcol+fog+skin+sheen+l0001+xcluster_csm_plain_skinshade
+physical+vcol+fog+skin+sheen+l0001+xcluster_csm_skinshade
+points+vcol
+standard+fog+ds+l0001+xcluster_csm
+standard+fog+ds+l0001+xcluster_csm_plain
+standard+fog+l0001+xcluster_csm
+standard+fog+l0001+xcluster_csm_plain
+standard+vcol+fog+l0001+xcluster_csm
+standard+vcol+fog+l0001+xcluster_csm_plain

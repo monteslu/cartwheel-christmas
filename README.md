@@ -178,6 +178,36 @@ Tests: `node tests/workshop-rules.mjs` (the rules headless) and `node tests/gate
 alone, text contrast, flashes, grounding, every graphics preset with no missing program, nothing built in play).
 Launcher art: `games/workshop/tools/make-art.sh`; sounds and music: `games/workshop/tools/make-audio.mjs`.
 
+### Lantern Choir (`carols`)
+
+![Lantern Choir](docs/screenshots/carols.jpg)
+
+Sing carols from house to house down a snowy street at night. Each player is a kid with a lantern and sings a part of
+the carol: the tune, the harmony, the handbells or the low voice. Stars float down a beam of light to each lantern;
+sing as a star reaches the ring round your lantern and your voice is heard in the carol. Sing well and the house in
+front of the choir lights up, window by window, then the string lights along its roof; sing the last chord together
+and the door swings open, warm light spills onto the snow and the family steps out to wave.
+
+- One to four players on one screen; computer carolers (Gentle, Normal, Great) sing every part nobody takes, and
+  never miss a note everyone sings together.
+- Four carols, all public-domain melodies in our own arrangements, sung by voices made in code: Jingle Bells, Deck the
+  Halls, Joy to the World and We Wish You a Merry Christmas, from the gentlest to the busiest. Each is sung at three
+  houses with a walk between them; every house earns up to three stars, and each carol's best is saved.
+- Notes: a star (sing), a star with a tail (hold it to the end of the tail), a bell from the second carol on (ring),
+  and gold rings where every part sings at once. Few notes (the default: at most one a beat) or More.
+- Nothing fails: a missed note dims the lantern for a moment and drops that voice from the carol until the next one.
+  Everyone gets an award at the end (Right on time, Longest run, Bell ringer, Big voice, Team singer, Brightest lantern).
+- Timing is on the carol's own audio clock, with wide windows for small hands (Great within 80 ms, Good within
+  160 ms) and a Sound delay setting for a slow television.
+- Controls: the bottom face button sings (hold it for a long note), the left one rings a bell.
+
+Tests: `node tests/carols-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file carols-gates.json`
+(the notes heard where they are drawn, whole carols sung through the pads by one and four players, a newcomer from
+on-screen cues, flashes, text contrast, grounding, and no missing program or GPU build in play on any preset; GL and
+WebGPU).
+Music: `node games/carols/tools/make-music.mjs`; models: `games/carols/tools/make-models.sh` (Blender, headless);
+launcher art: `games/carols/tools/make-art.sh`.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Each game's `CREDITS` lists the licences of its assets.

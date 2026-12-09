@@ -6,3 +6,4 @@ elfbowl
 sledrace
 sleigh
 workshop
+carols
