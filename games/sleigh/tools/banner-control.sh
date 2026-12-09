@@ -19,8 +19,8 @@ case "$(uname -s)-$(uname -m)" in
 esac
 grep -qx "$STATE" "$ROOT/games/sleigh/programs/sleigh.txt" || { echo "banner-control: $STATE is not a line of programs/sleigh.txt" >&2; exit 1; }
 rm -rf "$OUT" && mkdir -p "$OUT"
-# the table without the line, and with no closure (the closure would put the state back)
-{ echo "# closure: off"; grep -vx "$STATE" "$ROOT/games/sleigh/programs/sleigh.txt"; } > "$OUT/sleigh.txt"
+# the table without the line, with no closure and no clustered twins (either would put the state back)
+{ echo "# closure: off"; echo "# twins: off"; grep -vx "$STATE" "$ROOT/games/sleigh/programs/sleigh.txt"; } > "$OUT/sleigh.txt"
 CW_PROJECT_ROOT="$ROOT" node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" sleigh-banner-control \
   node "$SDKS/$HOST/tools/programs.mjs" --table "$OUT/sleigh.txt" --no-wgsl-check >&2
 if grep -qx "$STATE" "$OUT/sleigh.txt"; then echo "banner-control: the regenerated table has $STATE again" >&2; exit 1; fi
