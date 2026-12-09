@@ -330,6 +330,7 @@ static void cover_camera(void) {
 static void update(void *u, double dt) {
   (void)u;
   hud_prompt_pad();
+  cw_quality_auto_measure(cw_shell_screen_now() == CW_SHELL_PLAY && G.mode == M_PLAY && !warm_busy());
   bool ticking = cw_shell_screen_now() == CW_SHELL_PLAY || G.mode == M_TITLE;
   G.alpha_acc += (float)dt;
   float alpha = cw_clampf(G.alpha_acc * TICK_HZ, 0, 1);
@@ -415,6 +416,7 @@ static void init(void *u) {
   d.font = hud_font_ui();
   cw_shell_init(&d);
   cw_quality_full_resolution(true);
+  cw_quality_auto(true, 0); /* Auto from the start (a player's saved choice still wins) */
   fx_sounds_init();
   cw_node root = cw_tree_root(cw_scene_app_tree());
   cw_node level = cw_node_get(root, "Level");
