@@ -31,7 +31,7 @@ const BOT = `(() => {
     if (pr === 1 && near) { saw.grab = 1; if (rng() > 0.2) p.south = true; }
     if (ax >= 0 && ex >= 0) {
       /* toward the arrow (the elf's feet are about 120 px under its head on the screen) */
-      let dx = ax - ex, dy = ay - (ey + 60);
+      let dx = ax - ex, dy = ay - ey; /* the arrow floats over its station as high as the head over the elf's feet */
       const d = Math.hypot(dx, dy);
       if (last && Math.hypot(ex - last[0], ey - last[1]) < 4 && d > 120) still++; else still = 0;
       last = [ex, ey];

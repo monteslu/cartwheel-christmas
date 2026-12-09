@@ -255,7 +255,7 @@ int sim_action(const sim *s, int i, int cell, int *toy_out) {
 }
 
 /* the cell elf i faces (the best in reach, ahead of it) and what it can do there */
-static void pick_target(sim *s, int i) {
+static void pick_target(sim *s, int i, int prefer) {
   elf *e = &s->e[i];
   int c0 = sim_cell_at(e->x, e->z);
   e->target = -1, e->target_toy = -1, e->target_act = ACT_NONE;
@@ -273,13 +273,13 @@ static void pick_target(sim *s, int i) {
       float x = cell_x(cell), z = cell_z(cell);
       float gx = fmaxf(fabsf(e->x - x) - 0.5f, 0), gz = fmaxf(fabsf(e->z - z) - 0.5f, 0);
       float gap = sqrtf(gx * gx + gz * gz);
-      if (gap > REACH) continue;
+      if (gap > (cell == prefer ? REACH + 0.25f : REACH)) continue;
       float dx = x - e->x, dz = z - e->z, d = sqrtf(dx * dx + dz * dz);
       float cosv = d > 0.01f ? (dx * e->fx + dz * e->fz) / d : 1;
-      if (cosv < 0.35f) continue;
+      if (cosv < (cell == prefer ? -0.3f : 0.35f)) continue;
       int t;
       int act = sim_action(s, i, cell, &t);
-      float score = d * (2.0f - cosv) - (act != ACT_NONE && act != ACT_NOPE ? 0.6f : 0);
+      float score = d * (2.0f - cosv) - (act != ACT_NONE && act != ACT_NOPE ? 0.6f : 0) - (cell == prefer && act != ACT_NONE && act != ACT_NOPE ? 3.0f : 0);
       if (score < best) best = score, bact = act, btoy = t, bcell = cell;
     }
   e->target = bcell, e->target_toy = btoy, e->target_act = bact;
@@ -443,7 +443,7 @@ static void elf_step(sim *s, int i, const ws_input *in) {
   elf *e = &s->e[i];
   if (e->nope > 0) e->nope--;
   move_elf(s, i, in);
-  pick_target(s, i);
+  pick_target(s, i, in->prefer1 - 1);
   if (s->state != ST_PLAY) { e->work_t = 0; return; }
   if (in->grab) {
     if (e->hold < 0 && e->target_toy >= 0 && (e->target_act == ACT_GRAB || e->target_act == ACT_WORK)) {
@@ -452,12 +452,12 @@ static void elf_step(sim *s, int i, const ws_input *in) {
       ev(s, EV_GRAB, i, e->hold, e->target, e->x, e->z);
     } else if (e->target_act == ACT_PUT) put(s, i, e->target);
     else if (e->target_act == ACT_NOPE || (e->hold >= 0 && e->target >= 0)) e->nope = 30, ev(s, EV_NOPE, i, 0, 0, e->x, e->z);
-    pick_target(s, i);
+    pick_target(s, i, in->prefer1 - 1);
   }
   if (in->work && e->target_act == ACT_WORK && e->hold < 0) {
     e->work_t++;
     if (e->work_t % HIT_TICKS == HIT_TICKS / 2) work_hit(s, i);
-    pick_target(s, i);
+    pick_target(s, i, in->prefer1 - 1);
   } else e->work_t = 0;
 }
 

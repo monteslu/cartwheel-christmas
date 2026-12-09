@@ -47,6 +47,7 @@ static night_stats play(int night, uint32_t seed, int players, const int level[M
     memset(in, 0, sizeof in);
     for (int i = 0; i < players; i++)
       if (level[i] >= 0) in[i] = cpu_think(&S, i, level[i], &mem[i]);
+    for (int i = 0; i < players; i++) if (level[i] >= 0) in[i].prefer1 = (int16_t)(mem[i].goal_cell + 1);
     for (int i = 0; i < MAXI; i++) last_s[i] = S.t[i].live && S.t[i].at == AT_BELT ? S.t[i].s : -99;
     sim_step(&S, in);
     if (getenv("WS_TRACE") && t % 30 == 0 && t < atoi(getenv("WS_TRACE")))

@@ -320,7 +320,7 @@ static void room(cw_res wreath, cw_res garland, cw_res tree, cw_res presents) {
   }
   /* the tree in the back left corner, presents at its foot; presents and a sack in the front corners */
   {
-    cw_node t = gltf(r, "Tree", tree, (t3_vec3){ -7.55f, 0, -4.05f }, 0.3f, 0.95f);
+    cw_node t = gltf(r, "Tree", tree, (t3_vec3){ -7.95f, 0, -4.35f }, 0.3f, 0.78f); /* in the corner, clear of the floor elves work on */
     t3_object_traverse(cw_node3d_object(t), cast_all, NULL);
     placed(t, 0, "tree");
     static const struct { float x, z, yaw, s; } P[] = { { -6.9f, -3.45f, 0.4f, 0.7f }, { -7.95f, -3.1f, -0.3f, 0.6f }, { 7.7f, 4.6f, 0.8f, 0.7f }, { -7.7f, 4.7f, -0.6f, 0.7f } };

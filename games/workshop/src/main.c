@@ -153,7 +153,9 @@ static void cpu_seats(void) {
 }
 static ws_input read_seat(int i) {
   cw_vec2 m = cw_input_vector(i, A_MOVE[0], A_MOVE[1], A_MOVE[2], A_MOVE[3], CW_DEADZONE_SCALED_RADIAL, 0.2f);
-  ws_input in = { m.x, m.y, cw_action_just_pressed(i, A_GRAB), cw_action_pressed(i, A_WORK), cw_action_just_pressed(i, A_DASH) };
+  ws_input in = { m.x, m.y, cw_action_just_pressed(i, A_GRAB), cw_action_pressed(i, A_WORK), cw_action_just_pressed(i, A_DASH), 0 };
+  /* where the elf means to act wins in reach: a computer elf's goal, a person's arrow */
+  in.prefer1 = (int16_t)((G.cpu[i] >= 0 ? G.mem[i].goal_cell : G.cue[i]) + 1);
   return in;
 }
 static void cues(void) {

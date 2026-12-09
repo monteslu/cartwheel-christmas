@@ -577,7 +577,7 @@ static void draw_count(const sim *s, cw_vec2 cs) {
   if (!word || a <= 0) return;
   /* big in the middle of the floor: nothing can be done there before Go, and "Go!" fades in about a second */
   float sz = 170 * u;
-  text(F_TITLE, word, W * 0.5f, 450 * u, sz, rgba(1, 0.88f, 0.35f, a), CW_ALIGN_CENTER, 12 * u);
+  text(F_TITLE, word, W * 0.5f, 450 * u, sz, rgba(1, 0.88f, 0.35f, a), CW_ALIGN_CENTER, 17 * u);
 }
 
 static void draw_end(cw_vec2 cs) {

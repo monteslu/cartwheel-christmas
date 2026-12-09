@@ -58,6 +58,8 @@ typedef struct ws_input {
   bool grab;        /* the grab button went down this tick */
   bool work;        /* the work button is held */
   bool dash;        /* the dash button went down this tick */
+  int16_t prefer1;  /* the cell the elf means to act on, plus one (0 none): the cue's place for a person, the goal for a
+                     * computer elf. In reach, it wins over whatever else is near (a corner between a belt and a bench) */
 } ws_input;
 
 typedef struct toy {
