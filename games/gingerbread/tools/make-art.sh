@@ -19,7 +19,7 @@ if [ "${1:-}" != --compose-only ]; then
   # play, as a player sees it (HUD on): four bakers mid-round, one with the help, the judges, Together, the podium
   shot 3000 play-0.png 1920x1080 GB_PLAYERS=4 GB_MODE=0 GB_SEED=3 GB_ROUND=1
   shot 2400 play-1.png 1920x1080 GB_PLAYERS=1 GB_MODE=0 GB_SEED=3
-  shot "${GB_JUDGE_FRAME:-5290}" play-2.png 1920x1080 GB_PLAYERS=1 GB_MODE=0 GB_SEED=3 GB_ROUNDS=1
+  shot "${GB_JUDGE_FRAME:-4905}" play-2.png 1920x1080 GB_PLAYERS=1 GB_MODE=0 GB_SEED=3 GB_ROUNDS=1
   shot 1800 play-3.png 1920x1080 GB_PLAYERS=3 GB_MODE=1 GB_SEED=6
   shot "${GB_PODIUM_FRAME:-5750}" play-4.png 1920x1080 GB_PLAYERS=1 GB_MODE=0 GB_SEED=3 GB_ROUNDS=1
   # key frames, no HUD: the staged house close, and wider; the counter mid-round

@@ -129,8 +129,8 @@ static void build_room(void) {
     t3_texture *ta = tex(a, GT_COUNTER, GT_COUNTER, true), *tn = tex(n, GT_COUNTER, GT_COUNTER, false);
     t3_material *m = mapped(ta, tn, 0.55f);
     gb b = { 0 };
-    quad(&b, -14, 0 + lift * 0, COUNTER_Z0, 14, 0, COUNTER_Z1, 0.25f, false, 0, 50, 0);
-    quad(&b, -14, -0.09f, COUNTER_Z1, 14, 0, COUNTER_Z1, 0.25f, true, 0, 0, 50);
+    quad(&b, -24, 0 + lift * 0, COUNTER_Z0, 24, 0, COUNTER_Z1, 0.25f, false, 0, 50, 0);
+    quad(&b, -24, -0.09f, COUNTER_Z1, 24, 0, COUNTER_Z1, 0.25f, true, 0, 0, 50);
     piece(kitchen, "Counter", gb_geometry(&b), m, false, true);
     /* the floor: the same wood, darker and wider boards */
     gt_counter(&a, &n);
@@ -138,7 +138,7 @@ static void build_room(void) {
     t3_material *fm = mapped(fa, fn, 0.6f);
     fm->color = (t3_color){ 0.42f, 0.3f, 0.24f };
     gb f = { 0 };
-    quad(&f, -16, -1.6f, COUNTER_Z1 - 0.1f, 16, -1.6f, 9, 0.12f, false, 0, 50, 0);
+    quad(&f, -26, -1.6f, COUNTER_Z1 - 0.1f, 26, -1.6f, 9, 0.12f, false, 0, 50, 0);
     piece(kitchen, "Floor", gb_geometry(&f), fm, false, true);
   }
   /* the cabinets under it: doors with brass knobs, a dark toe kick */
@@ -148,14 +148,14 @@ static void build_room(void) {
     ta->wrap_s = ta->wrap_t = tn->wrap_s = tn->wrap_t = T3_CLAMP_TO_EDGE;
     t3_material *m = mapped(ta, tn, 0.6f);
     gb b = { 0 }, k = { 0 }, frame = { 0 };
-    for (int d = -11; d < 11; d++) {
+    for (int d = -19; d < 19; d++) {
       float x0 = (float)d * 1.25f + 0.03f, x1 = x0 + 1.19f;
       float p[4][3] = { { x0, -1.45f, COUNTER_Z1 - 0.06f }, { x1, -1.45f, COUNTER_Z1 - 0.06f }, { x1, -0.15f, COUNTER_Z1 - 0.06f }, { x0, -0.15f, COUNTER_Z1 - 0.06f } };
       float uv[4][2] = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 } };
       gb_quad_facing(&b, p, uv, (x0 + x1) * 0.5f, -0.8f, 50);
       gb_ellipsoid(&k, d % 2 ? x0 + 0.12f : x1 - 0.12f, -0.4f, COUNTER_Z1 - 0.03f, 0.035f, 0.035f, 0.035f, 10);
     }
-    quad(&frame, -14, -1.6f, COUNTER_Z1 - 0.07f, 14, -0.09f, COUNTER_Z1 - 0.07f, 1, true, 0, 0, 50);
+    quad(&frame, -24, -1.6f, COUNTER_Z1 - 0.07f, 24, -0.09f, COUNTER_Z1 - 0.07f, 1, true, 0, 0, 50);
     piece(kitchen, "Cabinets", gb_geometry(&b), m, false, true);
     piece(kitchen, "Knobs", gb_geometry(&k), standard(0xd9a441, 0.3f, 1), false, true);
     piece(kitchen, "CabinetFrame", gb_geometry(&frame), standard(0x8a7a66, 0.7f, 0), false, true);
@@ -166,19 +166,19 @@ static void build_room(void) {
     t3_texture *ta = tex(a, GT_TILES, GT_TILES, true), *tn = tex(n, GT_TILES, GT_TILES, false);
     t3_material *m = mapped(ta, tn, 0.25f);
     gb b = { 0 };
-    quad(&b, -14, 0, WALL_Z, 14, TILE_TOP, WALL_Z, 0.5f, true, 0, 1, 50);
+    quad(&b, -24, 0, WALL_Z, 24, TILE_TOP, WALL_Z, 0.5f, true, 0, 1, 50);
     piece(kitchen, "Tiles", gb_geometry(&b), m, false, true);
     t3_texture *wp = tex(gt_wallpaper(), GT_WALLPAPER, GT_WALLPAPER, true);
     gb w = { 0 };
-    float wx[5] = { -14, -2.5f, 2.5f, 14 };
+    float wx[5] = { -24, -2.5f, 2.5f, 24 };
     quad(&w, wx[0], TILE_TOP, WALL_Z, wx[1], 14, WALL_Z, 0.45f, true, 0, 5, 50);
     quad(&w, wx[2], TILE_TOP, WALL_Z, wx[3], 14, WALL_Z, 0.45f, true, 0, 5, 50);
     quad(&w, wx[1], TILE_TOP, WALL_Z, wx[2], 2.4f, WALL_Z, 0.45f, true, 0, 5, 50);
     quad(&w, wx[1], 6.8f, WALL_Z, wx[2], 14, WALL_Z, 0.45f, true, 0, 5, 50);
     piece(kitchen, "Paper", gb_geometry(&w), mapped(wp, NULL, 0.85f), false, true);
     gb r = { 0 };
-    gb_box(&r, 0, TILE_TOP + 0.04f, WALL_Z + 0.04f, 14, 0.05f, 0.05f, 0);
-    gb_box(&r, 0, 13.6f, WALL_Z + 0.08f, 14, 0.2f, 0.1f, 0);
+    gb_box(&r, 0, TILE_TOP + 0.04f, WALL_Z + 0.04f, 24, 0.05f, 0.05f, 0);
+    gb_box(&r, 0, 13.6f, WALL_Z + 0.08f, 24, 0.2f, 0.1f, 0);
     piece(kitchen, "Rail", gb_geometry(&r), standard(0xf1e6d0, 0.5f, 0), true, true);
   }
   /* the window: the night outside, a white frame with a cross, a deep sill */

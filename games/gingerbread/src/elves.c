@@ -33,6 +33,10 @@ typedef struct elf {
   bool shown;
 } elf;
 
+/* how far apart the judges stand (metres) so their cards, drawn a fixed size on the screen, sit side by side and never
+ * over each other: the HUD works it out from the judges' camera each frame */
+float elves_judge_gap;
+
 static struct {
   cw_node root;
   cw_res res;
@@ -375,7 +379,7 @@ void elves_tick(const sim_game *g, float dt) {
     float appear = fminf(1, fmaxf(0, (E.judge_t - 0.12f * (float)k) / 0.35f));
     cw_node_set(e->node, "visible", cw_val_bool(appear > 0));
     cw_node_set(E.cards[k], "visible", cw_val_bool(appear > 0));
-    float bx = board_x(g, E.judge_board) + ((float)k - 1) * (g->mode == MODE_TOGETHER ? 1.2f : 0.95f);
+    float bx = board_x(g, E.judge_board) + ((float)k - 1) * fmaxf(g->mode == MODE_TOGETHER ? 1.2f : 0.95f, elves_judge_gap);
     float hop = appear < 1 ? sinf(appear * 3.14159f) * 0.4f : 0;
     float raise = fminf(1, fmaxf(0, (E.judge_t - 0.5f - 0.35f * (float)k) / 0.3f));
     float up_t[2] = { 0.3f + 2.2f * raise, 0.3f + 2.2f * raise }, fwd_t[2] = { 0.6f * raise, 0.6f * raise };

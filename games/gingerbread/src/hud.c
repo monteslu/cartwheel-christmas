@@ -9,6 +9,7 @@
 #include "game.h"
 
 t3_vec3 elves_card(int k);
+extern float elves_judge_gap;
 void fx_confetti(bool on);
 static cw_font F, FT;
 static flash_meter fm_count, fm_toast, fm_star, fm_warn;
@@ -434,6 +435,15 @@ static void judging(float size) {
   /* one warm glow behind the stars while they fill, swelling in and easing out slowly (never a blink per star) */
   static float glow;
   float want = 0;
+  {
+    /* the judges stand far enough apart for their cards to sit side by side at this camera */
+    cw_vec2 a, c;
+    t3_vec3 m = elves_card(1);
+    if (project(m, &a) && project((t3_vec3){ m.x + 1, m.y, m.z }, &c) && c.x - a.x > 1) {
+      float need = (size * 1.35f * (3.1f + 0.24f) + size * 0.5f) / (c.x - a.x);
+      elves_judge_gap += (need - elves_judge_gap) * (elves_judge_gap > 0 ? 0.2f : 1);
+    }
+  }
   for (int k = 0; k < 3; k++) {
     cw_vec2 p;
     if (!project(elves_card(k), &p)) continue;
