@@ -1,0 +1,19 @@
+; workshop project settings
+name = "Elf Toyworks"
+app = workshop
+main_scene = scenes/main.cwscene
+app_id = org.cartwheel.workshop
+; walk: the left stick or the d-pad
+input.move_left = pad:left, axis:lx-
+input.move_right = pad:right, axis:lx+
+input.move_up = pad:up, axis:ly-
+input.move_down = pad:down, axis:ly+
+; grab and put down
+input.grab = pad:south, pad:rshoulder
+; hold to work: hammer, wrap, bang a jammed chute
+input.work = pad:west, pad:north, axis:rt+@0.5
+; a quick dash
+input.dash = pad:east, pad:lshoulder, axis:lt+@0.5
+render.width = 1920
+render.height = 1080
+render.vsync = true

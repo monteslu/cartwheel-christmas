@@ -1,0 +1,40 @@
+workshop (Elf Toyworks): credits and licences
+
+Code, the workshop, the stations (belts, chutes, benches, paint booths, wrap tables, the sleigh, the dock, the
+reindeer), the toys and their presents, the HUD and every sound: made by this game's own code and tools
+(games/workshop/src, games/workshop/tools), MIT like the rest of this repository. The models are built from code at
+start up (src/models.c, with the mesh builder src/mesh.c); the wood grain, the belt's rubber, the wrapping paper are
+painted by code (src/tex.c). No third-party art is shipped.
+
+Taken from this repository's other games (MIT, same author), with their credits:
+  - The elf (assets/models/elf.glb) and the tree, the presents, the garland and the wreath (assets/models/): sculpted
+    from signed distance functions by Jingle Pins' tools (games/elfbowl/tools/elf/make-elf.mjs and make-props.mjs,
+    copied in tools/elf/). Those tools simplify their meshes with meshoptimizer's simplifier
+    (tools/elf/meshopt_simplifier.module.js, MIT, copyright 2016-2026 Arseny Kapoulkine,
+    https://github.com/zeux/meshoptimizer, as shipped with three.js), which runs only when the models are made.
+  - src/geo.c (from the cartwheel examples' pinball game, MIT, same author) and src/tex.c's floor, walls, windows,
+    candy stripes and the evening view: Jingle Pins' (games/elfbowl/src), itself from games-for-dad's bowling game
+    (https://github.com/monteslu/games-for-dad, MIT, same author).
+  - src/mesh.c and the HUD's text audit and panels: Snowpal Scramble's (games/snowball/src).
+  - src/builds.c and src/warm.c: Sled Dash's (games/sledrace/src).
+  - The particle systems: Snowpal Scramble's, recoloured.
+
+Music and sound synthesis: tools/audio/audiolib.mjs and musiclib.mjs, from the cartwheel-examples racer game by way
+of Sled Dash (MIT, same author). The music is our own arrangements, made by tools/make-audio.mjs, of public-domain
+carols:
+  "Up on the Housetop" (Benjamin Hanby, 1864), public domain: the nights.
+  "Deck the Halls" (traditional Welsh melody), public domain: the title.
+  "Jingle Bells" (James Lord Pierpont, 1857), public domain: the results.
+Every effect is synthesised by the same script.
+
+Fonts (assets/fonts/):
+  Titan One (Regular): the headings, the score and the clock.
+    Copyright (c) 2011, Rodrigo Fuenzalida, with Reserved Font Name Titan.
+    SIL Open Font License 1.1 (assets/fonts/TitanOne-OFL.txt).
+  Fredoka (Bold, SemiBold): the HUD, prompts and menus.
+    Copyright 2016 The Fredoka Project Authors.
+    SIL Open Font License 1.1 (assets/fonts/Fredoka-OFL.txt).
+
+Button prompts: cartwheel-engine's own.
+
+The launcher art (art/) is made from the game's own frames through romdev by tools/make-art.sh.

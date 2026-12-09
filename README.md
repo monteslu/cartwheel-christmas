@@ -183,6 +183,41 @@ Models: `games/train/tools/make-models.sh` (Blender, headless); music: `node gam
 launcher art: `games/train/tools/make-art.sh`. Codename `train` (`games/train`); credits in
 [games/train/CREDITS](games/train/CREDITS).
 
+### Elf Toyworks (`workshop`)
+
+![Elf Toyworks](docs/screenshots/workshop.jpg)
+
+Santa's sleigh leaves at the end of the night, and the toy workshop has orders to fill. Up to four elves share one
+workshop: grab a tray of toy parts as it rides out of the candy-striped chute along the belt, put it on a bench and
+hold the work button while the parts hop into place under the hammer, set the wooden toy on the turntable of a paint
+booth of the colour the order board wants, wrap it at a wrap table while the box rises round it fold by fold, and drop
+the present into the sleigh at the loading door. Trains, teddies, cars and rockets in red, blue and yellow; a present
+that fills an order on the board earns the most, a fast one a bonus, any other present something too.
+
+- Three nights, each with its own layout, a little busier than the last: Cosy Start (trains and teddies, two booths,
+  one belt), Busy Belts (cars and yellow paint join; the long belt turns round now and then, after its frame glows
+  gold, and the chute jams until an elf bangs its box loose) and Sleigh Eve (rockets, two chutes, and a paint shop
+  that rolls along its rail from one bay to the other).
+- One to four people on pads; computer elves (Easy, Normal, Hard) fill the other seats, and a person alone gets an
+  Easy helper. Helpers leave a person's next job to them, and take it over only after a while with no pad touched.
+- No reading needed: a bouncing arrow in the elf's colour floats over where the toy in hand goes next (the bench, the
+  booth of a colour the board wants, the wrap table, the sleigh), and a bubble over the elf shows the button to press
+  there; progress rings fill over the stations. Stars for the night, an award for every elf, and the next night.
+
+| Pad | |
+|---|---|
+| Stick or d-pad | Walk |
+| South | Grab and put down |
+| West (hold) | Work: hammer, wrap, bang a jammed chute |
+| East | Dash |
+| Start | Pause |
+
+Codename `workshop` (`games/workshop`); credits in [games/workshop/CREDITS](games/workshop/CREDITS).
+Tests: `node tests/workshop-rules.mjs` (the rules headless) and `node tests/gate.mjs --gates-file workshop-gates.json`
+(computer nights on 1 and 4 elves on every host, a toy's whole road from chute to sleigh, a newcomer from the cues
+alone, text contrast, flashes, grounding, every graphics preset with no missing program, nothing built in play).
+Launcher art: `games/workshop/tools/make-art.sh`; sounds and music: `games/workshop/tools/make-audio.mjs`.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Each game's `CREDITS` lists the licences of its assets.

@@ -2,7 +2,7 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
-## 0.13.0
+## 0.14.0
 
 - **Tinsel Tracks** (new): a toy train track builder for one to four players. Lay track one piece at a time ahead of a
   little Christmas steam engine and get it to the station before the rails run out, over six stops to the North Pole:
@@ -12,6 +12,16 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   award for each kid. Music: public-domain tunes in our own arrangements. Gates for the rules, computer-played games on
   one and four players, a newcomer from the gold tile alone, the core moments as frame bursts, contrast, flashes,
   grounding, programs on every preset and nothing built in play.
+
+## 0.13.0
+
+- **Elf Toyworks** (new): a toy workshop rush for one to four elves on one screen. Grab a tray of toy parts off the
+  belt, hammer the toy together at a bench, paint it in a booth of the colour the order board wants, wrap it at a wrap
+  table and drop the present into Santa's sleigh before the night runs out. Three nights, each with its own layout and
+  a little busier than the last: Cosy Start, Busy Belts (a belt that turns round, a chute that jams) and Sleigh Eve (a
+  paint shop that rolls along its rail). Computer elves (Easy, Normal, Hard) fill empty seats; a bouncing arrow and a
+  button bubble show a newcomer where the toy goes next, so no reading is needed. Stars for the night and an award for
+  every elf. Music: our own arrangements of public-domain carols. Graphics start on Auto.
 
 ## 0.12.0
 

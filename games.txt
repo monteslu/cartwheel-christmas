@@ -6,3 +6,4 @@ elfbowl
 sledrace
 sleigh
 train
+workshop
