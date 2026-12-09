@@ -1,0 +1,31 @@
+Lantern Choir (codename carols)
+
+Code, rules, charts, the arrangements, the singing voices and every sound: made for this game (MIT, the repository's
+LICENSE).
+
+Carols: four melodies in the public domain, in our own arrangements made and sung by tools/make-music.mjs (formant
+synthesis for the voices, nothing recorded or sampled, no arrangement we did not make):
+  - Jingle Bells (James Lord Pierpont, 1857), public domain.
+  - Deck the Halls (Welsh traditional melody, 16th century), public domain.
+  - Joy to the World (melody "Antioch", arranged by Lowell Mason, 1839), public domain.
+  - We Wish You a Merry Christmas (English traditional), public domain.
+The charts the game plays (src/songs.gen.h) are written by the same script from the same notes.
+
+Music and sound synthesis: tools/audio/audiolib.mjs and musiclib.mjs, from this repository's sledrace game, which took
+them from the cartwheel-examples racer game (MIT, same author). The audio clock (src/music.c) follows
+even-more-cartwheel-examples' beatsync game (MIT, same author).
+
+Houses and the carolling lantern: tools/blender/models.py in Blender (GPL-3.0-or-later, https://www.blender.org, used
+as a tool only: none of its code is in the game; the script and its output are MIT). The script is this repository's
+sleigh game's models.py with a door of its own on each house, numbered window glass and the lantern added.
+
+From this repository's sleigh game (MIT, same author; built by its tools/blender/models.py): the lamp post, pines, the
+big tree, bench, fence, lit bushes, snowman, presents and the three kids at the doors (assets/models/kid_a..c.glb). The
+night sky (src/sky.inc) is sleigh's world.c code.
+
+From this repository's sledrace game (MIT, same author): the four carolers (assets/models/kids/pip, juno, theo,
+mira.glb), sculpted in code by its tools/chars/make-kids.mjs with the signed distance modeller of the elfbowl game; the
+flash meter (src/flash.c), the build counter (src/builds.c) and the warm-up (src/warm.c, adapted).
+
+Font: Fredoka Bold, Copyright 2016 The Fredoka Project Authors, SIL Open Font License 1.1 (assets/fonts/Fredoka-OFL.txt).
+Engine: cartwheel-engine, MIT (its NOTICE lists its own dependencies).

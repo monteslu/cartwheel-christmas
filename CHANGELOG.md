@@ -2,7 +2,7 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
-## 0.13.0
+## 0.15.0
 
 - **Gingerbread Builders** (new): build a gingerbread house in a cosy kitchen at night. Walls, floors, roofs, bricks,
   gumdrops, peppermints, candy canes and icing bags drop one at a time; steer, turn and drop each one onto your cake
@@ -13,6 +13,27 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   newcomers where to build. Gates: whole computer-played games on one and four players, Together, an idle seat, a
   newcomer from on-screen cues, the wobble moment, flashes, contrast, grounding, programs on every preset and nothing
   built on the GPU in play, GL and WebGPU.
+
+## 0.14.0
+
+- **Lantern Choir** (new game): sing carols from house to house down a snowy street at night. One to four players
+  each hold a lantern and sing a part (the tune, the harmony, the handbells or the low voice) as stars and bells float
+  down a beam of light to the lantern; computer carolers sing every part nobody takes. Singing in time lights the house
+  window by window, then its string lights; the last chord sung together opens the door and the family steps out to
+  wave. Four public-domain carols (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Joy to the World) in
+  our own arrangements with voices made in code, three houses each with up to three stars, an award for every caroler,
+  and each carol's best saved. Nothing fails: a missed note only dims the lantern. Wide timing windows on the carol's
+  own audio clock and a Sound delay setting.
+
+## 0.13.0
+
+- **Elf Toyworks** (new): a toy workshop rush for one to four elves on one screen. Grab a tray of toy parts off the
+  belt, hammer the toy together at a bench, paint it in a booth of the colour the order board wants, wrap it at a wrap
+  table and drop the present into Santa's sleigh before the night runs out. Three nights, each with its own layout and
+  a little busier than the last: Cosy Start, Busy Belts (a belt that turns round, a chute that jams) and Sleigh Eve (a
+  paint shop that rolls along its rail). Computer elves (Easy, Normal, Hard) fill empty seats; a bouncing arrow and a
+  button bubble show a newcomer where the toy goes next, so no reading is needed. Stars for the night and an award for
+  every elf. Music: our own arrangements of public-domain carols. Graphics start on Auto.
 
 ## 0.12.0
 

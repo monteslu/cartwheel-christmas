@@ -143,6 +143,71 @@ the v0.6.0 cart, every text at 4.5:1 against what it sits on, and no "no program
 player's whole path).
 Models: `games/sleigh/tools/make-models.sh` (Blender, headless); launcher art: `games/sleigh/tools/make-art.sh`.
 
+### Elf Toyworks (`workshop`)
+
+![Elf Toyworks](docs/screenshots/workshop.jpg)
+
+Santa's sleigh leaves at the end of the night, and the toy workshop has orders to fill. Up to four elves share one
+workshop: grab a tray of toy parts as it rides out of the candy-striped chute along the belt, put it on a bench and
+hold the work button while the parts hop into place under the hammer, set the wooden toy on the turntable of a paint
+booth of the colour the order board wants, wrap it at a wrap table while the box rises round it fold by fold, and drop
+the present into the sleigh at the loading door. Trains, teddies, cars and rockets in red, blue and yellow; a present
+that fills an order on the board earns the most, a fast one a bonus, any other present something too.
+
+- Three nights, each with its own layout, a little busier than the last: Cosy Start (trains and teddies, two booths,
+  one belt), Busy Belts (cars and yellow paint join; the long belt turns round now and then, after its frame glows
+  gold, and the chute jams until an elf bangs its box loose) and Sleigh Eve (rockets, two chutes, and a paint shop
+  that rolls along its rail from one bay to the other).
+- One to four people on pads; computer elves (Easy, Normal, Hard) fill the other seats, and a person alone gets an
+  Easy helper. Helpers leave a person's next job to them, and take it over only after a while with no pad touched.
+- No reading needed: a bouncing arrow in the elf's colour floats over where the toy in hand goes next (the bench, the
+  booth of a colour the board wants, the wrap table, the sleigh), and a bubble over the elf shows the button to press
+  there; progress rings fill over the stations. Stars for the night, an award for every elf, and the next night.
+
+| Pad | |
+|---|---|
+| Stick or d-pad | Walk |
+| South | Grab and put down |
+| West (hold) | Work: hammer, wrap, bang a jammed chute |
+| East | Dash |
+| Start | Pause |
+
+Codename `workshop` (`games/workshop`); credits in [games/workshop/CREDITS](games/workshop/CREDITS).
+Tests: `node tests/workshop-rules.mjs` (the rules headless) and `node tests/gate.mjs --gates-file workshop-gates.json`
+(computer nights on 1 and 4 elves on every host, a toy's whole road from chute to sleigh, a newcomer from the cues
+alone, text contrast, flashes, grounding, every graphics preset with no missing program, nothing built in play).
+Launcher art: `games/workshop/tools/make-art.sh`; sounds and music: `games/workshop/tools/make-audio.mjs`.
+
+### Lantern Choir (`carols`)
+
+![Lantern Choir](docs/screenshots/carols.jpg)
+
+Sing carols from house to house down a snowy street at night. Each player is a kid with a lantern and sings a part of
+the carol: the tune, the harmony, the handbells or the low voice. Stars float down a beam of light to each lantern;
+sing as a star reaches the ring round your lantern and your voice is heard in the carol. Sing well and the house in
+front of the choir lights up, window by window, then the string lights along its roof; sing the last chord together
+and the door swings open, warm light spills onto the snow and the family steps out to wave.
+
+- One to four players on one screen; computer carolers (Gentle, Normal, Great) sing every part nobody takes, and
+  never miss a note everyone sings together.
+- Four carols, all public-domain melodies in our own arrangements, sung by voices made in code: Jingle Bells, Deck the
+  Halls, Joy to the World and We Wish You a Merry Christmas, from the gentlest to the busiest. Each is sung at three
+  houses with a walk between them; every house earns up to three stars, and each carol's best is saved.
+- Notes: a star (sing), a star with a tail (hold it to the end of the tail), a bell from the second carol on (ring),
+  and gold rings where every part sings at once. Few notes (the default: at most one a beat) or More.
+- Nothing fails: a missed note dims the lantern for a moment and drops that voice from the carol until the next one.
+  Everyone gets an award at the end (Right on time, Longest run, Bell ringer, Big voice, Team singer, Brightest lantern).
+- Timing is on the carol's own audio clock, with wide windows for small hands (Great within 80 ms, Good within
+  160 ms) and a Sound delay setting for a slow television.
+- Controls: the bottom face button sings (hold it for a long note), the left one rings a bell.
+
+Tests: `node tests/carols-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file carols-gates.json`
+(the notes heard where they are drawn, whole carols sung through the pads by one and four players, a newcomer from
+on-screen cues, flashes, text contrast, grounding, and no missing program or GPU build in play on any preset; GL and
+WebGPU).
+Music: `node games/carols/tools/make-music.mjs`; models: `games/carols/tools/make-models.sh` (Blender, headless);
+launcher art: `games/carols/tools/make-art.sh`.
+
 ### Gingerbread Builders (`gingerbread`)
 
 ![Gingerbread Builders: four elf bakers stacking gingerbread houses on the kitchen counter](docs/screenshots/gingerbread.jpg)
