@@ -2,6 +2,16 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.13.0
+
+- **Elf Toyworks** (new): a toy workshop rush for one to four elves on one screen. Grab a tray of toy parts off the
+  belt, hammer the toy together at a bench, paint it in a booth of the colour the order board wants, wrap it at a wrap
+  table and drop the present into Santa's sleigh before the night runs out. Three nights, each with its own layout and
+  a little busier than the last: Cosy Start, Busy Belts (a belt that turns round, a chute that jams) and Sleigh Eve (a
+  paint shop that rolls along its rail). Computer elves (Easy, Normal, Hard) fill empty seats; a bouncing arrow and a
+  button bubble show a newcomer where the toy goes next, so no reading is needed. Stars for the night and an award for
+  every elf. Music: our own arrangements of public-domain carols. Graphics start on Auto.
+
 ## 0.12.0
 
 - **Jingle Pins**: a power meter and spin you steer. Hold the throw button and a big meter beside the ball fills, from
