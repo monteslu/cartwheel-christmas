@@ -644,8 +644,10 @@ void scene_layout(int trees) {
     cw_node_set(T->glow, "visible", cw_val_bool(on));
   }
   elves_layout(trees, tree_x);
-  /* the room in the ornaments: captured again for this layout (and as a tree is lit), never every frame */
-  { cw_node pr = cw_node_get(V.level, "Probe"); if (cw_node_valid(pr)) cw_reflection_probe_update(pr); }
+  /* the room in the ornaments: captured under the loading screen only (warm.c: every graphics rung, both layouts). A
+   * capture in play draws its faces with the graphics rung of the moment, and a rung Auto stepped to builds a
+   * pipeline the loading screen did not (tests/ornaments-hitch.mjs caught one at Medium) */
+  if (cw_loading_active() || warm_busy()) { cw_node pr = cw_node_get(V.level, "Probe"); if (cw_node_valid(pr)) cw_reflection_probe_update(pr); }
   /* the camera: every tree whole, from the floor in front of them to over the stars, with room over them for the HUD */
   float fov = 34.0f * 3.14159265f / 180.0f;
   cw_vec2 cv = cw_r2d_canvas_size();
@@ -790,7 +792,6 @@ static void play_event(int i, const orn_tree *t, const orn_ev *e) {
       break;
     }
     case OEV_DONE:
-      { cw_node pr = cw_node_get(V.level, "Probe"); if (cw_node_valid(pr)) cw_reflection_probe_update(pr); }
       hud_toast(i, "Tree lit!", 0xfff0a0);
       audio_sfx(SFX_LIT, 0.9f, 1, i);
       elves_cheer(i, 3);
