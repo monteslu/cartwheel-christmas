@@ -407,6 +407,17 @@ static void mode_card(float size) {
       text_plainf(F, "one big house", x + w * 0.5f, y + h * 0.84f, size * 0.95f, INK, CW_ALIGN_CENTER);
     }
   }
+  /* the best game so far (stars over three rounds), something to beat */
+  {
+    extern int game_best_stars(void);
+    int best = game_best_stars();
+    if (best > 0) {
+      char t[24];
+      snprintf(t, sizeof t, "Best: %d", best);
+      star_outlined(cv.x * 0.5f - size * 2.2f, cv.y * 0.81f + size * 0.75f, size * 0.6f, true, 0);
+      textf(FT, t, cv.x * 0.5f - size * 1.4f, cv.y * 0.81f, size * 1.2f, CREAM, CW_ALIGN_LEFT);
+    }
+  }
   prompt_pill("{ui_left|ui_right} pick   {ui_accept} go", -1, cv.x * 0.5f, cv.y * 0.9f, size, 1);
 }
 

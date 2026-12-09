@@ -657,3 +657,9 @@ void stage_named(const char *kind) {
   const char *argv[2] = { "stage", kind };
   stage_run(2, argv);
 }
+
+/* the best stars of a game so far (the mode card shows it) */
+int game_best_stars(void) {
+  save_data *sv = cw_shell_game_save();
+  return sv ? sv->best_stars : 0;
+}
