@@ -6,6 +6,8 @@
 //   full-1p      one person, three computer carolers: the carol is sung to its end and the results come up, every
 //                house lit with three stars and its door open, the person's notes nearly all sung;
 //   full-4p      four people: the same with every lane played through the pads;
+//   bells-more   three people on Deck the Halls on the "More" charts, the handbells rung with their own button: three
+//                stars a house;
 //   newcomer     one person who reacts late and unevenly (40 to 160 ms after the note reaches the ring), now and
 //                then misses a note and presses only the sing button: finishes carol one with at least a star at
 //                every house (a first-timer gets the reward from on-screen cues alone);
@@ -57,8 +59,8 @@ const BOT = (cfg) => `(() => {
   };
 })()`;
 
-async function play(gpu, name, people, cfg) {
-  const h = await openCart('carols_auto', { gpu, seed: null, tag: `play-${name}-${gpu}`, load: { firstCommand: `env CAROLS_SONG=0 CAROLS_PEOPLE=${people} CAROLS_CPU=1 CAROLS_LOOPS=1` } });
+async function play(gpu, name, people, cfg, env = 'CAROLS_SONG=0') {
+  const h = await openCart('carols_auto', { gpu, seed: null, tag: `play-${name}-${gpu}`, load: { firstCommand: `env ${env} CAROLS_PEOPLE=${people} CAROLS_CPU=1 CAROLS_LOOPS=1` } });
   try {
     await h.step(30);
     const r = await call('input', { op: 'policy', every: 1, maxFrames: 9000, script: BOT({ people, ...cfg }),
@@ -77,6 +79,8 @@ const CASES = [
     check: (r) => r.phase === 3 && r.done === 1 && r.people === 1 && r.stars.every((x) => x === 3) && r.door.every(Boolean) && sum(r.miss, 1) <= 2 },
   { name: 'full-4p', people: 4, cfg: { lag: 0, spread: 0, miss: 0, bellsToo: true },
     check: (r) => r.phase === 3 && r.done === 1 && r.people === 4 && r.stars.every((x) => x === 3) && r.door.every(Boolean) && sum(r.miss, 4) <= 6 },
+  { name: 'bells-more', people: 3, env: 'CAROLS_SONG=1 CAROLS_FEW=0', cfg: { lag: 0, spread: 0, miss: 0, bellsToo: true },
+    check: (r) => r.phase === 3 && r.done === 1 && r.stars.every((x) => x === 3) && sum(r.miss, 3) <= 6 },
   { name: 'newcomer', people: 1, cfg: { lag: 40, spread: 120, miss: 0.08, bellsToo: false },
     check: (r) => r.phase === 3 && r.done === 1 && r.stars.every((x) => x >= 1) },
   { name: 'control-late', people: 1, control: true, cfg: { lag: 260, spread: 0, miss: 0, bellsToo: true },
@@ -88,7 +92,7 @@ let failed = 0;
 for (const gpu of gpusArg(process.argv)) {
   for (const c of CASES) {
     if (only && !only.includes(c.name)) continue;
-    const r = await play(gpu, c.name, c.people, c.cfg);
+    const r = await play(gpu, c.name, c.people, c.cfg, c.env);
     const pass = c.check(r);
     const ok = c.control ? !pass : pass;
     console.log(`${ok ? 'ok  ' : 'FAIL'} carols play ${gpu} ${c.name}: ${fmt(r)}${c.control ? (pass ? ' CONTROL DID NOT FAIL' : ' (fails, as it must)') : ''}`);

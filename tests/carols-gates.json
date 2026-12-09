@@ -7,7 +7,7 @@
   {
     "name": "carols-play",
     "script": "tests/carols-play.mjs",
-    "note": "romdev, GL and WebGPU, through the pads: a bot that reads only the lanes the screen draws sings Jingle Bells to its results with one person and with four, every house lit with three stars and its door open; a newcomer bot (late, uneven, a missed note now and then, the sing button only) finishes with a star at every house. Controls: the bot 260 ms late and a person who never presses must both fail."
+    "note": "romdev, GL and WebGPU, through the pads: a bot that reads only the lanes the screen draws sings Jingle Bells to its results with one person and with four, every house lit with three stars and its door open; three people on Deck the Halls on the More charts with the handbells rung on their own button, three stars a house; a newcomer bot (late, uneven, a missed note now and then, the sing button only) finishes with a star at every house. Controls: the bot 260 ms late and a person who never presses must both fail."
   },
   {
     "name": "carols-flash",
