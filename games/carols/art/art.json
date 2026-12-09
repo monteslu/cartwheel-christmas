@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Jingle Bells: stars float down to each lantern" },
+    { "path": "shot-2.jpg", "label": "Sing together and the door opens" },
+    { "path": "shot-3.jpg", "label": "Deck the Halls: ring the handbells" },
+    { "path": "shot-4.jpg", "label": "Every caroler gets an award" }
+  ]
+}

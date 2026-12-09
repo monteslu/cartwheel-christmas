@@ -2,7 +2,7 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
-## 0.14.0
+## 0.15.0
 
 - **Tinsel Tracks** (new): a toy train track builder for one to four players. Lay track one piece at a time ahead of a
   little Christmas steam engine and get it to the station before the rails run out, over six stops to the North Pole:
@@ -12,6 +12,17 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   award for each kid. Music: public-domain tunes in our own arrangements. Gates for the rules, computer-played games on
   one and four players, a newcomer from the gold tile alone, the core moments as frame bursts, contrast, flashes,
   grounding, programs on every preset and nothing built in play.
+
+## 0.14.0
+
+- **Lantern Choir** (new game): sing carols from house to house down a snowy street at night. One to four players
+  each hold a lantern and sing a part (the tune, the harmony, the handbells or the low voice) as stars and bells float
+  down a beam of light to the lantern; computer carolers sing every part nobody takes. Singing in time lights the house
+  window by window, then its string lights; the last chord sung together opens the door and the family steps out to
+  wave. Four public-domain carols (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Joy to the World) in
+  our own arrangements with voices made in code, three houses each with up to three stars, an award for every caroler,
+  and each carol's best saved. Nothing fails: a missed note only dims the lantern. Wide timing windows on the carol's
+  own audio clock and a Sound delay setting.
 
 ## 0.13.0
 

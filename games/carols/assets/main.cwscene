@@ -1,0 +1,259 @@
+[scene format=1]
+
+; Lantern Choir: a snowy street at night. The street, the houses and the carolers are built in code (src/world.c,
+; src/choir.c) under Level; this file holds the light, the camera, the falling snow and the bursts.
+
+[node name="Root" type="Node3D"]
+
+[node name="Environment" parent="." type="WorldEnvironment"]
+background = color(0.02, 0.03, 0.1, 1)
+ambient_color = color(0.4, 0.5, 0.9, 1)
+ambient_energy = 0.18
+sky_color = color(0.42, 0.55, 1.0, 1)
+ground_color = color(0.5, 0.56, 0.78, 1)
+hemi_energy = 0.45
+fog_mode = LINEAR
+fog_color = color(0.045, 0.06, 0.2, 1)
+fog_near = 40
+fog_far = 260
+
+[node name="Post" parent="." type="PostProcess"]
+hdr = true
+tonemap = NEUTRAL
+exposure = 1.0
+bloom = true
+bloom_intensity = 0.24
+bloom_threshold = 1.0
+bloom_knee = 0.6
+aa = SMAA
+vignette = true
+vignette_intensity = 0.24
+
+; the lamps, the lanterns and the porch lights are clustered: any number of them, one program a material
+[node name="Lighting" parent="." type="LightingSettings"]
+mode = CLUSTERED
+
+[node name="Moon" parent="." type="DirectionalLight3D"]
+position = vec3(-30, 60, 40)
+color = color(0.74, 0.84, 1, 1)
+energy = 2.0
+shadow = true
+shadow_size = 2048
+shadow_cascades = 2
+shadow_distance = 60
+shadow_bias = -0.0006
+shadow_normal_bias = 0.6
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(0, 1.35, 6.6)
+fov = 46
+near = 0.3
+far = 1200
+
+[node name="Level" parent="." type="Node3D"]
+
+; snow falling round the camera
+[node name="Snow" parent="." type="GPUParticles3D"]
+amount = 1800
+lifetime = 9
+preprocess = 9
+emission_shape = BOX
+emission_extents = vec3(16, 1, 12)
+direction = vec3(0, -1, 0)
+spread = 20
+speed_min = 0.5
+speed_max = 1.2
+gravity = vec3(0, -0.2, 0)
+turbulence = 0.6
+turbulence_scale = 0.12
+turbulence_speed = 0.15
+size = 0.05
+size_random = 0.6
+color = color(0.92, 0.95, 1, 0.9)
+energy = 1.2
+blend = ALPHA
+camera_fade = 2
+
+; the sparkles a sung note throws from caroler 0's lantern
+[node name="Spark0" parent="." type="GPUParticles3D"]
+amount = 360
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 0.9
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.08
+direction = vec3(0, 1, 0)
+spread = 70
+speed_min = 0.6
+speed_max = 1.8
+gravity = vec3(0, -1.2, 0)
+damping = 1.5
+size = 0.045
+size_random = 0.5
+color = color(1, 0.45, 0.38, 1)
+energy = 3
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.4 1 1 1 0.9, 1 1 1 1 0"
+
+; the sparkles a sung note throws from caroler 1's lantern
+[node name="Spark1" parent="." type="GPUParticles3D"]
+amount = 360
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 0.9
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.08
+direction = vec3(0, 1, 0)
+spread = 70
+speed_min = 0.6
+speed_max = 1.8
+gravity = vec3(0, -1.2, 0)
+damping = 1.5
+size = 0.045
+size_random = 0.5
+color = color(0.45, 0.65, 1, 1)
+energy = 3
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.4 1 1 1 0.9, 1 1 1 1 0"
+
+; the sparkles a sung note throws from caroler 2's lantern
+[node name="Spark2" parent="." type="GPUParticles3D"]
+amount = 360
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 0.9
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.08
+direction = vec3(0, 1, 0)
+spread = 70
+speed_min = 0.6
+speed_max = 1.8
+gravity = vec3(0, -1.2, 0)
+damping = 1.5
+size = 0.045
+size_random = 0.5
+color = color(0.45, 1, 0.55, 1)
+energy = 3
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.4 1 1 1 0.9, 1 1 1 1 0"
+
+; the sparkles a sung note throws from caroler 3's lantern
+[node name="Spark3" parent="." type="GPUParticles3D"]
+amount = 360
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 0.9
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.08
+direction = vec3(0, 1, 0)
+spread = 70
+speed_min = 0.6
+speed_max = 1.8
+gravity = vec3(0, -1.2, 0)
+damping = 1.5
+size = 0.045
+size_random = 0.5
+color = color(1, 0.86, 0.35, 1)
+energy = 3
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.4 1 1 1 0.9, 1 1 1 1 0"
+
+; gold sparkles: a Together note sung by everyone
+[node name="SparkGold" parent="." type="GPUParticles3D"]
+amount = 480
+bursts = 16
+emitting = false
+one_shot = true
+lifetime = 1.1
+explosiveness = 0.95
+emission_shape = SPHERE
+emission_radius = 0.1
+direction = vec3(0, 1, 0)
+spread = 80
+speed_min = 0.8
+speed_max = 2.4
+gravity = vec3(0, -1.0, 0)
+damping = 1.2
+size = 0.055
+size_random = 0.5
+color = color(1, 0.82, 0.38, 1)
+energy = 3.5
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.4 1 1 1 0.9, 1 1 1 1 0"
+
+; a puff of frosty breath: a missed note
+[node name="Breath" parent="." type="GPUParticles3D"]
+amount = 240
+bursts = 12
+emitting = false
+one_shot = true
+lifetime = 1.0
+explosiveness = 0.9
+emission_shape = SPHERE
+emission_radius = 0.04
+direction = vec3(0, 0.4, 1)
+spread = 25
+speed_min = 0.2
+speed_max = 0.5
+gravity = vec3(0, 0.15, 0)
+damping = 1.5
+size = 0.08
+size_random = 0.5
+color = color(0.92, 0.95, 1, 0.5)
+energy = 1.0
+blend = ALPHA
+color_ramp = "0 1 1 1 0.6, 1 1 1 1 0"
+
+; a fountain of gold from an open door
+[node name="Fountain" parent="." type="GPUParticles3D"]
+amount = 720
+bursts = 6
+emitting = false
+one_shot = true
+lifetime = 1.6
+explosiveness = 1.0
+emission_shape = BOX
+emission_extents = vec3(0.5, 0.2, 0.2)
+direction = vec3(0, 1, 0.4)
+spread = 35
+speed_min = 2.5
+speed_max = 5.0
+gravity = vec3(0, -4.0, 0)
+damping = 0.6
+size = 0.08
+size_random = 0.5
+color = color(1, 0.86, 0.42, 1)
+energy = 4
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.5 1 1 1 0.9, 1 1 1 1 0"
+
+; big gold stars over a house's roof when it earns a star
+[node name="StarBurst" parent="." type="GPUParticles3D"]
+amount = 480
+bursts = 8
+emitting = false
+one_shot = true
+lifetime = 1.4
+explosiveness = 1.0
+emission_shape = SPHERE
+emission_radius = 0.6
+direction = vec3(0, 1, 0)
+spread = 75
+speed_min = 1.5
+speed_max = 3.5
+gravity = vec3(0, -1.6, 0)
+damping = 0.8
+size = 0.16
+size_random = 0.5
+color = color(1, 0.84, 0.4, 1)
+energy = 4
+blend = ADD
+color_ramp = "0 1 1 1 1, 0.5 1 1 1 0.9, 1 1 1 1 0"
