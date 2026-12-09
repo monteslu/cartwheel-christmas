@@ -345,25 +345,37 @@ static void build_props(void) {
   float W = board_w(), H = (float)ROWS * TILE;
   n_fir = n_firlo = 0, n_stations = 0;
   memset(crate_o, 0, sizeof crate_o);
+  int goal_r = 0;
+  for (int r = 0; r < ROWS; r++)
+    if (L->t[r][L->w - 1].terrain == T_GOAL) goal_r = r;
   for (int r = 0; r < ROWS; r++)
     for (int c = 0; c < L->w; c++) {
       const sim_tile *t = &L->t[r][c];
       t3_vec3 p = tile_pos(c, r);
       float h = hash2(c * 13 + level_id, r * 7), h2 = hash2(c * 5 + 1, r * 11 + level_id);
       switch (t->terrain) {
-        case T_TREE:
-          /* half of them dressed for Christmas, presents under some */
+        case T_TREE: {
+          /* half of them dressed for Christmas, presents under some. The camera looks north from the south, so a
+           * tall fir just south of a tile track can lie on would stand in front of the train: those are young firs,
+           * set back to the south of their tile */
+          int tn = r > 0 ? L->t[r - 1][c].terrain : T_TREE;
+          bool young = tn != T_TREE && tn != T_HOUSE && tn != T_ROCK;
+          /* the round's end camera comes down to the goal from the south: young firs in front of it too */
+          young |= r > goal_r && r <= goal_r + 3 && c >= L->w - 6;
+          float ys = young ? 0.62f : 1.0f;
+          if (young) p.z += 1.1f;
           if (h > 0.45f) {
-            float fx = p.x + (h - 0.5f) * 1.0f, fz = p.z + (h2 - 0.5f) * 1.0f;
-            dressed_fir(fx, fz, 0.22f + 0.06f * h, h * 6.28f);
+            float fx = p.x + (h - 0.5f) * 1.0f, fz = p.z + (h2 - 0.5f) * (young ? 0.4f : 1.0f);
+            dressed_fir(fx, fz, (0.22f + 0.06f * h) * ys, h * 6.28f);
             if (h2 > 0.35f)
               for (int q = 0; q < 2 + (h2 > 0.7f); q++) {
                 float a = h * 9 + (float)q * 2.2f, rr = 1.35f + 0.15f * (float)q;
                 prop(q % 2 ? PR_PRESENT_B : PR_PRESENT_A, fx + rr * cw_cos(a), fz + rr * cw_sin(a), a, 0.9f - 0.15f * (float)q, 0.2f);
               }
-          } else fir_at(p.x + (h - 0.5f) * 1.2f, p.z + (h2 - 0.5f) * 1.2f, 0.27f + 0.1f * h, h * 6.28f, true);
-          if (h2 > 0.55f) fir_at(p.x + (h2 - 0.75f) * 3.0f, p.z - (h - 0.5f) * 1.6f, 0.13f + 0.04f * h2, h2 * 6.28f, true);
+          } else fir_at(p.x + (h - 0.5f) * 1.2f, p.z + (h2 - 0.5f) * (young ? 0.4f : 1.2f), (0.27f + 0.1f * h) * ys, h * 6.28f, true);
+          if (h2 > 0.55f && !young) fir_at(p.x + (h2 - 0.75f) * 3.0f, p.z - (h - 0.5f) * 1.6f, 0.13f + 0.04f * h2, h2 * 6.28f, true);
           break;
+        }
         case T_HOUSE:
           if ((c + r + level_id) % 2) prop(PR_CABIN, p.x, p.z, (h - 0.5f) * 0.3f, 0.56f, 1.6f);
           else prop(PR_GINGER, p.x, p.z, (h - 0.5f) * 0.3f, 0.68f, 1.5f);
