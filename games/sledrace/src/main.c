@@ -25,6 +25,9 @@ static float d_s[RACERS], d_v[RACERS], d_finish[RACERS], d_time, d_best_air[RACE
 static float d_air_h[RACERS], d_trick_rot[RACERS];
 static int32_t d_air[RACERS], d_trick_now[RACERS], d_bumps[RACERS], d_pick; /* in the air now; the trick turning now (0 none) */
 static uint32_t d_hash;
+/* what has happened in this race so far, every racer: the EV_ bits seen (a test finds the frame of the first jump, the
+ * first present, the first gate, the first snowman), and whether anyone is in the air now */
+static int32_t d_events, d_air_any;
 static int32_t d_newcomer_ok, d_newcomer_gap_ms, d_snowmen_hit;
 static int title_t;
 static sim_race attract_race;
@@ -34,7 +37,9 @@ int g_bot; /* the newcomer bot */
 float g_cue_arrow[MAX_PLAYERS], g_cue_trick[MAX_PLAYERS];
 static int loops_left = -1;
 
-typedef struct { int32_t best_ms[HILLS], cups_won, races; } save_data;
+/* tuned: 1 once this build has put Auto graphics back at its top rung (a save from a build that made programs in
+ * play holds the rung those frames drove Auto down to, on any machine) */
+typedef struct { int32_t best_ms[HILLS], cups_won, races, tuned; } save_data;
 
 const char *const AWARD_NAME[AW_COUNT] = { "Winner!", "Second!", "Third!", "Trick Star", "Big Air", "Present Hunter", "Smooth Rider", "Super Start", "Speedy Sledder", "Gate Ace", "Great Ride!" };
 
@@ -65,6 +70,8 @@ static void build_hill(int hill) {
   attract_built = false;
 }
 
+void game_build_hill(int hill) { build_hill(hill), GS.hill = hill; }
+
 /* the line-up: people on the front row in their seat's colours, computer kids behind */
 static void lineup(void) {
   int used[RACERS] = { 0 };
@@ -90,8 +97,30 @@ static void lineup(void) {
   view_setup(GS.players);
 }
 
+/* Another hill is built under a loading screen (cw_loading_begin), never in a frame of play: building its meshes and
+ * sending them to the GPU takes tens of milliseconds. Its programs were all made at the start (warm.c), so the
+ * screen is up for a few frames. */
+static int loading_hill = -1, loading_step;
+static void enter_lineup(int hill);
+static bool hill_step(void *user) {
+  (void)user;
+  cw_loading_set(loading_step, 2, CW_LOAD_MESHES);
+  if (loading_step++ == 0) return false; /* (the screen is shown before the frame that builds) */
+  build_hill(loading_hill);
+  enter_lineup(loading_hill);
+  loading_hill = -1;
+  return true;
+}
 static void go_lineup(int hill) {
-  if (hill != GS.hill || !GS.hill_data.n || env_int("SLED_LIFT", 0)) build_hill(hill); /* (the grounding control lifts what the title already built) */
+  if (hill != GS.hill || !GS.hill_data.n || env_int("SLED_LIFT", 0)) { /* (the grounding control lifts what the title already built) */
+    loading_hill = hill, loading_step = 0;
+    builds_loading();
+    cw_loading_begin(hill_step, NULL);
+    return;
+  }
+  enter_lineup(hill);
+}
+static void enter_lineup(int hill) {
   GS.hill = hill;
   GS.ph = PH_LINEUP;
   for (int i = 0; i < RACERS; i++) GS.racer_sled[i] = KIDS[i < GS.players ? i : 0].sled;
@@ -132,7 +161,7 @@ static void shell_sound(cw_shell_sound s, void *user) {
 }
 
 /* the title's background: computer kids racing down Cocoa Bend, the camera flying with them */
-static void attract_tick(void) {
+static void attract_setup(void) {
   if (!GS.hill_data.n) build_hill(0), GS.hill = 0;
   if (!attract_built) {
     int sleds[RACERS], kids[RACERS];
@@ -142,6 +171,18 @@ static void attract_tick(void) {
     racers_spawn(&attract_race);
     attract_built = true;
   }
+}
+/* the title's hill and its racers, built under the loading screen (warm.c) */
+void game_attract_setup(void) {
+  if (GS.hill != 0 || !GS.hill_data.n) build_hill(0), GS.hill = 0;
+  attract_setup();
+  racers_draw(&attract_race, -1, TICK);
+  view_setup(1);
+  view_attract(&GS.hill_data, 0);
+  world_lod(1);
+}
+static void attract_tick(void) {
+  attract_setup();
   sim_input in[RACERS];
   memset(in, 0, sizeof in);
   sim_race_tick(&attract_race, in);
@@ -402,7 +443,10 @@ static void publish(void) {
   sim_race *R = &GS.race;
   d_phase = (int32_t)GS.ph, d_state = R->state, d_hill = GS.hill, d_players = GS.players, d_time = R->time;
   d_hash = R->hash, d_results_t = GS.results_t, d_pick = GS.pick;
+  if (R->state == RACE_COUNT) d_events = 0;
+  d_air_any = 0;
   for (int i = 0; i < RACERS; i++) {
+    if (GS.ph == PH_RACE) d_events |= (int32_t)R->r[i].ev, d_air_any |= R->r[i].air;
     d_places[i] = R->r[i].place, d_presents[i] = R->r[i].presents, d_tricks[i] = R->r[i].tricks, d_wobbles[i] = R->r[i].wobbles;
     d_s[i] = R->r[i].s, d_v[i] = R->r[i].v, d_finish[i] = R->r[i].finished ? R->r[i].finish_time : -1, d_best_air[i] = R->r[i].best_air;
     d_human[i] = R->r[i].human;
@@ -432,6 +476,12 @@ static void fixed_update(void *user, double dt) {
   publish();
 }
 
+/* the first frame after the warm-up: the loading screen's last (warm.c draws what the shader phase could not) */
+static void update(void *user, double dt) {
+  (void)user, (void)dt;
+  warm_finish();
+}
+
 static int g_cam_on;
 static void apply_cam(void);
 static double last_render;
@@ -450,7 +500,8 @@ static void render(void *user, double alpha) {
   } else if (GS.ph == PH_RACE) view_draw(GS.players, a);
   else if (GS.ph == PH_RESULTS) view_results(&GS.race, (float)GS.results_t / 60.0f);
   if (g_cam_on) apply_cam();
-  cw_quality_auto_measure(cw_shell_hud_shown() && GS.ph == PH_RACE);
+  cw_quality_auto_measure(cw_shell_hud_shown() && GS.ph == PH_RACE && !warm_busy());
+  if (!warm_busy()) builds_frame();
   hud_draw();
   cw_shell_draw();
 }
@@ -542,6 +593,14 @@ static void init(void *user) {
   d.title_items[0] = titles[0], d.title_items[1] = titles[1];
   for (int s = 0; s < MAX_PLAYERS; s++) d.seat_names[s] = KIDS[s].name, d.seat_colors[s] = cw_hex((KIDS[s].color << 8) | 0xff);
   cw_shell_init(&d);
+  {
+    save_data *sv = cw_shell_game_save();
+    if (sv && !sv->tuned && !cw_is_deterministic_run()) {
+      if (cw_quality_is_auto()) cw_quality_set(CW_QUALITY_HIGH, false);
+      sv->tuned = 1;
+      cw_shell_save_commit();
+    }
+  }
   a_accept = cw_action_find("ui_accept"), a_back = cw_action_find("ui_back");
   a_ui_left = cw_action_find("ui_left"), a_ui_right = cw_action_find("ui_right"), a_ui_up = cw_action_find("ui_up"), a_ui_down = cw_action_find("ui_down");
   world_init();
@@ -551,6 +610,7 @@ static void init(void *user) {
   hud_init();
   audio_init();
   GS.ph = PH_ATTRACT;
+  builds_init();
   cw_debug_i32("sled.phase", &d_phase);
   cw_debug_i32("sled.state", &d_state);
   cw_debug_i32("sled.hill", &d_hill);
@@ -577,6 +637,8 @@ static void init(void *user) {
   cw_debug_field("sled.air", d_air, CW_DBG_I32, RACERS);
   cw_debug_field("sled.bumps", d_bumps, CW_DBG_I32, RACERS);
   cw_debug_i32("sled.pick", &d_pick);
+  cw_debug_i32("sled.events", &d_events);
+  cw_debug_i32("sled.air_any", &d_air_any);
   cw_debug_field("sled.trick_now", d_trick_now, CW_DBG_I32, RACERS);
   cw_debug_f32_array("sled.trick_rot", d_trick_rot, RACERS);
   cw_debug_f32_array("cue.arrow", g_cue_arrow, MAX_PLAYERS);
@@ -592,7 +654,7 @@ static void init(void *user) {
 cw_app_desc cw_main(int argc, char **argv) {
   (void)argc, (void)argv;
   cw_scene_register_builtin_types();
-  static cw_app_desc app = { .width = 1920, .height = 1080, .debug = true, .init = init, .fixed_update = fixed_update, .render = render };
+  static cw_app_desc app = { .width = 1920, .height = 1080, .debug = true, .init = init, .fixed_update = fixed_update, .update = update, .render = render, .warmup = warm_step };
   cw_project_apply_app(&app);
   app.save = cw_shell_save_region();
   app.save_size = cw_shell_save_region_size();

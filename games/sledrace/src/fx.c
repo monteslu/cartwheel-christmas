@@ -217,6 +217,26 @@ void fx_burst(int kind, t3_vec3 at, uint32_t color) {
   cw_particles_burst(bursts[kind], at, (t3_vec3){ 0, 0, 0 });
 }
 
+/* the warm-up: every system running where the title's camera looks, so each is drawn (and its programs made) under
+ * the loading screen; off again and emptied after */
+void fx_warm(bool on) {
+  t3_vec3 at = racer_pos(0);
+  at.y += 1;
+  cw_node all[RACERS + 5 + 4 + MAX_PLAYERS];
+  int n = 0;
+  for (int i = 0; i < RACERS; i++) all[n++] = spray[i];
+  for (int k = 0; k < 5; k++) all[n++] = bursts[k];
+  for (int k = 0; k < 4; k++) all[n++] = podium_cf[k];
+  for (int i = 0; i < MAX_PLAYERS; i++) all[n++] = fall[i];
+  for (int k = 0; k < n; k++) {
+    if (on) cw_node3d_set_position(all[k], at);
+    else cw_particles_restart(all[k]);
+    cw_node_set(all[k], "emitting", cw_val_bool(on));
+  }
+  if (on)
+    for (int k = 0; k < 5; k++) cw_particles_burst(bursts[k], at, (t3_vec3){ 0, 0, 0 });
+}
+
 static t3_vec3 at_racer(const sim_race *R, int i, float back, float up) {
   const sim_racer *r = &R->r[i];
   float x, z;

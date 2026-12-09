@@ -82,7 +82,10 @@ candy canes and strings of lights, Pinewood Run through a forest of dressed firs
 Ridge under paper lanterns at sunset with the giant jump) or the Holiday Cup over all three, and a crowd of kids
 cheering at the finish. Each person gets their own view (side by side for two, in
 quadrants for three and four, with a map of the whole hill in the spare quadrant for three); the camera swings out on
-the turns to show each kid's face, and a kid grins back over their shoulder after a boost or a pass.
+the turns to show each kid's face, and a kid grins back over their shoulder after a boost or a pass. Off a jump the camera
+turns and draws back with the sled, so the kid stays whole in the picture through the highest flight, in every view.
+Every hill, sled and effect is built and drawn once under the loading screen (each graphics preset and each count of
+views too), so a race makes nothing new on the GPU.
 
 Kind to young players: the sled goes down the hill by itself, and with the stick let go the steering help follows the
 good line; nobody crashes out (a snowman is a poof of snow, a landing mid-trick a wobble); whoever is behind gets a

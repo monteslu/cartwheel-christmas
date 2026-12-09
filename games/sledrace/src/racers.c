@@ -199,6 +199,10 @@ static float podium_block_h(const sim_race *R, int i) {
   return H[pl - 1];
 }
 t3_vec3 racer_pos(int i) { return RV[i].p1; }
+t3_vec3 racer_pos_at(int i, float alpha) {
+  const racer_vis *v = &RV[i];
+  return (t3_vec3){ v->p0.x + (v->p1.x - v->p0.x) * alpha, v->p0.y + (v->p1.y - v->p0.y) * alpha, v->p0.z + (v->p1.z - v->p0.z) * alpha };
+}
 float racer_heading(int i) {
   t3_quat q = RV[i].q1;
   return cw_atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));

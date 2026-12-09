@@ -13,6 +13,14 @@ float g_podium_y; /* the podium's base (racers.c stands the winners on it) */
 static const sim_hill *H;
 
 cw_node world_level(void) { return level_n; }
+/* the hill as built is the caller's now (the warm-up keeps Lantern Ridge and Pinewood Run in the tree beside the
+ * title's hill until every material of theirs has been drawn): the next world_build leaves it alone */
+cw_node world_hill(void) { return hill_n; }
+cw_node world_hill_keep(void) {
+  cw_node n = hill_n;
+  hill_n = (cw_node){ 0 };
+  return n;
+}
 static float foot_ground(float x, float z, float r);
 float world_ground(float x, float z) { return sim_ground_height(H, x, z); }
 
@@ -154,10 +162,11 @@ static int nlod;
 static void lod_add(t3_object *o, float x, float y, float z, int far) {
   if (nlod < LOD_MAX) lod[nlod].o = o, lod[nlod].x = x, lod[nlod].y = y, lod[nlod].z = z, lod[nlod].far = far, nlod++;
 }
-void world_lod(int views) {
-  /* three or four views: each view is a quarter of the screen, so the sun's shadow map is drawn at half the size
-   * (the same detail on screen as one full view's) */
-  static int shadow_views = -1;
+/* three or four views: each view is a quarter of the screen, so the sun's shadow map is drawn at half the size (the same
+ * detail on screen as one full view's). views 0: forget what was set (the warm-up drew with every count) */
+static int shadow_views = -1;
+void world_lod_shadows(int views) {
+  if (views <= 0) { shadow_views = -1; return; }
   int sv = views > 2 ? 2 : 1;
   if (sv != shadow_views) {
     shadow_views = sv;
@@ -165,6 +174,9 @@ void world_lod(int views) {
     /* and they reach 80 m rather than 120 (in a quarter of the screen a shadow past that is a few pixels) */
     cw_node_set(cw_node_get(level_n, "Sun"), "shadow_distance", cw_val_float(sv == 2 ? 80.0f : 120.0f));
   }
+}
+void world_lod(int views) {
+  world_lod_shadows(views < 1 ? 1 : views);
   t3_vec3 cam[4];
   int n = views < 1 ? 1 : views > 4 ? 4 : views;
   for (int v = 0; v < n; v++) cam[v] = cw_node3d_global_position(view_camera(v));
@@ -1208,7 +1220,9 @@ void world_light(int hill) {
   cw_node_set(fog, "sky_distance", cw_val_float(0));
   cw_node_set(post, "exposure", cw_val_float(L->exposure));
   cw_pipeline *pl = cw_pipeline_of(cw_scene_app_tree());
-  cw_pipeline_set_scene_grade(pl, GRADE_GLSL, GRADE_WGSL);
+  /* (the grade's text is set once: setting it again makes its program again, in the frame a hill is built) */
+  static bool graded;
+  if (!graded) graded = true, cw_pipeline_set_scene_grade(pl, GRADE_GLSL, GRADE_WGSL);
   const float g0[4] = { L->sat, L->shade_l, L->shade_k, L->warm }, g1[4] = { L->shade_col[0], L->shade_col[1], L->shade_col[2], 0 };
   cw_pipeline_set_scene_grade_params(pl, g0, g1);
   (void)sun;

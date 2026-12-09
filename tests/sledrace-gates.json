@@ -176,5 +176,15 @@
     "name": "sledrace-frametime",
     "script": "tests/sledrace-frametime.mjs",
     "note": "romdev, GL and WebGPU on the integrated GPU: the GPU frame time mid-race against the 60 fps budget: one view on High, four split views on High and on Medium; the control is the same numbers against a tenth of the budget, which must fail."
+  },
+  {
+    "name": "sledrace-hitch",
+    "script": "tests/sledrace-hitch.mjs",
+    "note": "romdev, GL and WebGPU: the release cart loaded unseeded and played with pads from the title, one person and four, a race on each hill to its podium, every frame timed: nothing built on the GPU after the loading screen (sled.builds_late: shader modules, render and compute pipelines, GL programs, counted where the cart asks its host for them), no frame of play over 33.4 ms, and with --steady (a Navi 33 class GPU, the machine to itself) the race's 95th percentile frame with one view at most 12 ms (CPU and GPU time added); with --presets the graphics preset switched through every one, and through the steps Auto takes between them, during the race; each run loads a fresh copy of the cart (no save from an earlier run); --timing off checks the builds alone on a shared GPU. The control (--control) leaves the warm-up's last step out (SLED_WARM_SKIP=1) and must build in play."
+  },
+  {
+    "name": "sledrace-air",
+    "script": "tests/sledrace-air.mjs",
+    "note": "romdev: a race on each hill with one, two and four views, and in every frame drawn with a person's rider in the air the rider and the sled (a ball of 0.9 m) inside that view's frame, the giant jump on Lantern Ridge at least 2 m high. The control is the camera of before (SLED_CAM_OLD=1), which must cut the rider."
   }
 ]

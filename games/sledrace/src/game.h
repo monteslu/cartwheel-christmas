@@ -73,6 +73,9 @@ void world_snowman_down(int k);
 /* the sky and light of each hill */
 void world_light(int hill);
 void world_lod(int views);
+void world_lod_shadows(int views);
+cw_node world_hill_keep(void);
+cw_node world_hill(void);
 extern int32_t g_props_placed, g_props_floating;
 float world_ground(float x, float z);
 
@@ -83,6 +86,7 @@ void racers_draw(const sim_race *R, float alpha, float dt);
 void racers_cheer(int i, float k);
 void racers_podium(bool on);
 t3_vec3 racer_pos(int i);
+t3_vec3 racer_pos_at(int i, float alpha); /* as drawn between two ticks */
 float racer_heading(int i);
 
 /* view.c: cameras */
@@ -100,6 +104,7 @@ void fx_init(void);
 void fx_build(const sim_hill *h);
 void fx_tick(const sim_race *R, float dt);
 void fx_burst(int kind, t3_vec3 at, uint32_t color);
+void fx_warm(bool on);
 enum { FXB_POOF, FXB_POWDER, FXB_SPARKLE, FXB_GATE, FXB_CONFETTI };
 extern float g_speedlines[MAX_PLAYERS];
 
@@ -116,6 +121,20 @@ void audio_music(int which);
 void audio_ui(int which);
 enum { MUS_NONE, MUS_TITLE, MUS_RACE, MUS_RESULTS };
 enum { UI_MOVE, UI_SELECT, UI_BACK, UI_COUNT, UI_GO, UI_CHEER };
+
+/* warm.c: everything drawn once under the loading screen */
+bool warm_step(void *user);
+void warm_finish(void);
+bool warm_busy(void);
+uint64_t warm_frame(void); /* the frame warm_finish ran in */
+/* main.c: for the warm-up */
+void game_build_hill(int hill);
+void game_attract_setup(void);
+
+/* builds.c: what the GPU is asked to build, and when */
+void builds_init(void);
+void builds_frame(void);
+void builds_loading(void);
 
 /* the flash meter of each effect that changes the light on screen (flash.c) */
 typedef struct {
