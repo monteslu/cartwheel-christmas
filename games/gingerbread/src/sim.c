@@ -1011,7 +1011,7 @@ void sim_cpu_input(sim_game *g, int s, sim_input *in) {
   if (fabsf(dx) < 0.03f) in->steer = 0;
   if (p->turn % 2 != st->aim_turn % 2 && (g->ticks % 8) == 0) in->turn_r = true;
   bool ready = fabsf(dx) < 0.06f && p->turn % 2 == st->aim_turn % 2;
-  in->fast = ready && (lv > 0 || st->think > 2.5f);
+  in->fast = ready && (lv > 0 || st->think > 2.5f) && !g->stay; /* (the art's stage: the roof hangs) */
   /* icing: on a tall or leaning house, now and then */
   if (st->icing > 0 && (g->ticks % 30) == (uint32_t)s * 7 % 30) {
     int un = 0;

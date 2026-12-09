@@ -23,8 +23,8 @@ if [ "${1:-}" != --compose-only ]; then
   shot 1800 play-3.png 1920x1080 GB_PLAYERS=3 GB_MODE=1 GB_SEED=6
   shot "${GB_PODIUM_FRAME:-5750}" play-4.png 1920x1080 GB_PLAYERS=1 GB_MODE=0 GB_SEED=3 GB_ROUNDS=1
   # key frames, no HUD: the staged house close, and wider; the counter mid-round
-  shot 300 key-0.png 3840x2160 GB_PLAYERS=1 GB_MODE=0 GB_STAGE=house GB_NO_HUD=1 --cmd "cam 1.6 2.7 7.9 0.4 2.55 0 42"
-  shot 300 key-2.png 3840x2160 GB_PLAYERS=1 GB_MODE=0 GB_STAGE=house GB_NO_HUD=1 --cmd "cam 3.4 3.0 9.2 0.9 2.4 0 42"
+  shot 300 key-0.png 3840x2160 GB_PLAYERS=1 GB_MODE=0 GB_STAGE=house GB_NO_HUD=1 --cmd "cam 1.3 3.9 12.6 0.25 3.6 0 42"
+  shot 300 key-2.png 3840x2160 GB_PLAYERS=1 GB_MODE=0 GB_STAGE=house GB_NO_HUD=1 --cmd "cam 3.6 3.7 11.6 1.0 3.3 0 42"
   shot 3600 key-1.png 3840x2160 GB_PLAYERS=4 GB_MODE=0 GB_SEED=3 GB_ROUND=1 GB_NO_HUD=1 --cmd "cam 0 4.6 13.0 0 2.8 0 42"
 fi
 # the logo: two lines, iced white with a candy-red rim inside a chocolate outline
@@ -38,12 +38,12 @@ logo_line() { # <text> <out>
 logo_line "GINGERBREAD" "$OUT/l1.png"; logo_line "BUILDERS" "$OUT/l2.png"
 convert "$OUT/l1.png" \( "$OUT/l2.png" -resize 80% \) -background none -gravity center -append -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$((i + 1)).jpg"; done
-convert "$OUT/key-0.png" -gravity center -crop 1440x2160-240+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
+convert "$OUT/key-0.png" -gravity center -crop 1440x2160-60+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-1.png" -resize 1920x1080! -brightness-contrast -14x-4 -quality 88 "$ART/background.jpg"
 convert "$OUT/key-2.png" -resize 1920x1080! \( -size 1920x460 gradient:"rgba(30,12,4,0.75)"-"rgba(30,12,4,0)" \) -gravity north -composite \
   \( "$ART/logo.png" -resize 900x \) -gravity north -geometry +0+30 -composite -quality 90 "$ART/title.jpg"
-convert "$OUT/key-0.png" -gravity center -crop 1500x1500-260+40 +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/key-0.png" -gravity center -crop 1900x1900-60+60 +repage -resize 512x512! "$ART/icon.png"
 convert "$OUT/play-0.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/gingerbread.jpg"
 convert "$OUT/play-2.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/gingerbread-2.jpg"
 convert "$OUT/play-3.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/gingerbread-3.jpg"

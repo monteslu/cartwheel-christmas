@@ -519,19 +519,20 @@ void stage_run(int argc, const char **argv) {
     stage_ice_at = argc > 2 && atoi(argv[2]) ? (int)GS.g.ticks + 60 : -1;
     GS.g.mixer_next = 2.0f;
   } else if (!strcmp(argv[1], "house")) {
-    /* the launcher art's house: two storeys, a roof, candy on the floors and the eaves */
+    /* the launcher art's house, mid-build: two storeys iced, gumdrops seated on the floors, a candy cane by the door,
+     * and the roof coming down over it (hanging slowly in the air, its baker pointing up at it) */
     float y = 0;
     for (int st = 0; st < 2; st++) {
       sim_test_place(&GS.g, 0, PK_WALL, -0.9f, y + 0.62f, 0), sim_test_place(&GS.g, 0, PK_WALL, 0.9f, y + 0.62f, 0);
       sim_test_place(&GS.g, 0, PK_SLAB, 0, y + 1.24f + 0.135f, 0);
       y += 1.5f;
     }
-    sim_test_place(&GS.g, 0, PK_ROOF, 0, y + 0.34f, 0);
-    sim_test_place(&GS.g, 0, PK_GUMDROP, -0.35f, 1.5f + 0.1f, 0), sim_test_place(&GS.g, 0, PK_MINT, 0.3f, 1.5f + 0.21f, 0);
-    sim_test_place(&GS.g, 0, PK_GUMDROP, 1.0f, 3.0f + 0.1f, 0), sim_test_place(&GS.g, 0, PK_GUMDROP, -1.0f, 3.0f + 0.1f, 0);
-    sim_test_place(&GS.g, 0, PK_CANE, -1.35f, 0.5f, 0), sim_test_place(&GS.g, 0, PK_GUMDROP, 1.25f, 0.1f, 0);
+    sim_test_place(&GS.g, 0, PK_GUMDROP, -0.3f, 1.5f + 0.1f, 0), sim_test_place(&GS.g, 0, PK_GUMDROP, 0.3f, 1.5f + 0.1f, 0);
+    sim_test_place(&GS.g, 0, PK_GUMDROP, -0.3f, 3.0f + 0.1f, 0), sim_test_place(&GS.g, 0, PK_GUMDROP, 0.3f, 3.0f + 0.1f, 0);
+    sim_test_place(&GS.g, 0, PK_CANE, -1.35f, 0.5f, 0);
     stage_ice_at = (int)GS.g.ticks + 30;
-    GS.g.seats = 1, GS.g.stay = true, GS.g.s[0].left = 0, GS.g.s[0].human = false; /* its baker beside it */
+    GS.g.seats = 1, GS.g.stay = true, GS.g.s[0].human = false, GS.g.s[0].level = CPU_CLEVER;
+    GS.g.s[0].left = 1, GS.g.s[0].next_kind = PK_ROOF, GS.g.s[0].wait = 0.5f, GS.g.fall_speed = 0.06f;
   } else {
     float x = argc > 2 ? (float)atof(argv[2]) : 0, a = argc > 3 ? (float)atof(argv[3]) : 0;
     sim_test_place(&GS.g, 0, PK_WALL, -0.9f, 0.62f, 0);
