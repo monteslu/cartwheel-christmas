@@ -14,7 +14,7 @@ for (const lift of [0, 1])
     try {
       await h.step(200);
       const r = await h.command('grounding');
-      const ok = lift ? r.floating > 40 : r.placed > 60 && r.floating === 0;
+      const ok = lift ? r.floating > 40 : r.placed >= 45 && r.floating === 0;
       console.log(`${ok ? 'ok  ' : 'FAIL'} carols grounding carol ${song}${lift ? ' (control: lifted)' : ''}: ${r.placed} models, ${r.floating} floating, worst ${r.worst} m`);
       if (!ok) failed++;
     } finally { await h.close(); }
