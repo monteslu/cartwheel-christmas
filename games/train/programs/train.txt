@@ -56,3 +56,8 @@ standard+map+vcol+rep+instbig+senv+l0001
 standard+map+vcol+rep+nmap+senv+l0001+xsparkle
 standard+vcol+instbig+senv+l0001
 standard+vcol+senv+l0001
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+senv+l0001+xcsm_plain
+standard+senv+l0001+xcsm
+# closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
+standard+senv+l0001
