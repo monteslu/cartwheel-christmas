@@ -819,8 +819,19 @@ static void dizzy(void) {
     }
 }
 
+/* a seat on the keyboard or the mouse reads the pad's glyphs (every host maps the keyboard to pad 0, and the mouse has
+ * no binding for the aim or the throw): its prompt device is forced to the pad, each frame, from its last-used device */
+static void prompts_pad(void) {
+  for (int p = 0; p < 4; p++) {
+    cw_prompt_force_device(p, CW_PROMPT_NONE);
+    cw_prompt_device d = cw_prompt_device_of(p);
+    if (d == CW_PROMPT_KEYBOARD || d == CW_PROMPT_MOUSE) cw_prompt_force_device(p, CW_PROMPT_PAD);
+  }
+}
+
 void hud_draw(void) {
   memset(hud_prompt_text, 0, sizeof hud_prompt_text);
+  prompts_pad();
   if (G.state == ST_SETUP) {
     setup_card();
     audit_publish();
