@@ -368,8 +368,8 @@ static void draw_pick(cw_vec2 cv) {
  * their head while they cheer, what to press at the foot */
 static void draw_results(cw_vec2 cv) {
   const cn_game *g = &GS.game;
-  float S = cv.y * 0.032f, t = (float)GS.results_t / 60.0f, a = smooth01((t - 1.2f) / 0.5f);
-  if (a <= 0) return;
+  float S = cv.y * 0.032f, t = (float)GS.results_t / 60.0f, a = 1; /* (everything pops in at full strength: a half-faded word is a word that cannot be read) */
+  if (t < 1.2f) return;
   float pw = cv.x * 0.5f, ph = S * 7.4f, px = cv.x * 0.5f - pw * 0.5f, py = S * 0.8f;
   cw_r2d_round_rect((cw_rect){ px, py, pw, ph }, S * 1.2f, 14, cw_rgba(0.04f, 0.05f, 0.18f, 0.82f * a));
   text(g->song->title, cv.x * 0.5f, py + S * 0.5f, S * 1.45f, cw_rgba(1, 0.9f, 0.55f, a), CW_ALIGN_CENTER);
@@ -380,27 +380,29 @@ static void draw_results(cw_vec2 cv) {
       float st = smooth01((t - 1.7f - h * 0.45f - k * 0.15f) / 0.25f);
       if (st <= 0) continue;
       bool got = g->stars[h] > k;
-      star_shape(cw_v2(cx + (k - 1) * S * 1.15f, cy + S * 2.4f), S * 0.5f * (0.6f + 0.4f * st), 0, got ? cw_rgba(1, 0.84f, 0.3f, st * a) : cw_rgba(0.3f, 0.33f, 0.5f, st * a));
+      star_shape(cw_v2(cx + (k - 1) * S * 1.15f, cy + S * 2.4f), S * 0.5f * (0.6f + 0.4f * st), 0, got ? cw_rgba(1, 0.84f, 0.3f, a) : cw_rgba(0.3f, 0.33f, 0.5f, a));
     }
   }
   for (int p = 0; p < NP; p++) {
     float st = smooth01((t - 3.0f - p * 0.2f) / 0.3f);
     if (st <= 0) continue;
+    S = cv.y * 0.032f * (0.7f + 0.3f * st); /* the tag pops in from smaller */
     cw_vec2 hp;
     if (!world_project(choir_head(p), &hp, NULL)) continue;
     const cn_singer *s = &g->s[p];
     const char *aw = AWARD_NAME[GS.award[p]];
     cw_text_style ts = { .size = S * 0.8f };
     float w = fmaxf(cw_font_measure(F, aw, &ts).width, S * 4) + S * 1.4f, ty = hp.y - S * (p % 2 ? 5.4f : 9.4f);
-    cw_r2d_round_rect((cw_rect){ hp.x - w * 0.5f, ty - S * 0.3f, w, S * 3.6f }, S * 0.7f, 12, cw_rgba(0.04f, 0.05f, 0.18f, 0.86f * st * a));
-    cw_r2d_round_rect((cw_rect){ hp.x - w * 0.5f, ty - S * 0.3f, w, S * 0.22f }, S * 0.1f, 4, hexc(CAROLER[p].color, st * a));
-    text(CAROLER[p].name, hp.x, ty, S * 0.95f, lighter(CAROLER[p].color, 0.4f, st * a), CW_ALIGN_CENTER);
-    text(aw, hp.x, ty + S * 1.2f, S * 0.8f, cw_rgba(1, 0.92f, 0.6f, st * a), CW_ALIGN_CENTER);
+    cw_r2d_round_rect((cw_rect){ hp.x - w * 0.5f, ty - S * 0.3f, w, S * 3.6f }, S * 0.7f, 12, cw_rgba(0.04f, 0.05f, 0.18f, 0.86f * a));
+    cw_r2d_round_rect((cw_rect){ hp.x - w * 0.5f, ty - S * 0.3f, w, S * 0.22f }, S * 0.1f, 4, hexc(CAROLER[p].color, a));
+    text(CAROLER[p].name, hp.x, ty, S * 0.95f, lighter(CAROLER[p].color, 0.4f, a), CW_ALIGN_CENTER);
+    text(aw, hp.x, ty + S * 1.2f, S * 0.8f, cw_rgba(1, 0.92f, 0.6f, a), CW_ALIGN_CENTER);
     char line[16];
     snprintf(line, sizeof line, "%d", s->great + s->good);
-    star_shape(cw_v2(hp.x - S * 0.55f, ty + S * 2.62f), S * 0.34f, 0, lighter(CAROLER[p].color, 0.3f, st * a));
-    text(line, hp.x - S * 0.05f, ty + S * 2.15f, S * 0.8f, cw_rgba(1, 1, 1, st * a), CW_ALIGN_LEFT);
+    star_shape(cw_v2(hp.x - S * 0.55f, ty + S * 2.62f), S * 0.34f, 0, lighter(CAROLER[p].color, 0.3f, a));
+    text(line, hp.x - S * 0.05f, ty + S * 2.15f, S * 0.8f, cw_rgba(1, 1, 1, a), CW_ALIGN_LEFT);
   }
+  S = cv.y * 0.032f;
   if (t > 4.2f) prompt_pill("{ui_accept} next", -1, cv.x * 0.5f, cv.y - S * 2.1f, S * 1.05f, a);
 }
 
