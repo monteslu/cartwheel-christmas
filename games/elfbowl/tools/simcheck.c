@@ -140,6 +140,31 @@ int main(int argc, char **argv) {
   S.hook_control = getenv("ELFBOWL_HOOK") && !strcmp(getenv("ELFBOWL_HOOK"), "force020") ? BW_HOOK_PUSH_ONLY
                    : getenv("ELFBOWL_HOOK_ORIGINAL_LOW") ? BW_HOOK_ORIGINAL_LOW : BW_HOOK_PLAY;
   if (getenv("ELFBOWL_BALL_SPEED")) bw_max_speed = strtof(getenv("ELFBOWL_BALL_SPEED"), NULL);
+  if (argc >= 2 && !strcmp(argv[1], "aim")) {
+    /* THE LINE on the pad: a full push right for 1.5 s, let go, left for 3 s, let go, then a light push (0.35) for 1 s;
+     * the largest change a frame, the largest change of pace, the range, and the paces of the full and the light push */
+    bw_shot sh;
+    memset(&sh, 0, sizeof sh);
+    float prev = 0, prevd = 0, step = 0, jerk = 0, lo = 0, hi = 0, pad = 0, stick = 0;
+    struct { int frames; float steer; } legs[] = { { 90, 1 }, { 30, 0 }, { 180, -1 }, { 30, 0 }, { 60, 0.35f }, { 40, 0 } };
+    int n = 0;
+    for (int l = 0; l < 6; l++)
+      for (int k = 0; k < legs[l].frames; k++, n++) {
+        bw_shot_pad(&sh, legs[l].steer, false, false, DT);
+        float a = sh.aim * 57.29578f;
+        if (getenv("ELFBOWL_AIM_STEPPED")) a = roundf(a); /* the control: a line that jumps a degree at a time */
+        float d = a - prev;
+        if (fabsf(d) > step) step = fabsf(d);
+        if (n > 1 && fabsf(d - prevd) > jerk) jerk = fabsf(d - prevd);
+        if (a < lo) lo = a;
+        if (a > hi) hi = a;
+        if (l == 2 && k == 60) pad = fabsf(d);
+        if (l == 4 && k == 50) stick = fabsf(d);
+        prev = a, prevd = d;
+      }
+    printf("{\"kind\":\"aim\",\"step\":%.4f,\"jerk\":%.4f,\"lo\":%.2f,\"hi\":%.2f,\"pad\":%.4f,\"stick\":%.4f}\n", step, jerk, lo, hi, pad, stick);
+    return 0;
+  }
   if (argc >= 2 && !strcmp(argv[1], "speed")) {
     /* THE BALL'S PACE: a full-power straight ball from the middle: how long it takes to reach the head pin and how
      * fast it is going there */

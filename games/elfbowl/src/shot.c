@@ -37,6 +37,10 @@ void bw_shot_pad(bw_shot *s, float steer, bool down, bool up, float dt) {
    * steps or snaps. It stops at the ends of the range. */
   float want = clampf(steer, -1, 1);
   want = want * fabsf(want) * (2 * MAX_AIM / BW_AIM_SWEEP); /* a light push turns slowly */
+  /* and it slows to a stop at the ends of the range instead of hitting them */
+  float room = want > 0 ? MAX_AIM - s->aim : want < 0 ? s->aim + MAX_AIM : 1;
+  float soft = clampf(room / (BW_AIM_EASE * 2 * MAX_AIM / BW_AIM_SWEEP * 2.0f), 0, 1);
+  want *= soft * soft * (3 - 2 * soft);
   s->aim_vel += (want - s->aim_vel) * (1 - expf(-dt / BW_AIM_EASE));
   s->aim += s->aim_vel * dt;
   if (s->aim > MAX_AIM) s->aim = MAX_AIM, s->aim_vel = fminf(0, s->aim_vel);

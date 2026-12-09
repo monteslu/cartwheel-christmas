@@ -139,7 +139,7 @@
  * by the pins), and the whole of the stick's travel goes to it */
 #define BW_MAX_AIM_DEG 6.0f
 #define BW_AIM_SWEEP 1.6f            /* seconds for a full push to turn the line from one end to the other */
-#define BW_AIM_EASE 0.12f            /* how long the turning takes to come up to speed (and to stop): no steps */
+#define BW_AIM_EASE 0.16f            /* how long the turning takes to come up to speed (and to stop): no steps */
 #define BW_AIM_DRAG_GAIN 0.2f        /* a finger's pull angle to the line: a pull 30 degrees off turns it the whole 6 */
 
 /* settling: a beat of stillness before a ball is counted */

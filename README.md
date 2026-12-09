@@ -62,10 +62,10 @@ hurry its ball along.
   line and stop the curve meter to hook it into the pocket. A line of lights shows where the curve will take it, and
   even the strongest curve from the middle reaches the elves. Real pin action, real scoring.
 - A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go). At the
-  end the elves cheer under the winner's ornament.
+  end every bowler's whole card shows beside the elves cheering under the winner's ornament.
 
 ![A strike: the elves fly and the crowd cheers](docs/screenshots/elfbowl-2.jpg)
-![The results: the elves cheer under the winner's ornament](docs/screenshots/elfbowl-3.jpg)
+![The results: every frame of each card, and the elves cheering under the winner's ornament](docs/screenshots/elfbowl-3.jpg)
 
 Codename `elfbowl` (`games/elfbowl`); credits in [games/elfbowl/CREDITS](games/elfbowl/CREDITS).
 

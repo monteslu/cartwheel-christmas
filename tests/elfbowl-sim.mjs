@@ -10,6 +10,10 @@
 //               fallen one swept away; after a fresh rack all ten stand on their spots.
 //   pace        a full-power straight ball meets the rack at 1500+ px/s, within 2 s of leaving the hand. Control:
 //               ELFBOWL_BALL_SPEED=1500 (the original's full power, which crawled in at about 830) must fail.
+//   aim         the line on the pad (bw_shot_pad over a full push each way and a light push of the stick, a frame at a time):
+//               never more than 0.2 degrees a frame, its pace never changing more than 0.03 a frame (it eases in and
+//               out, no steps), the whole lane covered (+-5.5 degrees), a light push turning it slower than a full one.
+//               Control: ELFBOWL_AIM_STEPPED=1 (the line jumping a degree at a time) must fail.
 //   determinism two runs give the same world hash, and the same scatter ball for ball.
 //   scatter     elfbowl_simcheck scatter throws 23 balls at a fresh rack (solid balls around both pockets, full-power hooks,
 //               slow balls). On every strike the elves are thrown about: one flies at least an elf's height clear of
@@ -104,6 +108,24 @@ function pace(lines) {
   else console.log(`ok   pace: a full ball leaves at ${s.launch} px/s and meets the rack at ${s.at_pins} px/s after ${s.seconds} s`);
   if (!pc.length) ok = false, console.error('FAIL pace control: the original 1500 px/s ball met the rule');
   else console.log(`ok   pace control fails as it must (${pc.join('; ')})`);
+}
+function aim(lines) {
+  const a = lines.find((l) => l.kind === 'aim');
+  if (!a) return ['no aim reported'];
+  const bad = [];
+  if (a.step > 0.2) bad.push(`the line jumped ${a.step} degrees in a frame`);
+  if (a.jerk > 0.03) bad.push(`its pace changed ${a.jerk} degrees a frame at once`);
+  if (a.lo > -5.5 || a.hi < 5.5) bad.push(`it covered ${a.lo}..${a.hi} degrees`);
+  if (!(a.stick > 0.002 && a.stick < a.pad * 0.6)) bad.push(`a light push turned it ${a.stick} a frame against ${a.pad}`);
+  return bad;
+}
+{
+  const l = run('elfbowl_simcheck', 'aim'), ab = aim(l), ac = aim(run('elfbowl_simcheck', 'aim', { ELFBOWL_AIM_STEPPED: '1' }));
+  const a = l.find((x) => x.kind === 'aim');
+  if (ab.length) ok = false, console.error('FAIL aim: ' + ab.join('; '));
+  else console.log(`ok   aim: at most ${a.step} degrees a frame, pace changing at most ${a.jerk}, ${a.lo}..${a.hi} degrees, a light push ${a.stick} against ${a.pad}`);
+  if (!ac.length) ok = false, console.error('FAIL aim control: the stepped line met the rule');
+  else console.log(`ok   aim control fails as it must (${ac.join('; ')})`);
 }
 const sa = run('elfbowl_simcheck', 'scatter'), sb = run('elfbowl_simcheck', 'scatter'), sc = scatter(sa);
 if (sc.length) ok = false, console.error('FAIL scatter:\n  ' + sc.join('\n  '));

@@ -26,12 +26,13 @@ if [ "${1:-}" != --compose-only ]; then
   if [ -z "${ELFBOWL_ART_LOCKED:-}" ]; then
     ELFBOWL_ART_LOCKED=1 exec node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" elfbowl-art "$0" "$@"
   fi
-  # play frames (the HUD on): Red aiming from behind, the ball's run, the crash, the celebration, the results, the setup
+  # play frames (the HUD on): Red aiming from behind, the ball's run, a strike meeting the elves, the elves flying, the
+  # results with every card, the setup
   shot "${SHOT_AIM:-240}" "$OUT/play-aim.png" $PERSON
-  shot "${SHOT_RUN:-260}" "$OUT/play-run.png" $MATCH
-  shot "${SHOT_HIT:-400}" "$OUT/play-hit.png" $MATCH
-  shot "${SHOT_CHEER:-560}" "$OUT/play-cheer.png" $MATCH
-  shot "${SHOT_DONE:-5430}" "$OUT/play-done.png" $SOLO
+  shot "${SHOT_RUN:-200}" "$OUT/play-run.png" $MATCH
+  shot "${SHOT_HIT:-278}" "$OUT/play-hit.png" $MATCH
+  shot "${SHOT_CHEER:-300}" "$OUT/play-cheer.png" $MATCH
+  shot "${SHOT_DONE:-6040}" "$OUT/play-done.png" $SOLO
   shot "${SHOT_SETUP:-200}" "$OUT/play-setup.png" ELFBOWL_SEATS=p,c0,c2
   # key frames without the HUD, at 4K: the rack waving (the cover and the backgrounds), an elf's face (the icon)
   shot "${SHOT_KEY:-110}" "$OUT/key-rack.png" --size 3840x2160 $MATCH ELFBOWL_NO_HUD=1 "ELFBOWL_COVER=$RACK_CAM"
@@ -69,8 +70,8 @@ cat > "$ART/art.json" <<'JSON'
     { "path": "shot-1.jpg", "label": "Aiming the ornament down the lane from behind" },
     { "path": "shot-2.jpg", "label": "The ornament rolls through the workshop" },
     { "path": "shot-3.jpg", "label": "The ornament meets the elves" },
-    { "path": "shot-4.jpg", "label": "A strike: elves tumbling, the crowd cheering" },
-    { "path": "shot-5.jpg", "label": "The elves cheer under the winner's ornament" },
+    { "path": "shot-4.jpg", "label": "A strike: elves flying, hats popping off" },
+    { "path": "shot-5.jpg", "label": "Every frame of the score cards, and the elves cheering under the winner's ornament" },
     { "path": "shot-6.jpg", "label": "Setting up: bumpers and a short or full game" }
   ]
 }

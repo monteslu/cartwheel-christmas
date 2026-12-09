@@ -469,10 +469,13 @@ static void aim_tick(float dt) {
     }
     /* right on the pad is -x (the camera is behind the bowler); the stick's push sets how fast the line turns */
     float steer = cw_action_strength(G.match.up, G.left) - cw_action_strength(G.match.up, G.right);
-    bw_shot_pad(s, steer, held(G.back), held(G.ease), dt);
-    /* the aim check's control (ELFBOWL_AIM_STEPPED=1): the line jumps a degree at a time, as a stepping aim would */
+    /* the aim check's control (ELFBOWL_AIM_STEPPED=1): the line shown jumps a degree at a time, as a stepping aim would */
     const char *stp = cw_test_env("ELFBOWL_AIM_STEPPED");
-    if (stp && atoi(stp)) s->aim = roundf(s->aim / 0.01745f) * 0.01745f;
+    static float smooth_aim;
+    bool stepped = stp && atoi(stp);
+    if (stepped) s->aim = smooth_aim;
+    bw_shot_pad(s, steer, held(G.back), held(G.ease), dt);
+    if (stepped) smooth_aim = s->aim, s->aim = roundf(s->aim / 0.01745f) * 0.01745f;
   }
   if (pressed(G.thr)) {
     if (!s->power_set) {
@@ -616,7 +619,7 @@ static void publish(void) {
    * any has been this ball (px its middle rose) */
   D.hats_off = elves_hats_off(), D.airborne = 0;
   for (int i = 0; i < 10; i++) {
-    if (G.sim.pins[i].parked) continue;
+    if (G.sim.pins[i].parked || G.sim.pins[i].lifted || !G.sim.rolling) continue; /* thrown, not carried by the pinsetter */
     cw_xform3 x = bw_sim_pin_xform(&G.sim, i);
     float y = x.p.y * BW_PPM, z = x.p.z * BW_PPM;
     if (z > BW_DECK_END_Z) continue;

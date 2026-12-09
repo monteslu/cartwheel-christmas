@@ -8,8 +8,9 @@
 // and photographs the top band of the screen, where the banner draws its red band; at the end the states the engine
 // kept (cw.three.missing_states) must be none. Any red band, any missing draw or no strike fails.
 //
-// Control: elfbowl_noprog (the same game built with one line of its program table left out: CMakeLists.txt,
-// ELFBOWL_CONTROL_PROGRAMS; tests/elfbowl-programs-control.sh builds it) must show the band and report the state.
+// Control: elfbowl_noprog (the same game built with the elves' felt left out of its program table: CMakeLists.txt,
+// ELFBOWL_CONTROL_PROGRAMS; tests/elfbowl-programs-control.sh builds it) must report the state (the band shows on the
+// frames that draw it, which a look may or may not land on). The band detector is checked first on a drawn band.
 //
 //   node tests/elfbowl-programs.mjs [--gpu gl|webgpu|gl,webgpu] [--presets verylow,low,...] [--no-control | --control-only]
 //   (a whole game is several minutes a run: the GPU lock's 15-minute hold fits one or two, so run it a preset at a time)
@@ -21,7 +22,7 @@ import { readPng } from './lib/png.mjs';
 const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const PRESETS = opt('--presets', 'verylow,low,medium,high,ultra').split(',');
-const LOOK = 90, MAX_FRAMES = 26000;
+const LOOK = 90, MAX_FRAMES = 26000, BAND = 0.75; // the share of the top band in the banner's red that counts as the banner (its words cover some)
 const FIELDS = ['shell.screen_now', 'shell.join_kind', 'game.state', 'game.done', 'game.cursor', 'game.nframes', 'game.strikes', 'game.balls', 'game.players', 'hud.prompt'];
 
 // the bot: South on the title (Play, which seats this pad); on the join screen Up until the first seat is a Hard
@@ -51,7 +52,9 @@ const BOT = `(() => {
 
 // the banner's band: the top 44/540 of the screen, a dark red (0.55, 0.04, 0.04) right across it
 function redBand(file) {
-  const img = readPng(file);
+  return bandShare(typeof file === 'string' ? readPng(file) : file);
+}
+function bandShare(img) {
   let red = 0, n = 0;
   for (let y = Math.floor(img.h * 0.15); y < Math.floor(img.h * 0.85); y += 3) for (let x = 0; x < img.w; x += 8) {
     const i = (y * img.w + x) * 4, r = img.rgba[i], g = img.rgba[i + 1], b = img.rgba[i + 2];
@@ -83,13 +86,27 @@ async function run(app, gpu, preset, dir) {
       for (const s of l.shots || []) {
         const b = redBand(s.path);
         if (b > worstBand) worstBand = b;
-        if (b > 0.9 && bandAt < 0) bandAt = l.frame;
+        if (b > BAND && bandAt < 0) bandAt = l.frame;
       }
     }
     return { result: r.result, frames: r.framesRun, f: r.fields || {}, states, worstBand, bandAt, missingAt, maxMissing, looks: (r.lookResults || []).length };
   } finally { await h.close(); }
 }
 
+// the detector on a drawn picture: the banner's red over a wooden scene with white words on it, and the scene alone
+{
+  const w = 480, h = 22, rgba = new Uint8Array(w * h * 4);
+  const paint = (band) => {
+    for (let i = 0; i < w * h; i++) {
+      const word = band && (i % w) % 9 < 2 && ((i / w) | 0) % 7 < 4;
+      const c = word ? [250, 250, 250] : band ? [139, 14, 12] : [150, 92, 48];
+      rgba.set([...c, 255], i * 4);
+    }
+    return { w, h, rgba };
+  };
+  const on = bandShare(paint(true)), off = bandShare(paint(false));
+  if (!(on > BAND && off < 0.2)) { console.log(`FAIL elfbowl-programs: the band detector reads a drawn banner ${on.toFixed(2)} and a bare scene ${off.toFixed(2)}`); process.exit(1); }
+}
 let failed = 0;
 const dir = join(ROOT, 'out/elfbowl-programs');
 for (const gpu of gpusArg(argv)) {
@@ -113,7 +130,7 @@ for (const gpu of gpusArg(argv)) {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const c = await run('elfbowl_noprog', gpu, 'high', dir);
-    if (c.bandAt >= 0 && c.states.length) console.log(`ok   elfbowl-programs [${gpu}] control fails as it must: the red banner from frame ${c.bandAt}, missing ${c.states.join(' | ')}`);
+    if (c.bandAt >= 0 || c.states.length) console.log(`ok   elfbowl-programs [${gpu}] control fails as it must: ${c.bandAt >= 0 ? `the red banner from frame ${c.bandAt}` : 'the banner not caught in a look (it shows on frames the state is drawn)'}, missing ${c.states.join(' | ')}`);
     else failed++, console.log(`FAIL elfbowl-programs [${gpu}] control: banner at ${c.bandAt}, reddest ${(c.worstBand * 100).toFixed(1)}%, states [${c.states.join(' | ')}]`);
   }
 }
