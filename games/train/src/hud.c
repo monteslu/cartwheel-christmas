@@ -30,9 +30,6 @@ void hud_init(void) {
   FL = cw_font_load("fonts/TitanOne-Regular.ttf", &(cw_font_desc){ .mode = CW_FONT_SDF, .bake_size = 64, .sdf_padding = 22 });
   if (!F.id || !FT.id || !FL.id) CW_FATAL("train: a font did not load");
   cw_prompt_set_font(F);
-  cw_font_preload_range(F, 32, 126);
-  cw_font_preload_range(FT, 32, 126);
-  cw_font_preload_range(FL, 32, 126);
   for (int l = 0; l < LEVELS; l++) {
     char p[40];
     snprintf(p, sizeof p, "textures/stop_%d.jpg", l);
@@ -45,6 +42,21 @@ void hud_init(void) {
   flash_init(&fm_low, "low");
 }
 
+/* the fonts' printable glyphs, a glyph at a time in the order one go bakes them (the same atlas), about budget_ms a
+ * call: true once all are baked (under the loading screen: all at once held the window still for a second) */
+bool hud_glyphs_step(double budget_ms) {
+  enum { FIRST = 32, LAST = 126, PER = LAST - FIRST + 1, ALL = 3 * PER };
+  static int next;
+  uint64_t t0 = cw_profile_now_ns();
+  while (next < ALL) {
+    int c = FIRST + next % PER;
+    const cw_font fonts[3] = { F, FT, FL };
+    cw_font_preload_range(fonts[next / PER], c, c);
+    next++;
+    if ((double)(cw_profile_now_ns() - t0) / 1e6 >= budget_ms) break;
+  }
+  return next >= ALL;
+}
 /* a word for a moment: seat -1 is everyone's (the train's) */
 void hud_toast(int seat, const char *text, uint32_t color) {
   int k = seat < 0 || seat >= SEATS ? 0 : 1;

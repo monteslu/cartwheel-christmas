@@ -10,6 +10,7 @@
 #include "cartwheel/audio.h"
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/input.h"
 #include "cartwheel/particles.h"
 #include "cartwheel/pipeline.h"
@@ -52,6 +53,8 @@ typedef struct { int32_t stars[LEVELS], reached, rounds, tuned; } save_data;
 
 /* world.c: the land, the river, the mountains, the firs and houses, the stations, the sky and the light */
 void world_init(void);
+int world_init_parts(void);   /* world_init in parts, in order, one a frame under the loading screen */
+void world_init_part(int part);
 void world_build(const sim_level *L, int level);
 void world_tick(const sim_game *G, float dt);
 cw_node world_level(void);
@@ -101,6 +104,8 @@ enum { FXB_PUFF, FXB_SPARKLE, FXB_CONFETTI, FXB_STARS, FXB_COUNT };
 /* hud.c */
 void hud_init(void);
 cw_font hud_font(void); /* the word font (the menus use it too) */
+bool hud_glyphs_step(double budget_ms); /* the HUD's glyphs, about budget_ms a call, until true (under the loading screen) */
+bool init_step(int *done, int *total); /* the start's longer parts, one a frame under the loading screen (main.c) */
 void hud_draw(void);
 void hud_toast(int seat, const char *text, uint32_t color);
 void hud_draw_page(int index, cw_vec2 canvas);
@@ -120,6 +125,7 @@ bool warm_busy(void);
 uint64_t warm_frame(void);
 void builds_init(void);
 void builds_frame(void);
+int builds_total(void); /* the GPU builds so far (builds.c) */
 void builds_loading(void);
 /* main.c, for the warm-up */
 void game_build_level(int level);

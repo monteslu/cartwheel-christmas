@@ -465,15 +465,20 @@ def window(x, z, front_y, ww=0.9, wh=1.2, shutters=True, flower=False, name="win
 
 
 def wreath(x, z, y, r=0.32):
-    objs = [torus("wreath", (x, y, z), r, 0.1, M_green(), rot=(math.pi / 2, 0, 0), seg=20, rseg=8)]
-    for k in range(10):
-        a = 2 * math.pi * k / 10
-        objs.append(sphere("wberry", (x + r * math.cos(a), y - 0.08, z + r * math.sin(a)), 0.045, M_red() if k % 2 else M_gold(), seg=6, rings=4))
+    # k scales the trim with the wreath: a small wreath (a lamp post's) keeps a small bow
+    k = r / 0.32
+    objs = [torus("wreath", (x, y, z), r, 0.1 * max(k, 0.6), M_green(), rot=(math.pi / 2, 0, 0), seg=20, rseg=8)]
+    for i in range(10):
+        a = 2 * math.pi * i / 10
+        objs.append(sphere("wberry", (x + r * math.cos(a), y - 0.08 * max(k, 0.6), z + r * math.sin(a)), 0.045 * max(k, 0.6), M_red() if i % 2 else M_gold(), seg=6, rings=4))
     bow = mat("Bow", srgb(0xD8202E), 0.55)
+    bz = z - r + 0.02 * k
+    by = y - 0.1 * max(k, 0.6)
     for s in (-1, 1):
-        objs.append(sphere("bowl", (x + s * 0.12, y - 0.1, z - r + 0.02), 0.1, bow, scale=(1.2, 0.5, 0.7), seg=10, rings=6))
-        objs.append(box("bowtail", (x + s * 0.06, y - 0.1, z - r - 0.18), (0.07, 0.03, 0.28), bow, rot=(0, s * 0.3, 0)))
-    objs.append(sphere("bowk", (x, y - 0.12, z - r + 0.02), 0.06, bow, seg=8, rings=6))
+        # loops tip up and out from the knot; tails hang down and splay out (an upright bow, not a V)
+        objs.append(sphere("bowl", (x + s * 0.1 * k, by, bz + 0.025 * k), 0.08 * k, bow, scale=(1.25, 0.5, 0.75), seg=10, rings=6, rot=(0, -s * 0.35, 0)))
+        objs.append(box("bowtail", (x + s * 0.05 * k, by, bz - 0.13 * k), (0.06 * k, 0.025 * k, 0.2 * k), bow, rot=(0, -s * 0.3, 0)))
+    objs.append(sphere("bowk", (x, by - 0.02 * k, bz), 0.05 * k, bow, seg=8, rings=6))
     return objs
 
 
@@ -1376,6 +1381,7 @@ JOBS = {
     "house_dormer": lambda: house("house_dormer", 6.6, 5.4, 3.2, 3.2, 1, 1.9, 0x5E9F5A, 0x7A3240, door_x=0.0, dormer=True),
     "townhouse": lambda: townhouse("townhouse"),
     "hand_lantern": lambda: hand_lantern("hand_lantern"),
+    "lamp_post": lambda: lamp_post("lamp_post"),
 }
 
 for k, fn in JOBS.items():

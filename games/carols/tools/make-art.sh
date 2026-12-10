@@ -2,7 +2,9 @@
 # Lantern Choir's launcher art, all from the game's own frames: the carols_auto CART through romdev
 # (scripts/romdev-shot.mjs; no native game runs for the art), inside the GPU suite lock.
 #   - the key frame: the choir singing before a lit house with its door open, the HUD hidden (`art 1`), 3840x2160: the
-#     cover (its middle cropped to 2:3), the background and the title
+#     background and the title
+#   - the cover: the same moment from further back, so the 2:3 middle holds all four carolers, the house and sky for
+#     the name
 #   - the icon: a caroler and her lantern up close
 #   - the screenshots: whole frames as a player sees them, HUD and all
 #   - the logo: the game's name set in its own font (Fredoka, assets/fonts) in a warm lantern glow
@@ -22,6 +24,7 @@ if [ "${1:-}" != --compose-only ]; then
   fi
   shot "$KEY" "$OUT/key.png" --size 3840x2160 --cmd "art 1" CAROLS_SONG=0 CAROLS_CPU=2
   shot "$KEY" "$OUT/icon-key.png" --size 3840x2160 --cmd "art 1" --cmd "artcam ${CAROLS_ART_ICON_CAM:--1.1 1.02 3.2 -1.25 0.88 1.0 36}" CAROLS_SONG=0 CAROLS_CPU=2
+  shot "$KEY" "$OUT/cover-key.png" --size 3840x2160 --cmd "art 1" --cmd "artcam ${CAROLS_ART_COVER_CAM:-0 2.2 14.5 0 3.5 -3 44}" CAROLS_SONG=0 CAROLS_CPU=2
   shot 1500 "$OUT/shot-1.png" CAROLS_SONG=0 CAROLS_PEOPLE=1 CAROLS_CPU=2
   shot 2125 "$OUT/shot-2.png" CAROLS_SONG=0 CAROLS_CPU=2
   shot 1900 "$OUT/shot-3.png" CAROLS_SONG=1 CAROLS_PEOPLE=2 CAROLS_CPU=2 CAROLS_FEW=0
@@ -39,7 +42,7 @@ convert -size 2600x760 xc:none -font "$FONT" -pointsize 300 -gravity center \
      -stroke none -fill '#FFE7A0' -annotate +0+20 'Lantern Choir' \) -composite -trim +repage -depth 8 "$ART/logo.png"
 convert "$OUT/key.png" -resize 1920x1080! -quality 90 "$ART/background.jpg"
 convert "$OUT/key.png" -resize 1920x1080! \( "$ART/logo.png" -resize 1200x \) -gravity north -geometry +0+60 -composite -quality 90 "$ART/title.jpg"
-convert "$OUT/key.png" -crop 1440x2160+${CAROLS_ART_COVER_X:-1200}+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
+convert "$OUT/cover-key.png" -crop 1440x2160+${CAROLS_ART_COVER_X:-1200}+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/icon-key.png" -crop 2160x2160+840+0 +repage -resize 512x512! "$ART/icon.png"
 for i in 1 2 3 4; do convert "$OUT/shot-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$i.jpg"; done

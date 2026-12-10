@@ -25,14 +25,26 @@ void hud_init(void) {
   FT = cw_font_load("fonts/TitanOne-Regular.ttf", &fd);
   if (!F.id || !FT.id) CW_FATAL("gingerbread: a font did not load");
   cw_prompt_set_font(F);
-  cw_font_preload_range(F, 32, 126);
-  cw_font_preload_range(FT, 32, 126);
   flash_init(&fm_count, "countdown");
   flash_init(&fm_toast, "toast");
   flash_init(&fm_star, "star");
   flash_init(&fm_warn, "warn");
 }
 
+/* the fonts' printable glyphs, a glyph at a time in the order one go bakes them (the same atlas), about budget_ms a
+ * call: true once all are baked (under the loading screen: all at once held the window still for a second) */
+bool hud_glyphs_step(double budget_ms) {
+  enum { FIRST = 32, LAST = 126, PER = LAST - FIRST + 1, ALL = 2 * PER };
+  static int next;
+  uint64_t t0 = cw_profile_now_ns();
+  while (next < ALL) {
+    int c = FIRST + next % PER;
+    cw_font_preload_range(next < PER ? F : FT, c, c);
+    next++;
+    if ((double)(cw_profile_now_ns() - t0) / 1e6 >= budget_ms) break;
+  }
+  return next >= ALL;
+}
 void hud_toast(int seat, const char *text, uint32_t color) {
   if (seat < 0 || seat >= SEATS) return;
   toast *t = &TO[seat];

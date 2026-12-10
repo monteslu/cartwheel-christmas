@@ -8,10 +8,13 @@
  * the buffer stop), shows every ghost piece and cursor ring and runs every particle system; then builds the title's
  * stop. The engine's shader phase draws that scene a slice a frame.
  *
- * What that cannot reach is drawn in the loading screen's last frame (warm_finish, the first update): every rung of
- * the graphics settings (the five presets and the steps Auto takes between them), and the sun's shadow maps for every
- * kind of caster, each drawn alone from beside it. A deterministic run (a test) renders none of it, as it has no
- * shader phase. TRAIN_WARM_SKIP=1 leaves warm_finish out (the control of tests/train-hitch.mjs). */
+ * What that cannot reach is drawn after (warm_finish, the first update): every rung of the graphics settings (the five
+ * presets and the steps Auto takes between them), and the sun's shadow maps for every kind of caster, each drawn alone
+ * from beside it, as a loading phase of its own (cw_loading_begin): as many renders a frame as fit in about 25 ms (one
+ * that builds a program or a pipeline ends the frame), where all of them in one frame held the window still for over
+ * a second. A deterministic run (a test) renders none of it, as it has no shader phase. TRAIN_WARM_SKIP=1 leaves
+ * warm_finish out (the control of tests/train-hitch.mjs). Before all of it, the start's longer parts are made a part
+ * a frame (init_step, main.c). */
 #include "game.h"
 
 static cw_node kept, showcase;
@@ -45,6 +48,10 @@ static void build_showcase(void) {
 bool warm_step(void *user) {
   (void)user;
   enum { STEPS = 4 };
+  {
+    int d, all;
+    if (!init_step(&d, &all)) return cw_loading_set(d, all, CW_LOAD_ASSETS), false;
+  }
   switch (stage) {
     case 0: break; /* (the loading screen shows before the first stop is built) */
     case 1:
@@ -123,66 +130,129 @@ static t3_vec3 centre_of(t3_object *o, float *r) {
   return c;
 }
 
+static const struct { cw_quality q; int8_t cap[CW_GFX_ENGINE_COUNT]; bool caps, shadows; } RUNG[] = {
+  { CW_QUALITY_HIGH, { 0 }, false, true },
+  { CW_QUALITY_HIGH, { -1, -1, CW_GFX_SHADOWS_MEDIUM, -1, -1, -1 }, true, false },
+  { CW_QUALITY_ULTRA, { 0 }, false, false },
+  { CW_QUALITY_MEDIUM, { 0 }, false, false },
+  { CW_QUALITY_MEDIUM, { -1, CW_GFX_SSAO_OFF, -1, -1, -1, -1 }, true, false },
+  { CW_QUALITY_LOW, { 0 }, false, true },
+  { CW_QUALITY_LOW, { -1, -1, -1, -1, CW_QUALITY_VERY_LOW, -1 }, true, false },
+  { CW_QUALITY_VERY_LOW, { 0 }, false, true },
+};
+enum { RUNGS = sizeof RUNG / sizeof RUNG[0] };
+
+/* the renders, a few a frame: where they are (a rung, then its casters), and what to put back after */
+static struct {
+  int w, h, rung, item;
+  bool rung_on, casters;
+  cw_node cam;
+  t3_vec3 cam_p;
+  uint32_t saved;
+  cw_quality q0;
+} F;
+
+static void finish_begin(void) {
+  cw_drawable_size(&F.w, &F.h);
+  F.w = F.w / 16 > 64 ? F.w / 16 : 64, F.h = F.h / 16 > 36 ? F.h / 16 : 36;
+  n_items = 0;
+  t3_object_traverse(cw_node3d_object(world_level()), collect, NULL);
+  qsort(items, (size_t)n_items, sizeof *items, by_key);
+  for (int i = 0; i < n_items; i++) items[i].first = !i || items[i].key != items[i - 1].key;
+  for (int i = 0; i < n_items; i++) items[i].o->visible = true, items[i].o->frustum_culled = false;
+  F.cam = view_camera();
+  F.cam_p = cw_node3d_global_position(F.cam);
+  F.saved = cw_quality_saved();
+  F.q0 = cw_quality_get();
+  F.rung = 0, F.rung_on = false;
+}
+
+/* the next render (in the order one frame made them all before); false once there are none left */
+static bool finish_next(void) {
+  if (F.rung >= RUNGS) return false;
+  if (!F.rung_on) {
+    cw_quality_set(RUNG[F.rung].q, false);
+    if (RUNG[F.rung].caps && !cw_quality_scope_push("warm", RUNG[F.rung].cap)) {
+      F.rung++;
+      return true;
+    }
+    draw(F.w, F.h);
+    F.rung_on = true, F.casters = false, F.item = 0;
+    return true;
+  }
+  if (RUNG[F.rung].shadows) {
+    if (!F.casters) {
+      for (int i = 0; i < n_items; i++) items[i].o->visible = false;
+      F.casters = true;
+    }
+    while (F.item < n_items && (!items[F.item].first || !items[F.item].o->cast_shadow)) F.item++;
+    if (F.item < n_items) {
+      item *it = &items[F.item++];
+      float rad;
+      t3_vec3 c = centre_of(it->o, &rad);
+      float d = rad * 1.6f + 2.0f;
+      it->o->visible = true;
+      cw_node3d_set_position(F.cam, (t3_vec3){ c.x + d * 0.5f, c.y + d * 0.45f, c.z + d * 0.75f });
+      cw_node3d_look_at(F.cam, c, (t3_vec3){ 0, 1, 0 });
+      draw(F.w, F.h);
+      it->o->visible = false;
+      return true;
+    }
+    for (int i = 0; i < n_items; i++) items[i].o->visible = true;
+    cw_node3d_set_position(F.cam, F.cam_p);
+  }
+  if (RUNG[F.rung].caps) cw_quality_scope_pop();
+  F.rung++, F.rung_on = false;
+  return true;
+}
+
+static void finish_end(void) {
+  if (F.saved) cw_quality_restore(F.saved);
+  /* the preset (or Auto's rung) it was on: the engine's start (High, or the host's preferred preset) until Auto
+   * steps. cw_quality_auto(true) here would change nothing: the rungs above keep Auto on, so it would stay on the
+   * last one drawn (Very Low) */
+  else cw_quality_set(F.q0, false);
+  for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
+  free(items);
+  items = NULL, n_items = cap_items = 0;
+  busy = false;
+  track_warm(false);
+  fx_warm(false);
+  /* (the kept stop and the showcase go in the next update, out of the loading phase: the shader phase that follows it
+   * holds the tree's objects as it found them) */
+}
+
+static bool finish_step(void *user) {
+  (void)user;
+  uint64_t t0 = cw_profile_now_ns();
+  int built = builds_total();
+  bool more;
+  /* (a render that built a program or a pipeline ends the frame: the next such one may be as long again) */
+  while ((more = finish_next()) && (double)(cw_profile_now_ns() - t0) / 1e6 < 25 && builds_total() == built) {}
+  cw_loading_set(F.rung < RUNGS ? F.rung : RUNGS - 1, RUNGS, CW_LOAD_SCENE);
+  if (more) return false;
+  finish_end();
+  cw_loading_set(RUNGS, RUNGS, CW_LOAD_SCENE);
+  return true;
+}
+
 void warm_finish(void) {
-  if (finished) return;
+  if (finished) {
+    if (!busy && (cw_node_valid(kept) || cw_node_valid(showcase))) {
+      if (cw_node_valid(kept)) cw_node_free(kept);
+      if (cw_node_valid(showcase)) cw_node_free(showcase);
+      kept = showcase = (cw_node){ 0 };
+    }
+    return;
+  }
   finished = true;
   finish_frame = cw_frame_index();
   const char *skip = getenv("TRAIN_WARM_SKIP");
   if (!cw_is_deterministic_run() && !(skip && atoi(skip))) {
     busy = true;
-    int w, h;
-    cw_drawable_size(&w, &h);
-    w = w / 16 > 64 ? w / 16 : 64, h = h / 16 > 36 ? h / 16 : 36;
-    n_items = 0;
-    t3_object_traverse(cw_node3d_object(world_level()), collect, NULL);
-    qsort(items, (size_t)n_items, sizeof *items, by_key);
-    for (int i = 0; i < n_items; i++) items[i].first = !i || items[i].key != items[i - 1].key;
-    for (int i = 0; i < n_items; i++) items[i].o->visible = true, items[i].o->frustum_culled = false;
-    cw_node cam = view_camera();
-    t3_vec3 cam_p = cw_node3d_global_position(cam);
-    uint32_t saved = cw_quality_saved();
-    cw_quality q0 = cw_quality_get();
-    static const struct { cw_quality q; int8_t cap[CW_GFX_ENGINE_COUNT]; bool caps, shadows; } RUNG[] = {
-      { CW_QUALITY_HIGH, { 0 }, false, true },
-      { CW_QUALITY_HIGH, { -1, -1, CW_GFX_SHADOWS_MEDIUM, -1, -1, -1 }, true, false },
-      { CW_QUALITY_ULTRA, { 0 }, false, false },
-      { CW_QUALITY_MEDIUM, { 0 }, false, false },
-      { CW_QUALITY_MEDIUM, { -1, CW_GFX_SSAO_OFF, -1, -1, -1, -1 }, true, false },
-      { CW_QUALITY_LOW, { 0 }, false, true },
-      { CW_QUALITY_LOW, { -1, -1, -1, -1, CW_QUALITY_VERY_LOW, -1 }, true, false },
-      { CW_QUALITY_VERY_LOW, { 0 }, false, true },
-    };
-    for (int r = 0; r < (int)(sizeof RUNG / sizeof RUNG[0]); r++) {
-      cw_quality_set(RUNG[r].q, false);
-      if (RUNG[r].caps && !cw_quality_scope_push("warm", RUNG[r].cap)) continue;
-      draw(w, h);
-      if (RUNG[r].shadows) {
-        for (int i = 0; i < n_items; i++) items[i].o->visible = false;
-        for (int i = 0; i < n_items; i++) {
-          if (!items[i].first || !items[i].o->cast_shadow) continue;
-          float rad;
-          t3_vec3 c = centre_of(items[i].o, &rad);
-          float d = rad * 1.6f + 2.0f;
-          items[i].o->visible = true;
-          cw_node3d_set_position(cam, (t3_vec3){ c.x + d * 0.5f, c.y + d * 0.45f, c.z + d * 0.75f });
-          cw_node3d_look_at(cam, c, (t3_vec3){ 0, 1, 0 });
-          draw(w, h);
-          items[i].o->visible = false;
-        }
-        for (int i = 0; i < n_items; i++) items[i].o->visible = true;
-        cw_node3d_set_position(cam, cam_p);
-      }
-      if (RUNG[r].caps) cw_quality_scope_pop();
-    }
-    if (saved) cw_quality_restore(saved);
-    /* the preset (or Auto's rung) it was on: the engine's start (High, or the host's preferred preset) until Auto
-     * steps. cw_quality_auto(true) here would change nothing: the rungs above keep Auto on, so it would stay on the
-     * last one drawn (Very Low) */
-    else cw_quality_set(q0, false);
-    for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
-    free(items);
-    items = NULL, n_items = cap_items = 0;
-    busy = false;
+    finish_begin();
+    cw_loading_begin(finish_step, NULL);
+    return;
   }
   track_warm(false);
   fx_warm(false);

@@ -8,6 +8,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cartwheel/profile.h"
+
+/* ── made ahead ────────────────────────────────────────────────────────── */
+/* The surfaces the start uses, made one a frame under the loading screen before it (gt_prepare_step, in the order the
+ * start asks for them): each is a few hundred milliseconds of noise, and the start asked for twelve in two frames. A
+ * call takes the one made ahead for it (the same pixels: every surface is a pure function of nothing), or makes it. */
+enum { K_COUNTER, K_CABINET, K_TILES, K_WALLPAPER, K_VIEW, K_GINGER, K_FROSTING, K_SHINGLES, K_MINT, K_CANE, K_BAG, K_PANEL };
+static const uint8_t PREPARE[] = { K_COUNTER, K_COUNTER, K_CABINET, K_TILES, K_WALLPAPER, K_VIEW, K_GINGER, K_FROSTING,
+                                   K_GINGER, K_SHINGLES, K_MINT, K_CANE, K_BAG, K_PANEL };
+enum { N_PREPARE = sizeof PREPARE };
+static struct { uint8_t kind; uint8_t *a, *n; } made[N_PREPARE];
+static int n_made;
+static bool making;
+static bool take(int kind, uint8_t **a, uint8_t **n) {
+  if (making) return false;
+  for (int i = 0; i < n_made; i++)
+    if (made[i].kind == kind && made[i].a) {
+      *a = made[i].a;
+      if (n) *n = made[i].n;
+      made[i].a = made[i].n = NULL;
+      return true;
+    }
+  return false;
+}
+
 /* ── noise ─────────────────────────────────────────────────────────────── */
 
 static uint32_t hash3(int x, int y, int z) {
@@ -54,12 +79,12 @@ static float snowflake(float x, float y, float s) {
   return clamp01(c + clamp01(1 - r * 6));
 }
 
-uint8_t *gt_view(void) {
-  /* the big window's view out of the workshop: a deep blue evening over snowy hills, a big moon, pines, the village's
-   * lit windows, a sleigh's trail of stars, snow falling; u across, v up */
+/* the big window's view out of the workshop: a deep blue evening over snowy hills, a big moon, pines, the village's
+ * lit windows, a sleigh's trail of stars, snow falling; u across, v up. Rows y0 to y1 (each row stands alone: the
+ * view is made a few rows a frame under the loading screen, gt_prepare_step) */
+static void view_rows(uint8_t *px, int y0, int y1) {
   const int W = GT_VIEW_W, H = GT_VIEW_H;
-  uint8_t *px = malloc((size_t)W * H * 4);
-  for (int y = 0; y < H; y++)
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < W; x++) {
       float u = (float)x / W, v = 1 - (float)y / H, asp = (float)W / H;
       float r = lerp(0.16f, 0.04f, v), g = lerp(0.24f, 0.07f, v), b = lerp(0.52f, 0.26f, v);
@@ -103,6 +128,12 @@ uint8_t *gt_view(void) {
       }
       put(&px[((size_t)y * W + x) * 4], r, g, b);
     }
+}
+uint8_t *gt_view(void) {
+  uint8_t *made_px;
+  if (take(K_VIEW, &made_px, NULL)) return made_px;
+  uint8_t *px = malloc((size_t)GT_VIEW_W * GT_VIEW_H * 4);
+  view_rows(px, 0, GT_VIEW_H);
   return px;
 }
 static void wood(float across, float along, int seed, int pine, float *r, float *g, float *b) {
@@ -150,6 +181,7 @@ static float tnoise(float u, float v, float n, float z) {
 /* ── gingerbread ───────────────────────────────────────────────────────── */
 
 void gt_ginger(uint8_t **albedo, uint8_t **normal) {
+  if (take(K_GINGER, albedo, normal)) return;
   const int N = GT_GINGER;
   float *hf = malloc(sizeof(float) * N * N);
   uint8_t *a = img(N, N);
@@ -179,6 +211,7 @@ void gt_ginger(uint8_t **albedo, uint8_t **normal) {
 /* the roof's slopes: rows of scalloped shingles, gingerbread with a piped white edge, now and then a pastel candy
  * wafer (u along the slope's length, v up it; tiles in u) */
 void gt_shingles(uint8_t **albedo, uint8_t **normal) {
+  if (take(K_SHINGLES, albedo, normal)) return;
   const int N = GT_SHINGLE;
   float *hf = malloc(sizeof(float) * N * N);
   uint8_t *a = img(N, N);
@@ -221,6 +254,7 @@ void gt_shingles(uint8_t **albedo, uint8_t **normal) {
 /* a storey's back wall (seen between two walls under a slab): gingerbread with a piped door (u < 0.5) or a lit window
  * (u >= 0.5) panel; v up. The window's glass is a warm candy glow. */
 void gt_panel(uint8_t **albedo, uint8_t **normal) {
+  if (take(K_PANEL, albedo, normal)) return;
   const int W = GT_PANEL_W, H = GT_PANEL_H;
   float *hf = malloc(sizeof(float) * W * H);
   uint8_t *a = img(W, H);
@@ -272,6 +306,8 @@ void gt_panel(uint8_t **albedo, uint8_t **normal) {
 
 /* a peppermint's face: a red and white pinwheel, u v across the disc */
 uint8_t *gt_mint(void) {
+  uint8_t *made_px;
+  if (take(K_MINT, &made_px, NULL)) return made_px;
   const int N = GT_MINT;
   uint8_t *a = img(N, N);
   for (int y = 0; y < N; y++)
@@ -287,6 +323,8 @@ uint8_t *gt_mint(void) {
 }
 /* a candy cane's stripes: u round it, v along it (a red band, a thin green one, wound round) */
 uint8_t *gt_cane(void) {
+  uint8_t *made_px;
+  if (take(K_CANE, &made_px, NULL)) return made_px;
   const int W = GT_CANE_W, H = GT_CANE_H;
   uint8_t *a = img(W, H);
   for (int y = 0; y < H; y++)
@@ -302,6 +340,8 @@ uint8_t *gt_cane(void) {
 }
 /* a piping bag's cloth: cream with red and green ticking stripes */
 uint8_t *gt_bag(void) {
+  uint8_t *made_px;
+  if (take(K_BAG, &made_px, NULL)) return made_px;
   const int N = GT_BAG;
   uint8_t *a = img(N, N);
   for (int y = 0; y < N; y++)
@@ -322,6 +362,7 @@ uint8_t *gt_bag(void) {
 /* the butcher-block counter top: strips of maple and walnut along x, end grain at the front (v 0..0.8 top, 0.8..1 the
  * front edge) */
 void gt_counter(uint8_t **albedo, uint8_t **normal) {
+  if (take(K_COUNTER, albedo, normal)) return;
   const int N = GT_COUNTER;
   float *hf = malloc(sizeof(float) * N * N);
   uint8_t *a = img(N, N);
@@ -352,6 +393,7 @@ void gt_counter(uint8_t **albedo, uint8_t **normal) {
 /* the backsplash: cream glazed subway tiles (2:1, a half offset) with soft grout; a row of painted holly tiles (v in
  * 0.5..0.625) */
 void gt_tiles(uint8_t **albedo, uint8_t **normal) {
+  if (take(K_TILES, albedo, normal)) return;
   const int N = GT_TILES;
   float *hf = malloc(sizeof(float) * N * N);
   uint8_t *a = img(N, N);
@@ -393,6 +435,8 @@ void gt_tiles(uint8_t **albedo, uint8_t **normal) {
 
 
 uint8_t *gt_wallpaper(void) {
+  uint8_t *made_px;
+  if (take(K_WALLPAPER, &made_px, NULL)) return made_px;
   /* deep pine green paper with pairs of cream pinstripes and a little gold star between them, softly mottled */
   const int N = GT_WALLPAPER;
   uint8_t *a = img(N, N);
@@ -415,6 +459,7 @@ uint8_t *gt_wallpaper(void) {
 
 /* a cabinet door under the counter: cream painted wood, a raised panel, a little wear at the edges */
 void gt_cabinet(uint8_t **albedo, uint8_t **normal) {
+  if (take(K_CABINET, albedo, normal)) return;
   const int N = GT_CABINET;
   float *hf = malloc(sizeof(float) * N * N);
   uint8_t *a = img(N, N);
@@ -439,6 +484,7 @@ void gt_cabinet(uint8_t **albedo, uint8_t **normal) {
 
 /* the frosting on a cake board: soft white swirls with sugar glints (rough map in g: sparkles smoother) */
 void gt_frosting(uint8_t **albedo, uint8_t **normal) {
+  if (take(K_FROSTING, albedo, normal)) return;
   const int N = GT_FROST;
   float *hf = malloc(sizeof(float) * N * N);
   uint8_t *a = img(N, N);
@@ -459,3 +505,38 @@ void gt_frosting(uint8_t **albedo, uint8_t **normal) {
 
 /* the window's view: elfbowl's snowy evening (above) */
 uint8_t *gt_window_view(void) { return gt_view(); }
+
+/* the next surface the start will ask for, made now (under the loading screen): true once all are made */
+bool gt_prepare_step(void) {
+  if (n_made >= N_PREPARE) return true;
+  int k = PREPARE[n_made];
+  uint8_t *a = NULL, *n = NULL;
+  if (k == K_VIEW) { /* (the biggest: a few rows a call, about 20 ms of them) */
+    static uint8_t *px;
+    static int row;
+    if (!px) px = malloc((size_t)GT_VIEW_W * GT_VIEW_H * 4);
+    uint64_t t0 = cw_profile_now_ns();
+    while (row < GT_VIEW_H && (double)(cw_profile_now_ns() - t0) / 1e6 < 20) view_rows(px, row, row + 1), row++;
+    if (row < GT_VIEW_H) return false;
+    a = px;
+  }
+  making = true;
+  switch (k) {
+    case K_COUNTER: gt_counter(&a, &n); break;
+    case K_CABINET: gt_cabinet(&a, &n); break;
+    case K_TILES: gt_tiles(&a, &n); break;
+    case K_WALLPAPER: a = gt_wallpaper(); break;
+    case K_VIEW: break; /* (above) */
+    case K_GINGER: gt_ginger(&a, &n); break;
+    case K_FROSTING: gt_frosting(&a, &n); break;
+    case K_SHINGLES: gt_shingles(&a, &n); break;
+    case K_MINT: a = gt_mint(); break;
+    case K_CANE: a = gt_cane(); break;
+    case K_BAG: a = gt_bag(); break;
+    case K_PANEL: gt_panel(&a, &n); break;
+  }
+  making = false;
+  made[n_made].kind = (uint8_t)k, made[n_made].a = a, made[n_made].n = n;
+  n_made++;
+  return n_made >= N_PREPARE;
+}

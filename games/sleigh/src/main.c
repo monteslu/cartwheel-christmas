@@ -1076,14 +1076,18 @@ static void tick_hook(void *user, double dt) {
   fixed_update(user, dt);
 }
 
-/* The warm-up, under the loading screen: the songs and the effects, about 20 ms of them a frame (audio.c). The town is
- * made in the first tick, as before (made in the warm-up, the shader phase drew a state no program table holds). */
+/* The warm-up, under the loading screen: the songs and the effects, about 20 ms of them a frame (audio.c), then the
+ * town's model files, one a frame (world_preload_step). The town is made in the first tick, as before (made in the
+ * warm-up, the shader phase drew a state no program table holds). */
 static bool warmup(void *user) {
   (void)user;
   int done, total;
   bool sounds = audio_init_step(20, &done, &total);
   cw_loading_set(done, total, CW_LOAD_ASSETS);
-  return sounds;
+  if (!sounds) return false;
+  bool models = world_preload_step(&done, &total);
+  cw_loading_set(done, total, CW_LOAD_MESHES);
+  return models;
 }
 
 cw_app_desc cw_main(int argc, char **argv) {

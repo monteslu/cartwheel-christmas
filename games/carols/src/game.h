@@ -11,6 +11,7 @@
 #include "cartwheel/audio.h"
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/ik.h"
 #include "cartwheel/input.h"
 #include "cartwheel/morph.h"
@@ -60,7 +61,8 @@ int delay_ms(void);
 int song_order(int i);       /* the carols in the order the pick shows them */
 
 /* world.c: the street, its houses, the sky, the camera */
-void world_init(void);
+void world_init_part(int part); /* the world's start, a part a frame under the loading screen: world_init_parts() parts */
+int world_init_parts(void);
 void world_build(int song);
 void world_tick(const cn_game *g, float ms, float dt);
 void world_view(float t);    /* the camera for this frame (title, pick, sing, results) */
@@ -90,6 +92,8 @@ float choir_glow(int p);       /* the lantern's light now (0..1+) */
 
 /* hud.c */
 void hud_init(void);
+bool hud_glyphs_step(double budget_ms); /* the HUD's glyphs, about budget_ms a call, until true (under the loading screen) */
+bool init_step(int *done, int *total); /* the start's longer parts, one a frame under the loading screen (main.c) */
 void hud_draw(void);
 void hud_draw_page(int index, cw_vec2 canvas);
 void hud_word(int p, int kind);       /* a word over a lantern: 0 Great, 1 Good, 2 Together */
@@ -121,6 +125,7 @@ bool warm_busy(void);
 uint64_t warm_frame(void);
 void builds_init(void);
 void builds_frame(void);
+int builds_total(void); /* the GPU builds so far (builds.c) */
 void builds_loading(void);
 
 /* flash.c: the flash meter of each effect that changes the light on screen */

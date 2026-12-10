@@ -499,14 +499,8 @@ static void init(void *user) {
   cw_shell_init(&d);
   a_accept = cw_action_find("ui_accept");
   a_ui_left = cw_action_find("ui_left"), a_ui_right = cw_action_find("ui_right");
-  world_init();
-  track_init();
-  train3d_init();
-  kids_init();
-  view_init();
-  fx_init();
-  hud_init();
-  audio_init();
+  /* the world, the track, the train, the kids, the view, the effects, the HUD and the sounds are made under the
+   * loading screen (init_step) */
   builds_init();
   GS.ph = PH_ATTRACT;
   cw_debug_i32("train.phase", &d_phase);
@@ -546,6 +540,32 @@ static void init(void *user) {
   cw_debug_command("train", "train: the phase, stop, round state, supply, wagons, engine and cue", cmd_status);
   cw_debug_command("cam", "cam x y z lx ly lz [fov] | cam off: a free camera", cmd_cam);
   cw_debug_command("camtrain", "camtrain ahead up side look_ahead look_up fov: a camera by the engine", cmd_cam);
+}
+
+/* The parts of the start too long for one frame, one a frame under the loading screen before the warm-up's own steps
+ * (warm.c calls this until it is done): a frame that runs for long is a window that cannot be redrawn, and looks
+ * locked up. The HUD's glyphs are baked about 20 ms a call (hud_glyphs_step). The first call is the frame init ran in. */
+bool init_step(int *done, int *total) {
+  enum { PARTS = 10 };
+  static int part, world;
+  switch (part) {
+    case 0: break;
+    case 1:
+      world_init_part(world++); /* (a part a frame) */
+      if (world < world_init_parts()) return *done = part, *total = PARTS, false;
+      break;
+    case 2: track_init(); break;
+    case 3: train3d_init(); break;
+    case 4: kids_init(); break;
+    case 5: view_init(); break;
+    case 6: fx_init(); break;
+    case 7: hud_init(); break;
+    case 8: if (!hud_glyphs_step(20)) return *done = part, *total = PARTS, false; break;
+    case 9: audio_init(); break;
+  }
+  part++;
+  *done = part, *total = PARTS;
+  return part >= PARTS;
 }
 
 cw_app_desc cw_main(int argc, char **argv) {

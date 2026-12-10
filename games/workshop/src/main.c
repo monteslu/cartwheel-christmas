@@ -31,6 +31,7 @@
 #include "cartwheel/ui.h"
 #include "build_count.h"
 #include "hud.h"
+#include "tex.h"
 #include "models.h"
 #include "world.h"
 
@@ -363,8 +364,31 @@ static void title_page(int index, cw_vec2 canvas, void *u) {
   if (index == 0) hud_draw_how_to(canvas);
   else hud_draw_credits(canvas);
 }
+/* The parts of the start too long for one frame, one a frame under the loading screen before the warm-up's own steps:
+ * a frame that runs for long is a window that cannot be redrawn, and looks locked up. The fonts' glyphs are baked
+ * about 20 ms a call (hud_warmup). The first call is the frame init ran in. */
+static cw_node init_level;
+static bool init_step(int *done, int *total) {
+  enum { PARTS = 6 };
+  static int part, world;
+  switch (part) {
+    case 0: break;
+    case 1: fx_sounds_init(); break;
+    case 2: if (!bw_tex_prebake_step(20)) return *done = part, *total = PARTS, false; break; /* the room's textures */
+    case 3:
+      world_init_part(init_level, world++); /* (a part a frame) */
+      if (world < WORLD_INIT_PARTS) return *done = part, *total = PARTS, false;
+      break;
+    case 4: fx_init(init_level); break;
+    case 5: if (!hud_warmup(20)) return *done = part, *total = PARTS, false; break;
+  }
+  part++;
+  *done = part, *total = PARTS;
+  return part >= PARTS;
+}
 static bool warmup(void *u) {
-  hud_warmup();
+  int d, all;
+  if (!init_step(&d, &all)) return cw_loading_set(d, all, CW_LOAD_ASSETS), false;
   return warm_step(u);
 }
 
@@ -417,12 +441,10 @@ static void init(void *u) {
   /* graphics start on Auto (at the host's preferred preset's rung, else High's); a saved choice wins */
   cw_quality_auto(true, 0);
   cw_shell_init(&d);
-  fx_sounds_init();
   cw_node root = cw_tree_root(cw_scene_app_tree());
-  cw_node level = cw_node_get(root, "Level");
-  if (!cw_node_valid(level)) CW_FATAL("workshop: main.cwscene has no Level");
-  world_init(level);
-  fx_init(level);
+  init_level = cw_node_get(root, "Level");
+  if (!cw_node_valid(init_level)) CW_FATAL("workshop: main.cwscene has no Level");
+  /* the sounds, the world and the effects are made under the loading screen (init_step) */
   builds_init();
   G.seed = 20261209u;
   G.mode = M_TITLE;

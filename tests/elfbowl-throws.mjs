@@ -19,10 +19,17 @@
 //            every ball: the star elf must hop along the back row (two or more of its elves, nothing else) while Red
 //            aims; and Red pressing throw on the computer's balls must play them out fast. Control: the same game
 //            without those presses: no ball is hurried, and the computer's balls take far longer.
-// On GL and on WebGPU.
+// On GL and on WebGPU. --part runs some of them (all by default): the gates file runs each part as a gate of its own
+// (tests/elfbowl-throws-<part>.mjs), so no one gate holds a slow lane for long.
 //
-//   node tests/elfbowl-throws.mjs [--gpu gl|webgpu|gl,webgpu]
+//   node tests/elfbowl-throws.mjs [--gpu gl|webgpu|gl,webgpu] [--part bumpers,full,power,nudge,hurry]
 import { call, openCart, gpusArg } from './lib/romdev.mjs';
+
+const ALL = ['bumpers', 'full', 'power', 'nudge', 'hurry'];
+const pi = process.argv.indexOf('--part');
+const PARTS = pi >= 0 ? process.argv[pi + 1].split(',') : ALL;
+for (const p of PARTS) if (!ALL.includes(p)) { console.log(`FAIL elfbowl-throws: no part "${p}" (parts: ${ALL.join(', ')})`); process.exit(1); }
+const want = (p) => PARTS.includes(p);
 
 const FIELDS = ['game.state', 'game.up', 'game.ff_balls', 'elves.star', 'game.standing', 'game.throws', 'game.done', 'game.gutters', 'game.bumper_hits', 'game.bumpers_up', 'game.totals', 'game.balls',
   'shot.power_x100', 'shot.spin_x100', 'shot.fill_x100', 'shot.charging', 'shot.sweet', 'ball.launch_speed', 'ball.x_at_pins', 'ball.z', 'shot.power_set', 'shot.stance', 'bumpers.rise', 'game.helper', 'game.frame'];
@@ -107,26 +114,30 @@ const check = (name, bad, okText) => {
   if (bad.length) { failed++; console.log(`FAIL ${name}: ${bad.join('; ')}`); } else console.log(`ok   ${name}: ${okText}`);
 };
 for (const gpu of gpusArg()) {
-  const b = await run(gpu, 1, BUMPERS, 26000, 'bumpers');
-  const bf = b.f;
-  check(`elfbowl-throws bumpers [${gpu}]`, [
-    ...(b.result !== 'done' ? [`the game did not finish (state ${bf['game.state']}, frame ${bf['game.frame']})`] : []),
-    ...(bf['game.gutters'] !== 0 ? [`${bf['game.gutters']} gutter balls`] : []),
-    ...(!(bf['game.bumper_hits'] >= 3) ? [`${bf['game.bumper_hits']} bounces off the rails`] : []),
-    ...(!(bf['game.totals'][0] > 0) ? ['no elf fell'] : []),
-  ], `hard-left balls all game: ${bf['game.bumper_hits']} bounces off the rails, no gutters, score ${bf['game.totals'][0]}`);
-  const bc = await run(gpu, 0, BUMPERS, 26000, 'bumpers-ctl');
-  if (bc.f['game.gutters'] > 0) console.log(`ok   elfbowl-throws bumpers control [${gpu}]: no bumpers, the same balls: ${bc.f['game.gutters']} gutters, as they must`);
-  else { failed++; console.log(`FAIL elfbowl-throws bumpers control [${gpu}]: no gutter without bumpers: the check cannot see them`); }
+  if (want('bumpers')) {
+    const b = await run(gpu, 1, BUMPERS, 26000, 'bumpers');
+    const bf = b.f;
+    check(`elfbowl-throws bumpers [${gpu}]`, [
+      ...(b.result !== 'done' ? [`the game did not finish (state ${bf['game.state']}, frame ${bf['game.frame']})`] : []),
+      ...(bf['game.gutters'] !== 0 ? [`${bf['game.gutters']} gutter balls`] : []),
+      ...(!(bf['game.bumper_hits'] >= 3) ? [`${bf['game.bumper_hits']} bounces off the rails`] : []),
+      ...(!(bf['game.totals'][0] > 0) ? ['no elf fell'] : []),
+    ], `hard-left balls all game: ${bf['game.bumper_hits']} bounces off the rails, no gutters, score ${bf['game.totals'][0]}`);
+    const bc = await run(gpu, 0, BUMPERS, 26000, 'bumpers-ctl');
+    if (bc.f['game.gutters'] > 0) console.log(`ok   elfbowl-throws bumpers control [${gpu}]: no bumpers, the same balls: ${bc.f['game.gutters']} gutters, as they must`);
+    else { failed++; console.log(`FAIL elfbowl-throws bumpers control [${gpu}]: no gutter without bumpers: the check cannot see them`); }
+  }
 
-  const fl = await run(gpu, 0, FULL, 3000, 'full');
-  const at = fl.f.at || {};
-  check(`elfbowl-throws full [${gpu}]`, [
-    ...(!(fl.result && fl.result.thrown) ? ['no throw'] : []),
-    ...(!(at.stance < -20) ? [`stance ${at.stance} px: the right shoulder did not step to the right (-x, seen from behind)`] : []),
-    ...(!(at.power >= 75) ? [`power ${at.power} after a second's hold`] : []),
-    ...(!(fl.f['game.balls'] >= 1 && fl.f['game.standing'] < 10) ? [`${10 - fl.f['game.standing']} elves down`] : []),
-  ], `stepped to ${at.stance && at.stance.toFixed(0)} px, held a second: power ${at.power}, ${10 - fl.f['game.standing']} elves down`);
+  if (want('full')) {
+    const fl = await run(gpu, 0, FULL, 3000, 'full');
+    const at = fl.f.at || {};
+    check(`elfbowl-throws full [${gpu}]`, [
+      ...(!(fl.result && fl.result.thrown) ? ['no throw'] : []),
+      ...(!(at.stance < -20) ? [`stance ${at.stance} px: the right shoulder did not step to the right (-x, seen from behind)`] : []),
+      ...(!(at.power >= 75) ? [`power ${at.power} after a second's hold`] : []),
+      ...(!(fl.f['game.balls'] >= 1 && fl.f['game.standing'] < 10) ? [`${10 - fl.f['game.standing']} elves down`] : []),
+    ], `stepped to ${at.stance && at.stance.toFixed(0)} px, held a second: power ${at.power}, ${10 - fl.f['game.standing']} elves down`);
+  }
 
   // power from the release
   const power = async (extra, tag) => {
@@ -140,11 +151,13 @@ for (const gpu of gpusArg()) {
     if (!((sa.fills || []).length >= 20 && sa.fills.every((v, k) => !k || v >= sa.fills[k - 1]))) bad.push(`the meter did not climb while held: ${JSON.stringify(sa.fills)}`);
     return { bad, wa, sa };
   };
-  const pw = await power('', '');
-  check(`elfbowl-throws power [${gpu}]`, pw.bad, `let go after 4 frames: power ${pw.wa.power}, ${pw.wa.speed} px/s; held ${(pw.sa.fills || []).length} frames to the sweet band: power ${pw.sa.power}, ${pw.sa.speed} px/s, cheered`);
-  const pc = await power(' ELFBOWL_POWER_FIXED=1', '-ctl');
-  if (pc.bad.length) console.log(`ok   elfbowl-throws power control [${gpu}]: a release that ignores the meter fails as it must (${pc.bad[0]})`);
-  else { failed++; console.log(`FAIL elfbowl-throws power control [${gpu}]: a fixed-power release passed: the check cannot see the meter`); }
+  if (want('power')) {
+    const pw = await power('', '');
+    check(`elfbowl-throws power [${gpu}]`, pw.bad, `let go after 4 frames: power ${pw.wa.power}, ${pw.wa.speed} px/s; held ${(pw.sa.fills || []).length} frames to the sweet band: power ${pw.sa.power}, ${pw.sa.speed} px/s, cheered`);
+    const pc = await power(' ELFBOWL_POWER_FIXED=1', '-ctl');
+    if (pc.bad.length) console.log(`ok   elfbowl-throws power control [${gpu}]: a release that ignores the meter fails as it must (${pc.bad[0]})`);
+    else { failed++; console.log(`FAIL elfbowl-throws power control [${gpu}]: a fixed-power release passed: the check cannot see the meter`); }
+  }
 
   // the nudge
   const nudge = async (extra, tag) => {
@@ -156,24 +169,28 @@ for (const gpu of gpusArg()) {
     if (!(Math.abs(za.x_at_pins) < 25)) bad.push(`the untouched straight ball reached the rack at ${za.x_at_pins} px`);
     return { bad, na, za, off, nb: n.f, zb: z.f };
   };
-  const nu = await nudge('', '');
-  check(`elfbowl-throws nudge [${gpu}]`, nu.bad, `right held while it rolled: spin ${nu.na.curve}, at the rack ${(nu.na.x_at_pins || 0).toFixed(0)} px against ${(nu.za.x_at_pins || 0).toFixed(0)} untouched (${(nu.off || 0).toFixed(0)} px), ${10 - nu.nb['game.standing']} and ${10 - nu.zb['game.standing']} elves down`);
-  const nc = await nudge(' ELFBOWL_NUDGE_OFF=1', '-ctl');
-  if (nc.bad.length) console.log(`ok   elfbowl-throws nudge control [${gpu}]: a spin that never reaches the ball fails as it must (${nc.bad[0]})`);
-  else { failed++; console.log(`FAIL elfbowl-throws nudge control [${gpu}]: the un-steered ball passed: the check cannot see the nudge`); }
+  if (want('nudge')) {
+    const nu = await nudge('', '');
+    check(`elfbowl-throws nudge [${gpu}]`, nu.bad, `right held while it rolled: spin ${nu.na.curve}, at the rack ${(nu.na.x_at_pins || 0).toFixed(0)} px against ${(nu.za.x_at_pins || 0).toFixed(0)} untouched (${(nu.off || 0).toFixed(0)} px), ${10 - nu.nb['game.standing']} and ${10 - nu.zb['game.standing']} elves down`);
+    const nc = await nudge(' ELFBOWL_NUDGE_OFF=1', '-ctl');
+    if (nc.bad.length) console.log(`ok   elfbowl-throws nudge control [${gpu}]: a spin that never reaches the ball fails as it must (${nc.bad[0]})`);
+    else { failed++; console.log(`FAIL elfbowl-throws nudge control [${gpu}]: the un-steered ball passed: the check cannot see the nudge`); }
+  }
 
-  const hu = await run(gpu, 1, hurryBot(true), 40000, 'hurry', 'p,c1');
-  const hc = await run(gpu, 1, hurryBot(false), 40000, 'hurry-ctl', 'p,c1');
-  const per = (r) => r.result && r.result.cpuBalls ? r.result.cpuFrames / r.result.cpuBalls : NaN;
-  /* -1: no star (the whole back row already down on a second ball) */
-  const hs = ((hu.result && hu.result.stars) || []).filter((s) => s >= 0);
-  check(`elfbowl-throws hurry [${gpu}]`, [
-    ...(!hu.result || !hu.result.cpuBalls ? [`the game did not finish (state ${hu.f['game.state']})`] : []),
-    ...(!(hu.f['game.ff_balls'] >= 3) ? [`${hu.f['game.ff_balls']} computer balls hurried`] : []),
-    ...(!(per(hu) < 0.6 * per(hc)) ? [`${per(hu).toFixed(0)} frames a hurried computer ball against ${per(hc).toFixed(0)} unhurried`] : []),
-    ...(!(hs.length >= 2 && hs.every((s) => s >= 6 && s <= 9)) ? [`the star elf was on ${JSON.stringify(hs)} while Red aimed: it must hop along the back row (6-9)`] : []),
-  ], `the computer's balls take ${per(hu).toFixed(0)} frames hurried, ${per(hc).toFixed(0)} not (${hu.f['game.ff_balls']} hurried); the star elf hopped over ${JSON.stringify(hs)} while Red aimed`);
-  if (hc.f['game.ff_balls'] === 0) console.log(`ok   elfbowl-throws hurry control [${gpu}]: without the presses no ball is hurried (${per(hc).toFixed(0)} frames a computer ball), as it must`);
-  else { failed++; console.log(`FAIL elfbowl-throws hurry control [${gpu}]: ${hc.f['game.ff_balls']} balls hurried with no press`); }
+  if (want('hurry')) {
+    const hu = await run(gpu, 1, hurryBot(true), 40000, 'hurry', 'p,c1');
+    const hc = await run(gpu, 1, hurryBot(false), 40000, 'hurry-ctl', 'p,c1');
+    const per = (r) => r.result && r.result.cpuBalls ? r.result.cpuFrames / r.result.cpuBalls : NaN;
+    /* -1: no star (the whole back row already down on a second ball) */
+    const hs = ((hu.result && hu.result.stars) || []).filter((s) => s >= 0);
+    check(`elfbowl-throws hurry [${gpu}]`, [
+      ...(!hu.result || !hu.result.cpuBalls ? [`the game did not finish (state ${hu.f['game.state']})`] : []),
+      ...(!(hu.f['game.ff_balls'] >= 3) ? [`${hu.f['game.ff_balls']} computer balls hurried`] : []),
+      ...(!(per(hu) < 0.6 * per(hc)) ? [`${per(hu).toFixed(0)} frames a hurried computer ball against ${per(hc).toFixed(0)} unhurried`] : []),
+      ...(!(hs.length >= 2 && hs.every((s) => s >= 6 && s <= 9)) ? [`the star elf was on ${JSON.stringify(hs)} while Red aimed: it must hop along the back row (6-9)`] : []),
+    ], `the computer's balls take ${per(hu).toFixed(0)} frames hurried, ${per(hc).toFixed(0)} not (${hu.f['game.ff_balls']} hurried); the star elf hopped over ${JSON.stringify(hs)} while Red aimed`);
+    if (hc.f['game.ff_balls'] === 0) console.log(`ok   elfbowl-throws hurry control [${gpu}]: without the presses no ball is hurried (${per(hc).toFixed(0)} frames a computer ball), as it must`);
+    else { failed++; console.log(`FAIL elfbowl-throws hurry control [${gpu}]: ${hc.f['game.ff_balls']} balls hurried with no press`); }
+  }
 }
 process.exit(failed ? 1 : 0);

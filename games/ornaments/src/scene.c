@@ -485,7 +485,9 @@ static void check_hooks(void) {
   t3_release(inst);
 }
 
-void scene_init(void) {
+/* scene_init in parts, one a frame under the loading screen (main.c's init_step), in the order one call made them:
+ * the room, the trees' materials, a tree a part, the rest */
+static void init_room(void) {
   V.level = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
   if (!cw_node_valid(V.level)) CW_FATAL("ornaments: main.cwscene has no Level");
   V.cam = cw_node_get(V.level, "Camera");
@@ -500,6 +502,8 @@ void scene_init(void) {
   V.root = cw_node_new("Node3D", "Room");
   cw_node_add_child(V.level, V.root);
   room(V.root);
+}
+static void init_materials(void) {
   /* the tree's materials, shared by every tree */
   needles_m = t3_mesh_physical_material_new(0xffffff);
   needles_m->color = srgb(0x1f5e2c), needles_m->roughness = 0.84f, needles_m->vertex_colors = true;
@@ -524,7 +528,8 @@ void scene_init(void) {
     bow_g = geo_of(named(inst, "BowMesh"));
     t3_release(inst);
   }
-  for (int i = 0; i < ORN_SEATS; i++) build_tree(i);
+}
+static void init_rest(void) {
   check_hooks();
   /* the ornaments: one instanced draw a kind for the bodies and one for the caps, over every tree */
   {
@@ -633,6 +638,16 @@ void scene_init(void) {
   cw_debug_i32("orn.col_pairs", &g_col_pairs);
   cw_debug_f32_array("orn.burst_xy", g_burst_xy, 2);
   cw_debug_field("orn.stage_lit", g_stage_lit, CW_DBG_I32, ORN_SEATS);
+}
+int scene_init_parts(void) { return 2 + ORN_SEATS + 1; }
+void scene_init_part(int part) {
+  if (part == 0) init_room();
+  else if (part == 1) init_materials();
+  else if (part < 2 + ORN_SEATS) build_tree(part - 2);
+  else init_rest();
+}
+void scene_init(void) {
+  for (int p = 0; p < scene_init_parts(); p++) scene_init_part(p);
 }
 
 /* ── the layout: trees in a row along the back wall, the camera framing them ── */

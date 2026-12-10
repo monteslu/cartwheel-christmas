@@ -64,7 +64,7 @@ enum { AW_FIRST, AW_SECOND, AW_THIRD, AW_TRICKS, AW_AIR, AW_PRESENTS, AW_SMOOTH,
 extern const char *const AWARD_NAME[AW_COUNT];
 
 /* world.c: the hill as drawn */
-enum { WORLD_INIT_PARTS = 4, WORLD_BUILD_PARTS = 10 };
+enum { WORLD_INIT_PARTS = 7, WORLD_BUILD_PARTS = 10 };
 void world_init_part(int part);                         /* part 0 to WORLD_INIT_PARTS - 1, in order */
 void world_build_part(const sim_hill *h, int part);     /* part 0 to WORLD_BUILD_PARTS - 1, in order: a hill */
 void world_tick(const sim_race *R, int frame_views);
