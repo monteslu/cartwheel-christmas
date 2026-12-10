@@ -9,7 +9,7 @@
  *   ws.builds_late   those made with no loading screen up, after the first one came down
  *   ws.loading       a loading screen is up (the first, or a hill being built)
  *   ws.builds_log    the last of them, a line each: "<frame> <L|-> <kind> <what>" (L = under a loading screen)
- *   ws.programs3d    three.c's programs so far (cw_render3d_get_stats), cw.pass_builds the engine's passes'
+ *   ws.programs3d    three.c's programs so far (cw_render3d_get_stats), cw.gpu.pass_builds the engine's passes'
  * A native build has no wraps: its count is those two counters, read each frame. */
 #include "build_count.h"
 

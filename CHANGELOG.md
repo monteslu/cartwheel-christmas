@@ -2,6 +2,21 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.19.0
+
+- **Built with cartwheel-engine 0.126.5** (from 0.123.0).
+- **Gingerbread Builders, Twinkle Tree and Jingle Pins no longer crash now and then on a native WebGPU host**: the
+  engine's renderer read past the end of a table while drawing a scene with triangle culling on (Gingerbread Builders
+  crashed in about one run in five on a Steam Machine). The same fix keeps a see-through mesh from being drawn with
+  another mesh's culled triangles in carts.
+- **The loading screen never stands still**: a soft light sweeps over the bar on every frame, and a long stage shows
+  the seconds it has taken. Each game's scene, its setup and its first warm-up step now load in frames of their own.
+- **Every game starts on Auto graphics** unless the player picked a setting; a web player that asks for a preset gets
+  that preset.
+- **Every game draws with the right program on every step Auto graphics takes**: the program tables are surveyed on
+  Auto's in-between steps (High with shadows Medium, Medium with ambient occlusion off, Low with effects Very Low)
+  too, and switched along each step both ways in play.
+
 ## 0.18.3
 
 - **No game's loading screen stands still any more**: Lantern Choir, Gingerbread Builders, Twinkle Tree, Tinsel Tracks

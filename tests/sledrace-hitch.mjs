@@ -60,7 +60,7 @@ const PRESETS = [['quality verylow'], ['quality high'], ['quality low'], ['quali
 // first tick (input.ticks)
 const plain = argv.includes('--plain');
 const FIELDS = plain ? ['input.ticks', 'sled.phase', 'sled.state', 'sled.time', 'sled.pick', 'sled.results_t', 'shell.screen', 'shell.players', 'sled.hill', 'cw.quality_rung', 'cw.quality_mode'] : ['sled.builds', 'sled.builds_late', 'sled.loading', 'sled.phase', 'sled.state', 'sled.time', 'sled.pick', 'sled.results_t', 'sled.lineup_ready',
-  'shell.screen', 'shell.players', 'sled.hill', 'cw.pass_builds', 'sled.programs3d', 'sled.air_any', 'sled.events', 'cw.quality_rung', 'cw.quality_mode'];
+  'shell.screen', 'shell.players', 'sled.hill', 'cw.gpu.pass_builds', 'sled.programs3d', 'sled.air_any', 'sled.events', 'cw.quality_rung', 'cw.quality_mode'];
 const PHASE = ['pick', 'lineup', 'race', 'results', 'title'];
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0; };
 
