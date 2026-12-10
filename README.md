@@ -290,9 +290,9 @@ Codename `gingerbread` (`games/gingerbread`); credits in [games/gingerbread/CRED
 ![Twinkle Tree: four players, four trees in a cosy room at night](docs/screenshots/ornaments.jpg)
 
 An ornament match puzzle on big Christmas trees for one to four players. Every seat has its own tree in a cosy
-living room at night, its elf at its foot holding up the next ornament, its bottom branches already dressed with
-ornaments waiting for a match. Move the gold hook along the top of the tree and drop the ornament: it falls down
-its column to the lowest free branch. Three of a kind in a row along a branch or down a column pop in a burst of
+living room at night, its elf at its foot holding up the next ornament in a glowing ring, its bottom branches already
+dressed with ornaments waiting for a match. Move the gold hook along the top of the tree and drop the ornament: it
+falls down its column to the lowest free branch. Three of a kind in a row along a branch or down a column pop in a burst of
 glitter, the ornaments above drop into the gaps, and a line that drop makes pops too: a chain. Every pop lights
 your tree a branch further, from the star down, each branch's string of bulbs swelling in, glowing in its own
 colours, and a gold bead garland drawn along it. Light the whole tree first to win the night; three nights a
@@ -319,9 +319,10 @@ the elf's, set up chains for extra lights, and race the Speedy kids.
 
 Tests: `node tests/ornaments-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file ornaments-gates.json`
 (whole games of computer kids on two and four trees on every host, an idle seat, a newcomer from cues alone, the pop and
-the lights as a burst of frames, flashes, grounding of every hook and prop, text contrast, no "no program" banner on any
-preset, nothing built on the GPU in play). Models: `node games/ornaments/tools/models/make-models.mjs`; sounds and
-music: `node games/ornaments/tools/make-audio.mjs`; launcher art: `games/ornaments/tools/make-art.sh`.
+the lights as a burst of frames, flashes, grounding of every hook and prop and room between the ornaments in a column,
+text contrast, no "no program" banner on any preset, nothing built on the GPU in play). Models:
+`node games/ornaments/tools/models/make-models.mjs`; sounds and music: `node games/ornaments/tools/make-audio.mjs`;
+launcher art: `games/ornaments/tools/make-art.sh`.
 
 Codename `ornaments` (`games/ornaments`); credits in [games/ornaments/CREDITS](games/ornaments/CREDITS).
 

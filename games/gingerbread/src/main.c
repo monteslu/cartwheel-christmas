@@ -17,6 +17,7 @@
  * the auto build stops), GB_STROBE (the flash check's control), GB_LIFT (the grounding check's control),
  * GB_NO_IDLE_READY (the idle seat check's control: an idle person's pieces never come down). */
 #include "game.h"
+#include "tex.h"
 
 game_state GS;
 const baker_def BAKERS[SEATS] = {
@@ -582,13 +583,8 @@ static void init(void *user) {
   cw_shell_init(&d);
   a_accept = cw_action_find("ui_accept"), a_back = cw_action_find("ui_back");
   a_ui_left = cw_action_find("ui_left"), a_ui_right = cw_action_find("ui_right");
-  world_init();
-  pieces_init();
-  elves_init();
-  view_init();
-  fx_init();
-  hud_init();
-  audio_init();
+  /* the kitchen, the pieces, the elves, the view, the effects, the HUD and the sounds are made under the loading
+   * screen (init_step) */
   GS.ph = PH_ATTRACT;
   attract_on = true;
   builds_init();
@@ -633,6 +629,29 @@ static void init(void *user) {
   cw_debug_command("gb", "gb: the game's phase, round and clock", cmd_status);
   cw_debug_command("cam", "cam x y z lx ly lz [fov] | cam off: a free camera", cmd_cam);
   cw_debug_command("stage", "stage roof <x> <tilt> | stage tower <iced>: the wobble gate's board", cmd_stage);
+}
+
+/* The parts of the start too long for one frame, one a frame under the loading screen before the warm-up's own steps
+ * (warm.c calls this until it is done): a frame that runs for long is a window that cannot be redrawn, and looks
+ * locked up. The HUD's glyphs are baked about 20 ms a call (hud_glyphs_step). The first call is the frame init ran in. */
+bool init_step(int *done, int *total) {
+  enum { PARTS = 10 };
+  static int part;
+  switch (part) {
+    case 0: break;
+    case 1: if (!gt_prepare_step()) return *done = part, *total = PARTS, false; break; /* the painted surfaces (tex.c) */
+    case 2: world_init(); break;
+    case 3: pieces_init(); break;
+    case 4: elves_init(); break;
+    case 5: view_init(); break;
+    case 6: fx_init(); break;
+    case 7: hud_init(); break;
+    case 8: if (!hud_glyphs_step(20)) return *done = part, *total = PARTS, false; break;
+    case 9: audio_init(); break;
+  }
+  part++;
+  *done = part, *total = PARTS;
+  return part >= PARTS;
 }
 
 cw_app_desc cw_main(int argc, char **argv) {

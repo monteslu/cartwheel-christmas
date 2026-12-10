@@ -13,6 +13,8 @@
 
 /* ── world.c ── */
 void world_init(cw_node level);
+enum { WORLD_INIT_PARTS = 9 + NIGHTS };
+void world_init_part(cw_node level, int part); /* world_init in WORLD_INIT_PARTS parts, in order, one a frame */
 /* a night begins (its stations shown, the toys and the sleigh's load cleared) */
 void world_reset(const sim *s);
 void world_update(const sim *s, const sim *prev, float alpha, float dt);

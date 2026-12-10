@@ -15,7 +15,7 @@ const kid_def KIDS[SEATS] = {
   { "Mira", "models/kids/mira.glb", 0xf5c21b },
 };
 
-#define KID_SCALE 1.3f /* the kids a little larger than life beside the toy-sized train, so they read from above */
+#define KID_SCALE 1.9f /* the kids larger than life beside the toy-sized train, so they read from the play camera high above */
 typedef struct {
   cw_node root;
   t3_object *kid, *crate;
@@ -25,12 +25,13 @@ typedef struct {
   t3_vec3 p;            /* where they stand */
   float yaw, phase, speed, lay_t, cheer, carry, grin, blink_t;
   int blink_next;
-  bool on;
+  bool on, settled; /* settled: at the spot it runs to */
 } kid_vis;
 static kid_vis K[SEATS];
 static cw_res kid_res[SEATS], crate_res;
 static bool cheering;
 t3_vec3 kid_pos(int i) { return K[i].p; }
+bool kid_settled(int i) { return K[i].settled; }
 void kids_cheer(bool on) { cheering = on; }
 void kids_place(int i) { if (i >= 0 && i < SEATS) K[i].lay_t = 0.0001f; }
 
@@ -114,6 +115,14 @@ void kids_reset(const sim_game *G) {
   }
 }
 
+/* on screen, with a margin of a kid's width */
+static bool in_view(t3_vec3 p) {
+  cw_vec2 s, cv = cw_r2d_canvas_size();
+  if (!view_project(p, &s)) return false;
+  float m = cv.y * 0.2f; /* (a kid's height at the end camera) */
+  return s.x > -m && s.x < cv.x + m && s.y > -m && s.y < cv.y + m;
+}
+
 static float wrap_pi(float a) {
   while (a > 3.14159265f) a -= 6.2831853f;
   while (a < -3.14159265f) a += 6.2831853f;
@@ -129,7 +138,11 @@ void kids_draw(const sim_game *G, float dt) {
     /* run to the tile: quick, easing in at the end */
     t3_vec3 want = stand_at(G, i);
     float dx = want.x - v->p.x, dz = want.z - v->p.z, d = sqrtf(dx * dx + dz * dz);
-    float sp = fminf(7.5f, d * 6.0f);
+    if (cheering && d > 3.0f && !in_view(v->p)) { /* a kid left far behind (an idle seat) joins the lineup out of sight */
+      v->p = want, v->speed = 0, dx = dz = d = 0;
+    }
+    v->settled = d < 0.6f;
+    float sp = fminf(cheering ? 15.0f : 7.5f, d * 6.0f); /* to the lineup at a dash */
     v->speed = easef(v->speed, d > 0.05f ? sp : 0, fminf(1, dt * 10));
     if (d > 0.01f) {
       float step = fminf(d, v->speed * dt);
@@ -139,7 +152,7 @@ void kids_draw(const sim_game *G, float dt) {
     /* facing: where they run, else toward their tile */
     t3_vec3 tc = tile_pos(G->s[i].c, G->s[i].r);
     float face = d > 0.3f ? atan2f(dx, dz) : atan2f(tc.x - v->p.x, tc.z - v->p.z);
-    if (cheering) face = 0; /* toward the camera */
+    if (cheering && d < 1.5f) face = 0; /* in the lineup: toward the camera */
     v->yaw += wrap_pi(face - v->yaw) * fminf(1, dt * 9);
     v->phase += v->speed * dt * 2.2f;
     cw_node3d_set_position(v->root, v->p);
@@ -149,7 +162,7 @@ void kids_draw(const sim_game *G, float dt) {
     float run = clampf(v->speed / 4.0f, 0, 1);
     if (v->lay_t > 0) { v->lay_t += dt; if (v->lay_t > 0.45f) v->lay_t = 0; }
     float lay = v->lay_t > 0 ? cw_sin(v->lay_t / 0.45f * 3.14159f) : 0;
-    v->cheer = easef(v->cheer, cheering ? 1.0f : 0.0f, fminf(1, dt * 4));
+    v->cheer = easef(v->cheer, cheering && d < 1.5f ? 1.0f : 0.0f, fminf(1, dt * 4)); /* the cheer once in the lineup, not on the way */
     float carry_want = G->supply > 0 && !cheering ? 1.0f : 0.0f;
     v->carry = easef(v->carry, carry_want, fminf(1, dt * 6));
     float c = v->cheer, ca = v->carry * (1 - lay) * (1 - c);

@@ -853,18 +853,26 @@ float world_ground_worst(int *n, const char **what) {
 }
 void world_set_lift(float m) { W.lift = m; }
 
-void world_init(cw_node level) {
-  W.level = level;
-  W.camera = cw_node_get(level, "Camera");
-  if (!cw_node_valid(W.camera)) CW_FATAL("workshop: main.cwscene has no Camera");
-  W.root = cw_node_new("Node3D", "Workshop");
-  cw_node_add_child(level, W.root);
-  models_init();
-  cw_res wreath = load_gltf("models/wreath.glb"), garland = load_gltf("models/garland.glb"), tree = load_gltf("models/tree.glb"), presents = load_gltf("models/presents.glb");
-  room(wreath, garland, tree, presents);
-  for (int n = 0; n < NIGHTS; n++) night_build(n);
-  toys_init();
-  sleigh_init(presents);
+/* The workshop, in WORLD_INIT_PARTS parts, one a frame under the loading screen (main.c's init_step): the models, a
+ * glTF file a part, the room, a night's stations a part, the toys, the sleigh, the elves; in the order one call made
+ * them, which held the window still for over a second. */
+static cw_res init_res[4]; /* the wreath, the garland, the tree, the presents */
+void world_init_part(cw_node level, int part) {
+  static const char *const FILES[4] = { "models/wreath.glb", "models/garland.glb", "models/tree.glb", "models/presents.glb" };
+  if (part == 0) {
+    W.level = level;
+    W.camera = cw_node_get(level, "Camera");
+    if (!cw_node_valid(W.camera)) CW_FATAL("workshop: main.cwscene has no Camera");
+    W.root = cw_node_new("Node3D", "Workshop");
+    cw_node_add_child(level, W.root);
+    models_init();
+    return;
+  }
+  if (part <= 4) { init_res[part - 1] = load_gltf(FILES[part - 1]); return; }
+  if (part == 5) { room(init_res[0], init_res[1], init_res[2], init_res[3]); return; }
+  if (part < 6 + NIGHTS) { night_build(part - 6); return; }
+  if (part == 6 + NIGHTS) { toys_init(); return; }
+  if (part == 7 + NIGHTS) { sleigh_init(init_res[3]); return; }
   cw_node en = cw_node_new("Node3D", "Elves");
   cw_node_add_child(W.root, en);
   elves_init(en);
@@ -878,6 +886,9 @@ void world_init(cw_node level) {
   W.night = 0;
   cw_node_set(W.nv[0].node, "visible", cw_val_bool(true));
   cw_debug_field("world.stats", g_world_stats, CW_DBG_I32, 8);
+}
+void world_init(cw_node level) {
+  for (int p = 0; p < WORLD_INIT_PARTS; p++) world_init_part(level, p);
 }
 
 /* the warm-up (warm.c): everything the game can draw shown at once under the loading screen, so each program and

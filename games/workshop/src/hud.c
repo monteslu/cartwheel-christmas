@@ -11,6 +11,7 @@
 
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/math.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
@@ -72,10 +73,20 @@ void hud_init(void) {
   cw_prompt_set_font(F_BOLD);
 }
 
-void hud_warmup(void) {
-  cw_font_preload_range(F_UI, 32, 126);
-  cw_font_preload_range(F_BOLD, 32, 126);
-  cw_font_preload_range(F_TITLE, 32, 126);
+/* the three fonts' printable glyphs, a glyph at a time in the order one go bakes them (the same atlas), about budget_ms
+ * a call: true once all are baked (under the loading screen: all at once held the window still for most of a second) */
+bool hud_warmup(double budget_ms) {
+  enum { FIRST = 32, LAST = 126, PER = LAST - FIRST + 1, ALL = 3 * PER };
+  static int next;
+  const cw_font fonts[3] = { F_UI, F_BOLD, F_TITLE };
+  uint64_t t0 = cw_profile_now_ns();
+  while (next < ALL) {
+    int c = FIRST + next % PER;
+    cw_font_preload_range(fonts[next / PER], c, c);
+    next++;
+    if ((double)(cw_profile_now_ns() - t0) / 1e6 >= budget_ms) break;
+  }
+  return next >= ALL;
 }
 
 void hud_debug_fields(void) {

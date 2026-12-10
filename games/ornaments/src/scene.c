@@ -57,24 +57,27 @@ static struct {
   int trees;
   t3_geometry *body_g[7], *cap_g[7];
   t3_material *body_m[7], *gold_m, *thread_m, *bulb_m, *dot_m, *ring_m, *arrow_m, *glitter_m;
-  t3_instanced_mesh *body[7], *cap[7], *thread, *dots, *rings, *arrows, *glitter;
+  t3_instanced_mesh *body[7], *cap[7], *thread, *dots, *rings, *arrows, *glitter, *backs;
   struct { t3_vec3 p, v; t3_color c; float life, max, size, spin; } G[GLITTER_MAX];
   int gn;
   float t;
   float cam_v[8];
   bool cam_on, warm;
   float lift; /* the grounding control */
+  float ksy[7], kxz[7]; /* each kind drawn this much bigger than the grid: tall, and across (orn_fit) */
+  float hang_lo[ORN_SEATS][ORN_ROWS][ORN_COLS], hang_hi[ORN_SEATS][ORN_ROWS][ORN_COLS]; /* a frame's hanging ones: bottom, loop top */
   cw_node rail_node;
   t3_instanced_mesh *hooks, *rails, *carrier;
   flash_meter fm_lights, fm_glitter, fm_star;
 } V;
 
-int32_t g_hooks_off, g_props_floating, g_props_placed, g_bursts, g_stage_lit[ORN_SEATS];
+int32_t g_hooks_off, g_props_floating, g_props_placed, g_bursts, g_stage_lit[ORN_SEATS], g_col_gap_mm = 9999, g_col_pairs;
 float g_burst_xy[2]; /* where the last glitter burst is on screen (canvas px over its size, 0..1) */
 
 static float lin(float c) { return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f); }
 static t3_color srgb(uint32_t hex) { return (t3_color){ lin((float)((hex >> 16) & 255) / 255.0f), lin((float)((hex >> 8) & 255) / 255.0f), lin((float)(hex & 255) / 255.0f) }; }
 static t3_vec3 v3(float x, float y, float z) { return (t3_vec3){ x, y, z }; }
+static void orn_fit(void);
 static float clampf(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
 static float sm(float x) { x = clampf(x, 0, 1); return x * x * (3 - 2 * x); }
 
@@ -482,7 +485,9 @@ static void check_hooks(void) {
   t3_release(inst);
 }
 
-void scene_init(void) {
+/* scene_init in parts, one a frame under the loading screen (main.c's init_step), in the order one call made them:
+ * the room, the trees' materials, a tree a part, the rest */
+static void init_room(void) {
   V.level = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
   if (!cw_node_valid(V.level)) CW_FATAL("ornaments: main.cwscene has no Level");
   V.cam = cw_node_get(V.level, "Camera");
@@ -497,6 +502,8 @@ void scene_init(void) {
   V.root = cw_node_new("Node3D", "Room");
   cw_node_add_child(V.level, V.root);
   room(V.root);
+}
+static void init_materials(void) {
   /* the tree's materials, shared by every tree */
   needles_m = t3_mesh_physical_material_new(0xffffff);
   needles_m->color = srgb(0x1f5e2c), needles_m->roughness = 0.84f, needles_m->vertex_colors = true;
@@ -521,7 +528,8 @@ void scene_init(void) {
     bow_g = geo_of(named(inst, "BowMesh"));
     t3_release(inst);
   }
-  for (int i = 0; i < ORN_SEATS; i++) build_tree(i);
+}
+static void init_rest(void) {
   check_hooks();
   /* the ornaments: one instanced draw a kind for the bodies and one for the caps, over every tree */
   {
@@ -585,8 +593,15 @@ void scene_init(void) {
     t3_geometry *rg = t3_torus_geometry_new(0.125f, 0.008f, 8, 36, 6.2831853f);
     V.ring_m = t3_mesh_basic_material_new(0xffffff);
     V.ring_m->transparent = true, V.ring_m->opacity = 0.85f, V.ring_m->depth_write = false;
-    V.rings = imesh(V.root, "LandingRings", rg, V.ring_m, ORN_SEATS * 2, false);
+    V.rings = imesh(V.root, "LandingRings", rg, V.ring_m, ORN_SEATS * 3, false); /* (the landing, the hint, the next one) */
     t3_release(rg);
+    /* a soft dark disc behind the next ornament inside its ring, so it stands out from the tree behind it */
+    gb bk = { 0 };
+    gb_disc(&bk, 0, 0, 0, 0.118f, 32);
+    t3_material *bm = t3_mesh_basic_material_new(0xffffff);
+    bm->transparent = true, bm->opacity = 0.62f, bm->depth_write = false;
+    V.backs = imesh(V.root, "NextBacks", gb_geometry(&bk), bm, ORN_SEATS, false);
+    t3_release(bm);
     gb a = { 0 };
     static const float AP[][2] = { { 0, 0 }, { 0.07f, 0.09f }, { 0.03f, 0.09f }, { 0.03f, 0.2f }, { 0, 0.2f } };
     gb_lathe(&a, 0, 0, 0, AP, 5, 4);
@@ -619,14 +634,27 @@ void scene_init(void) {
   cw_debug_i32("props.floating", &g_props_floating);
   cw_debug_i32("props.placed", &g_props_placed);
   cw_debug_i32("orn.bursts", &g_bursts);
+  cw_debug_i32("orn.col_gap_mm", &g_col_gap_mm);
+  cw_debug_i32("orn.col_pairs", &g_col_pairs);
   cw_debug_f32_array("orn.burst_xy", g_burst_xy, 2);
   cw_debug_field("orn.stage_lit", g_stage_lit, CW_DBG_I32, ORN_SEATS);
+}
+int scene_init_parts(void) { return 2 + ORN_SEATS + 1; }
+void scene_init_part(int part) {
+  if (part == 0) init_room();
+  else if (part == 1) init_materials();
+  else if (part < 2 + ORN_SEATS) build_tree(part - 2);
+  else init_rest();
+}
+void scene_init(void) {
+  for (int p = 0; p < scene_init_parts(); p++) scene_init_part(p);
 }
 
 /* ── the layout: trees in a row along the back wall, the camera framing them ── */
 static float tree_x[ORN_SEATS];
 void scene_layout(int trees) {
   V.trees = trees;
+  orn_fit();
   if (env_int("ORN_NO_PROBE", 0)) { cw_node pr = cw_node_get(V.level, "Probe"); if (cw_node_valid(pr)) cw_node_free(pr); } /* (an experiment switch) */
   { /* the grounding control (the test switches arrive with frame 2, after scene_init) */
     float lift = env_int("ORN_LIFT", 0) ? 0.12f : 0;
@@ -848,18 +876,40 @@ void scene_tick(const orn_night *n) {
 }
 
 /* ── drawing ───────────────────────────────────────────────────────── */
+/* Every ornament's loop hangs ORN_LOOP over its slot's middle, whatever its kind, so a column's loops are a row apart
+ * (TL_DY) and an ornament drawn bigger than the grid grows down from its loop. Each kind is drawn as big as fits a row
+ * with ORN_GAP to spare (its height, the bottom of its body to the top of its loop, measured on its model): up to
+ * 1.2x across, and as tall as fits, at most a ninth squatter than round. Drawn 1.2x all round they touched the one
+ * under them in a column (the tall drop by 7 cm). ORN_TOUCH=1 draws them so again (the grounding gate's control). */
+#define ORN_LOOP 0.15f
+#define ORN_GAP 0.02f
+static float orn_h[7];
+static bool g_touch;
+static void orn_fit(void) {
+  bool touch = g_touch = env_int("ORN_TOUCH", 0) != 0; /* (read at each layout: the test switches arrive after scene_init) */
+  for (int k = 1; k <= 6; k++) {
+    if (!orn_h[k]) {
+      t3_geometry_compute_bounding_box(V.body_g[k]), t3_geometry_compute_bounding_box(V.cap_g[k]);
+      float top = fmaxf(TL_KIND_TOP[k], V.cap_g[k]->bounding_box.max.y);
+      orn_h[k] = top - V.body_g[k]->bounding_box.min.y;
+    }
+    float sy = fminf(1.2f, (TL_DY - ORN_GAP) / orn_h[k]);
+    V.ksy[k] = touch ? 1.2f : sy, V.kxz[k] = touch ? 1.2f : fminf(1.2f, sy * 1.125f);
+  }
+}
 static int nb[7], nc[7], nth;
 static void put_ornament(int kind, t3_vec3 hook, float hang, float sw, float scale, bool thread) {
   if (kind < 1 || kind > 6) return;
-  scale *= 1.2f; /* the models are sized to the grid; drawn bigger, they fill the tree and read from across the room */
-  float top = TL_KIND_TOP[kind] * scale;
+  /* (the models are sized to the grid; drawn bigger, they fill the tree and read from across the room: orn_fit) */
+  float sy = scale * V.ksy[kind], sxz = scale * V.kxz[kind];
+  float top = TL_KIND_TOP[kind] * sy;
   /* the loop's top hangs hang metres under the hook, the ornament swung sw about the hook */
   float sx = sinf(sw), cx = cosf(sw);
   t3_vec3 loop = v3(hook.x + sx * hang, hook.y - cx * hang, hook.z);
   t3_vec3 c = v3(loop.x + sx * top, loop.y - cx * top, loop.z);
   t3_quat q = t3_quat_from_axis_angle(v3(0, 0, 1), sw);
   if (kind == ORN_PURPLE || kind == ORN_WILD) q = t3_quat_multiply(q, t3_quat_from_axis_angle(v3(0, 1, 0), 0.25f * sinf(V.t * 0.7f + hook.x * 3)));
-  t3_vec3 s = v3(scale, scale, scale);
+  t3_vec3 s = v3(sxz, sy, sxz);
   if (nb[kind] < ORN_SEATS * (SPR_MAX + 4)) im_set(V.body[kind], nb[kind]++, c, q, s), im_set(V.cap[kind], nc[kind]++, c, q, s);
   if (thread && hang > 0.004f && nth < ORN_SEATS * (SPR_MAX + 4)) {
     /* a cylinder of unit height from the loop up to the hook */
@@ -882,8 +932,11 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
   V.t += dt;
   for (int k = 1; k <= 6; k++) nb[k] = nc[k] = 0;
   nth = 0;
-  int ndots = 0, nrings = 0, narrows = 0, nhooks = 0, nrails = 0;
+  int ndots = 0, nrings = 0, narrows = 0, nhooks = 0, nrails = 0, nbacks = 0;
   float lights_sum = 0, star_sum = 0;
+  for (int i = 0; i < ORN_SEATS; i++)
+    for (int r = 0; r < ORN_ROWS; r++)
+      for (int c = 0; c < ORN_COLS; c++) V.hang_lo[i][r][c] = V.hang_hi[i][r][c] = -1;
   for (int i = 0; i < V.trees && i < n->trees; i++) {
     tree_vis *T = &V.T[i];
     const orn_tree *t = &n->t[i];
@@ -899,27 +952,33 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
       if (s->state == S_HANG) {
         hook_point(i, s->r, s->c, &hx, &hy, &hz);
         slot_pos(i, s->r, s->c, &sx, &sy, &sz);
-        float hang = fmaxf(0, hy - (sy + TL_KIND_TOP[s->kind]));
+        float loop = g_touch ? TL_KIND_TOP[s->kind] : ORN_LOOP; /* (the control: hung as before) */
+        float hang = fmaxf(0, hy - (sy + loop));
         put_ornament(s->kind, v3(hx, hy, sz - 0.01f), hang, s->sw, 1, true);
+        if (s->r >= 0 && s->r < ORN_ROWS && s->c >= 0 && s->c < ORN_COLS) { /* where it hangs, for the column check */
+          float ly = hy - hang;
+          V.hang_hi[i][s->r][s->c] = ly, V.hang_lo[i][s->r][s->c] = ly - orn_h[s->kind] * V.ksy[s->kind];
+        }
       } else if (s->state == S_FALL) {
         float u = clampf((clk - (float)s->t0) / (float)s->dur, 0, 1), g = u * u;
         slot_pos(i, s->r, s->c, &sx, &sy, &sz);
         float fx, fy, fz;
-        if (s->fr < 0) fx = T->x + (float)(s->c - 3) * TL_DX, fy = RAIL_Y - HELD_DROP - TL_KIND_TOP[s->kind], fz = TL_FRONT_Z;
+        if (s->fr < 0) fx = T->x + (float)(s->c - 3) * TL_DX, fy = RAIL_Y - HELD_DROP - ORN_LOOP, fz = TL_FRONT_Z;
         else slot_pos(i, (int)s->fr, s->c, &fx, &fy, &fz);
         float y = fy + (sy - fy) * g, z = s->fr < 0 ? fz + (sz - fz) * sm((u - 0.55f) / 0.45f) : fz + (sz - fz) * u;
-        put_ornament(s->kind, v3(sx, y + TL_KIND_TOP[s->kind], z), 0, s->sw * 0.3f, 1, false);
+        put_ornament(s->kind, v3(sx, y + ORN_LOOP, z), 0, s->sw * 0.3f, 1, false);
       } else if (s->state == S_POP) {
         float age = clk - (float)s->t0, k2 = clampf(age / 9.0f, 0, 1);
         slot_pos(i, s->r, s->c, &sx, &sy, &sz);
         float sc = 1 + 0.4f * sm(k2) + 0.05f * sinf(age * 2.4f);
-        put_ornament(s->kind, v3(sx, sy + TL_KIND_TOP[s->kind] * sc, sz), 0, 0.15f * sinf(age * 1.7f), sc, false);
+        float t0 = TL_KIND_TOP[s->kind] * V.ksy[s->kind]; /* (it swells about its middle) */
+        put_ornament(s->kind, v3(sx, sy + ORN_LOOP - t0 + t0 * sc, sz), 0, 0.15f * sinf(age * 1.7f), sc, false);
       } else if (s->state == S_DUMP) {
         float age = (clk - (float)s->t0) / 60.0f;
         float y = s->at.y + s->dump_v.y * age - 4.9f * age * age;
         if (y < 0.12f) y = 0.12f;
         float sc = 1 - sm((age - 0.5f) / 0.35f);
-        if (sc > 0.02f) put_ornament(s->kind, v3(s->at.x + s->dump_v.x * age, y + TL_KIND_TOP[s->kind], s->at.z + s->dump_v.z * age), 0, age * 6, sc, false);
+        if (sc > 0.02f) put_ornament(s->kind, v3(s->at.x + s->dump_v.x * age, y + ORN_LOOP, s->at.z + s->dump_v.z * age), 0, age * 6, sc, false);
       }
     }
     /* the hook on its rail over the tree, eased to its column, and the held ornament swinging under it */
@@ -948,7 +1007,24 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
           put_ornament(t->next, q, 0, -u * 6.2831853f, 1, false);
         }
       } else put_ornament(t->held, hold, HELD_DROP - 0.08f, T->held_sw, 1, true);
-      if (su >= 1) put_ornament(t->next, hands, 0, 0, 0.7f * (tu < 1 ? sm(tu) : 1), false);
+      /* the next one, held up over the elf's head as big as one on the tree, in a ring of its own colour that breathes:
+       * what comes after this drop reads at a glance (drawn small and bare it was lost against the tree) */
+      if (su >= 1) {
+        float k = tu < 1 ? sm(tu) : 1;
+        float bob = 0.025f * sinf(V.t * 3.0f + (float)i);
+        t3_vec3 up = v3(hands.x, hands.y + 0.06f + bob, hands.z + 0.05f);
+        put_ornament(t->next, up, 0, 0.12f * sinf(V.t * 2.2f + (float)i), k, false);
+        if (k > 0.05f && GS.ph == PH_NIGHT && t->next >= 1 && t->next <= 6) {
+          float mid = up.y - orn_h[t->next] * 0.5f * V.ksy[t->next] * k; /* (its middle: half its height under its loop) */
+          float g = (1.3f + 0.35f * sinf(V.t * 3.4f + (float)i)) * k;
+          t3_color kc2 = srgb(KIND_RGB[t->next]);
+          float rs = 1.45f * k;
+          im_set(V.rings, nrings, v3(up.x, mid, up.z - 0.04f), t3_quat_from_axis_angle(v3(0, 1, 0), 0), v3(rs, rs, rs));
+          im_set(V.backs, nbacks, v3(up.x, mid, up.z - 0.06f), t3_quat_from_axis_angle(v3(0, 1, 0), 0), v3(rs, rs, rs));
+          t3_instanced_mesh_set_color_at(V.backs, nbacks++, (t3_color){ 0.012f, 0.016f, 0.035f });
+          t3_instanced_mesh_set_color_at(V.rings, nrings++, (t3_color){ kc2.r * g, kc2.g * g, kc2.b * g });
+        }
+      }
       /* the guide down the column to where it will land, in the held ornament's colour; the ring there */
       int lr = orn_landing(t, t->col);
       t3_color kc = srgb(KIND_RGB[t->held]);
@@ -1023,9 +1099,21 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
     star_sum += star;
     cw_node_set(T->glow, "energy", cw_val_float(lk * (6.0f + 3.0f * T->done_k)));
   }
+  /* a column's ornaments: the room between each hanging one and the one hanging in the row under it */
+  {
+    int gap = 9999, pairs = 0;
+    for (int i = 0; i < ORN_SEATS; i++)
+      for (int r = 0; r + 1 < ORN_ROWS; r++)
+        for (int c = 0; c < ORN_COLS; c++)
+          if (V.hang_hi[i][r][c] > 0 && V.hang_hi[i][r + 1][c] > 0) {
+            int g = (int)lroundf((V.hang_lo[i][r][c] - V.hang_hi[i][r + 1][c]) * 1000);
+            pairs++, gap = g < gap ? g : gap;
+          }
+    g_col_gap_mm = gap, g_col_pairs = pairs;
+  }
   flash_feed(&V.fm_star, star_sum); /* (once a frame: the brightest star) */
   flash_feed(&V.fm_lights, lights_sum / (float)(V.trees > 0 ? V.trees : 1));
-  im_done(V.hooks, nhooks), im_done(V.carrier, nhooks), im_done(V.rails, nrails), im_done(V.dots, ndots), im_done(V.rings, nrings), im_done(V.arrows, narrows);
+  im_done(V.hooks, nhooks), im_done(V.carrier, nhooks), im_done(V.rails, nrails), im_done(V.dots, ndots), im_done(V.rings, nrings), im_done(V.arrows, narrows), im_done(V.backs, nbacks);
   for (int k = 1; k <= 6; k++) im_done(V.body[k], nb[k]), im_done(V.cap[k], nc[k]);
   im_done(V.thread, nth);
   /* glitter: falls slowly, drifts, twinkles out */
@@ -1067,7 +1155,7 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
 }
 
 /* every hidden thing shown for the warm-up's draws: every tree, one of each ornament, the hook, the guide, a ring, an
- * arrow, glitter, every light lit */
+ * arrow, glitter, every light lit, every face part of every elf */
 void scene_warm(bool on) {
   V.warm = on;
   for (int i = 0; i < ORN_SEATS; i++) cw_node_set(V.T[i].node, "visible", cw_val_bool(on || i < V.trees));
@@ -1086,8 +1174,10 @@ void scene_warm(bool on) {
   im_set(V.dots, 0, p, q0, v3(1, 1, 1)), t3_instanced_mesh_set_color_at(V.dots, 0, (t3_color){ 1, 1, 1 }), im_done(V.dots, 1);
   im_set(V.rings, 0, p, q0, v3(1, 1, 1)), t3_instanced_mesh_set_color_at(V.rings, 0, (t3_color){ 1, 1, 1 }), im_done(V.rings, 1);
   im_set(V.arrows, 0, p, q0, v3(1, 1, 1)), im_done(V.arrows, 1);
+  im_set(V.backs, 0, p, q0, v3(1, 1, 1)), t3_instanced_mesh_set_color_at(V.backs, 0, (t3_color){ 0.012f, 0.016f, 0.035f }), im_done(V.backs, 1);
   im_set(V.glitter, 0, p, q0, v3(1, 1, 1)), t3_instanced_mesh_set_color_at(V.glitter, 0, (t3_color){ 2, 2, 2 }), im_done(V.glitter, 1);
   for (int i = 0; i < ORN_SEATS; i++) V.T[i].star_m->emissive_intensity = 2;
+  if (!env_int("ORN_WARM_FACES_OFF", 0)) elves_warm(V.trees); /* (=1: the hitch gate's control for the faces) */
 }
 
 cw_vec2 scene_screen_of(int tree, int r, int c) {

@@ -103,6 +103,9 @@ void __wrap_glLinkProgram(unsigned program) {
 }
 #endif
 
+/* all of them so far (warm.c ends a loading frame after a render that built something) */
+int builds_total(void) { return d_builds; }
+
 /* a loading screen goes up (cw_loading_begin): its frames are not play */
 void builds_loading(void) { d_loading = 1; }
 

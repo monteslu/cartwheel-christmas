@@ -19,12 +19,24 @@ void hud_init(void) {
   FT = cw_font_load("fonts/Fredoka-Bold.ttf", &(cw_font_desc){ .mode = CW_FONT_SDF, .bake_size = 64, .sdf_padding = 22 });
   if (!F.id || !FT.id) CW_FATAL("carols: a font did not load");
   cw_prompt_set_font(F);
-  cw_font_preload_range(F, 32, 126);
-  cw_font_preload_range(FT, 32, 126);
   flash_init(&fm_ring, "ring");
   flash_init(&fm_house, "house");
   a_sing = cw_action_find("sing"), a_ring = cw_action_find("ring");
   for (int p = 0; p < NP; p++) W[p].t = 99;
+}
+/* the two fonts' printable glyphs, a glyph at a time in the order one go bakes them (the same atlas), about budget_ms a
+ * call: true once all are baked */
+bool hud_glyphs_step(double budget_ms) {
+  enum { FIRST = 32, LAST = 126, PER = LAST - FIRST + 1, ALL = 2 * PER };
+  static int next;
+  uint64_t t0 = cw_profile_now_ns();
+  while (next < ALL) {
+    int c = FIRST + next % PER;
+    cw_font_preload_range(next < PER ? F : FT, c, c);
+    next++;
+    if ((double)(cw_profile_now_ns() - t0) / 1e6 >= budget_ms) break;
+  }
+  return next >= ALL;
 }
 void hud_word(int p, int kind) { if (p >= 0 && p < NP) W[p] = (word){ kind, 0 }; }
 void hud_house(int h, int stars) { (void)stars; if (h >= 0 && h < CN_HOUSES) house_pop[h] = 1; }

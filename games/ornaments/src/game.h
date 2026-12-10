@@ -10,6 +10,7 @@
 #include "cartwheel/audio.h"
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/profile.h"
 #include "cartwheel/input.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/pipeline.h"
@@ -55,6 +56,8 @@ extern orn_night g_attract;
 
 /* scene.c: the room, the trees, the ornaments, the lights, the glitter */
 void scene_init(void);
+int scene_init_parts(void);    /* scene_init in parts, in order, one a frame under the loading screen */
+void scene_init_part(int part);
 void scene_layout(int trees);           /* places the trees, the elves and the camera for this many trees */
 void scene_night(const orn_night *n);   /* a new night: every tree bare, its lights out */
 void scene_tick(const orn_night *n);    /* a fixed tick: the events of each tree's drops, played out in time */
@@ -78,6 +81,7 @@ void elves_layout(int trees, const float *tree_x);
 void elves_sync(const orn_night *n, float dt);
 void elves_cheer(int tree, int how);    /* 1 a pop, 2 a chain, 3 the tree lit, -1 a bonk */
 void elves_party(bool on);
+void elves_warm(int trees);             /* every face part shown for the warm-up's draws */
 void elves_toss(int tree);              /* the next ornament tossed up to the hook */
 cw_node elves_node(int tree);
 /* where elf i holds the next ornament (world) */
@@ -88,6 +92,8 @@ float elves_hop(int tree);
 
 /* hud.c */
 void hud_init(void);
+bool hud_glyphs_step(double budget_ms); /* the HUD's glyphs, about budget_ms a call, until true (under the loading screen) */
+bool init_step(int *done, int *total); /* the start's longer parts, one a frame under the loading screen (main.c) */
 void hud_draw(void);
 void hud_draw_page(int index, cw_vec2 canvas);
 void hud_toast(int tree, const char *text, uint32_t color);
@@ -118,6 +124,7 @@ bool warm_busy(void);
 uint64_t warm_frame(void);
 void builds_init(void);
 void builds_frame(void);
+int builds_total(void); /* the GPU builds so far (builds.c) */
 void builds_loading(void);
 
 /* test switches (cw_test_env) */

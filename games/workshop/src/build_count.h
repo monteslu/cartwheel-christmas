@@ -14,5 +14,6 @@ uint64_t warm_frame(void); /* the frame warm_finish ran in */
 void builds_init(void);
 void builds_frame(void);
 void builds_loading(void);
+int builds_total(void); /* the GPU builds so far */
 
 #endif

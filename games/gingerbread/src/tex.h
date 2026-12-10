@@ -34,5 +34,7 @@ void gt_cabinet(uint8_t **albedo, uint8_t **normal);
 void gt_frosting(uint8_t **albedo, uint8_t **normal);
 uint8_t *gt_view(void);
 uint8_t *gt_window_view(void);
+#include <stdbool.h>
+bool gt_prepare_step(void); /* the start's surfaces, one a call, made ahead (under the loading screen) until true */
 
 #endif

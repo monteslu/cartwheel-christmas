@@ -8,6 +8,7 @@
 extern const uint32_t PLAYER_COLOR[SL_MAXP];
 extern const char *const PLAYER_SHAPE[SL_MAXP];
 
+bool world_preload_step(int *done, int *total); /* the models' files read, one a call under the loading screen, until true */
 void world_init(void);                 /* once: models, materials, the sky (after the scene loads) */
 void world_build(const sl_world *w);   /* a street: the houses, trees, lamps and the air */
 void world_tick(const sl_world *w);    /* after each rules tick: events (bursts, lights) and animation */

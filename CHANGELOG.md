@@ -2,6 +2,33 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.18.2
+
+- **No game's loading screen stands still any more**: Lantern Choir, Gingerbread Builders, Twinkle Tree, Tinsel Tracks
+  and Elf Toyworks held the loading screen for one to three seconds at a time while they set up (their fonts, painted
+  textures, models and the drawing of every graphics setting, all in one frame). That work is now cut into small
+  steps, one a frame, so the bar keeps moving: on a laptop GPU the longest loading frame of each game's own work went
+  from 0.6 to 1.5 seconds down to about a tenth of a second. Starlight Sleigh's town no longer pauses its first title
+  frame (its models are read under the loading screen), and Sled Dash reads its snow textures one a frame.
+- **Tinsel Tracks and Sled Dash no longer free part of their warm-up scene inside a loading phase**, which could crash
+  Tinsel Tracks soon after loading.
+- **Twinkle Tree builds nothing on the GPU in play on WebGPU**: the elves' eye shine drawn on one elf alone was first
+  drawn in play, and the first time graphics stepped under High it built a pipeline mid-night. The loading screen now
+  draws every face part of the elves both ways, on all of them together and on one alone.
+- **Twinkle Tree's next ornament is easy to spot**: the elf holds it up as big as one on the tree, in a softly
+  breathing ring of its own colour over a dark disc.
+- **Twinkle Tree's ornaments no longer touch the one below them** in a column: each kind is drawn as big as fits its
+  branch, with a little room to spare.
+- **Tinsel Tracks has a title of its own**: the name in big cream letters with a red rim, as on its cover, over a line
+  of track the little engine chugs along, and the menus in the game's own rounded letters.
+- **Tinsel Tracks' kids are bigger**, so they are easy to see from the camera high over the board.
+- **Every Tinsel Tracks kid joins the cheer at the station**: a kid left far behind (a seat nobody is playing) now
+  dashes over to the line in front of the train, and kids cheer once they are in the line, not on the way; each
+  award waits until its kid is there.
+- **"Toot toot!" grows in and shrinks away** as the train sets off, always at full strength (it used to fade out), and
+  the train's other words wait their turn instead of drawing on top of it.
+- **The stop's name fits inside the "Pick a stop" panel.**
+
 ## 0.18.1
 
 - **Elf Toyworks' computer elves spread out**: a bench, booth or table another elf stands by or is headed for now

@@ -33,7 +33,7 @@ typedef struct game_view {
 extern game_view G;
 
 void hud_init(void);
-void hud_warmup(void);
+bool hud_warmup(double budget_ms); /* the fonts' glyphs, about budget_ms a call, until true (under the loading screen) */
 void hud_debug_fields(void);
 cw_font hud_font_ui(void);
 void hud_reset(void);

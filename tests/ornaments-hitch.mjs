@@ -11,6 +11,9 @@
 //
 //   node tests/ornaments-hitch.mjs [--gpu gl|webgpu|gl,webgpu] [--players 1,4] [--timing on] [--max-hitch 33.4]
 //   ORN_HITCH_ENV="ORN_NO_PROBE=1" node tests/ornaments-hitch.mjs ...   the game's test switches for an experiment
+//   ORN_HITCH_ENV="ORN_WARM_FACES_OFF=1" node tests/ornaments-hitch.mjs --gpu webgpu --players 4
+//       a control for the elves' faces: the warm-up draws no face part alone on one elf, and the open eyes' shine is
+//       built in play the first time a rung under High is reached (WebGPU); must fail
 //   node tests/ornaments-hitch.mjs --control
 //       the same play with the warm-up's last step left out (ORN_WARM_SKIP=1), which must build after loading and fail.
 import { copyFileSync, rmSync } from 'node:fs';

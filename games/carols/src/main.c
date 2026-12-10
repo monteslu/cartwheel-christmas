@@ -400,11 +400,7 @@ static void init(void *user) {
     if (sv) for (int i = 0; i < CN_SONGS; i++) g_best_stars[i] = sv->best[i];
   }
   a_accept = cw_action_find("ui_accept"), a_left = cw_action_find("ui_left"), a_right = cw_action_find("ui_right");
-  world_init();
-  choir_init();
-  hud_init();
-  music_init();
-  audio_init();
+  /* the street, the choir, the HUD, the music and the sounds are made under the loading screen (init_step) */
   builds_init();
   GS.ph = PH_ATTRACT;
   cw_debug_i32("cn.phase", &d_phase);
@@ -448,6 +444,29 @@ static void init(void *user) {
   cw_debug_command("results", "results: end the carol now (the art's results)", cmd_results);
   extern void music_debug(void);
   music_debug();
+}
+
+/* The parts of the start too long for one frame, one a frame under the loading screen before the warm-up's own steps
+ * (warm.c calls this until it is done): a frame that runs for long is a window that cannot be redrawn, and looks
+ * locked up. The HUD's glyphs are baked about 20 ms a call (hud_glyphs_step). The first call is the frame init ran in. */
+bool init_step(int *done, int *total) {
+  static int part, world;
+  const int PARTS = 7 + world_init_parts();
+  switch (part) {
+    case 0: break;
+    case 1:
+      world_init_part(world++);
+      if (world < world_init_parts()) return *done = part + world, *total = PARTS, false;
+      break;
+    case 2: choir_init(); break;
+    case 3: hud_init(); break;
+    case 4: if (!hud_glyphs_step(20)) return *done = part + world, *total = PARTS, false; break;
+    case 5: music_init(); break;
+    case 6: audio_init(); break;
+  }
+  part++;
+  *done = part + world, *total = PARTS;
+  return part > 6;
 }
 
 static void tick_hook(void *user, double dt) {
