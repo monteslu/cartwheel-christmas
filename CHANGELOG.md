@@ -4,6 +4,14 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
 
 ## 0.18.1
 
+- **Elf Toyworks' computer elves spread out**: a bench, booth or table another elf stands by or is headed for now
+  counts as further away, so helpers take the free bench a few steps on instead of crowding one, and an elf with
+  nothing to do steps away from the others. Four computer elves stand three in a bunch a third less often.
+- **Cosy Start's rug is no longer half empty**: two of its hammer benches moved from the wall to the lower middle of
+  the rug, below the wrap table.
+- **Elf Toyworks' launcher art shows what it says**: each screenshot is taken at its moment in the game (the night its
+  label names, the results card for "The results"), the README picture is Busy Belts, and the cover stands on Sleigh
+  Eve's blue rug.
 - **Jingle Pins draws its alley with every program it needs when Auto graphics steps down in play.** Auto's rung
   between Low and Very Low (Low with effects at Very Low) asked for 16 program states the table lacked, so a browser
   that stepped down drew the lane, walls, rails, presents and crowd with a near program (no shadows or fog) and logged

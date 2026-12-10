@@ -235,6 +235,7 @@ typedef struct cpu_mem {
   uint32_t rng;
 } cpu_mem;
 void cpu_reset(cpu_mem *m, int me, uint32_t seed);
+extern bool cpu_no_spread; /* the rules test's control: computer elves that never spread out */
 ws_input cpu_think(const sim *s, int me, int level, cpu_mem *m);
 /* the place elf `me` should go next for what it holds (or to pick up), as the planner sees it: a cell, -1 none */
 /* keep: the place is claimed for this person (the computer elves leave it to them; not when they have been idle) */

@@ -1,6 +1,7 @@
 /* workshop's rules, headless (tests/workshop-rules.mjs builds and runs it): the nights' layouts, belts that carry and
  * queue and turn round, chutes that jam and are banged loose, the paint shop that moves, a toy's whole road from the
- * chute to the sleigh, orders and stars, whole nights of computer elves at every level and team size, determinism;
+ * chute to the sleigh, orders and stars, whole nights of computer elves at every level and team size, elves that
+ * spread out instead of bunching, determinism;
  * each part with a control that must fail.
  *
  *   workshop_test
@@ -26,6 +27,7 @@ typedef struct night_stats {
   int belt_reverse;     /* a toy on a flipped belt moved toward its first cell */
   int min_gap_milli;    /* the closest two toys on one belt came (mm) */
   int award_ok;
+  int play_ticks, crowd_ticks; /* ticks of play; of them, ticks with three elves or more within 1.5 m of one (a bunch) */
   uint32_t hash;
   int per_elf_delivered[MAXP];
 } night_stats;
@@ -58,6 +60,17 @@ static night_stats play(int night, uint32_t seed, int players, const int level[M
       still_t[i] = still ? still_t[i] + 1 : 0;
       if (still_t[i] > r.longest_still) r.longest_still = still_t[i];
       px[i] = S.e[i].x, pz[i] = S.e[i].z;
+    }
+    if (S.state == ST_PLAY) {
+      r.play_ticks++;
+      bool bunch = false;
+      for (int i = 0; i < players && !bunch; i++) {
+        int near = 0;
+        for (int j = 0; j < players; j++)
+          if (j != i && hypotf(S.e[j].x - S.e[i].x, S.e[j].z - S.e[i].z) < 1.5f) near++;
+        bunch = near >= 2;
+      }
+      r.crowd_ticks += bunch;
     }
     for (int i = 0; i < players; i++) {
       int c = sim_cell_at(S.e[i].x, S.e[i].z);
@@ -199,6 +212,28 @@ int main(void) {
     night_stats c = play(2, 43, 4, NORMAL4, false, NIGHT_TICKS);
     printf("ok   determinism: night 3 twice, hash %08x both times\n", a.hash);
     CONTROL("another seed (another night)", c.hash != a.hash);
+  }
+  /* the computer elves spread out: four of them seldom stand three in a bunch (within 1.5 m of one), on every night;
+   * the control is the same nights with elves that never spread out (no cost for a crowded place, idle elves stay put) */
+  {
+    const int N4[MAXP] = { 1, 1, 1, 1 }, H4[MAXP] = { 2, 2, 2, 2 };
+    bool worse = true;
+    for (int n = 0; n < NIGHTS; n++) {
+      long ct[2] = { 0, 0 }, pt[2] = { 0, 0 };
+      for (int ctl = 0; ctl < 2; ctl++) {
+        cpu_no_spread = ctl;
+        for (uint32_t seed = 1; seed <= 8; seed++) {
+          night_stats r = play(n, seed * 31 + (uint32_t)n, 4, seed & 1 ? N4 : H4, false, NIGHT_TICKS);
+          ct[ctl] += r.crowd_ticks, pt[ctl] += r.play_ticks;
+        }
+      }
+      cpu_no_spread = false;
+      double on = 100.0 * ct[0] / pt[0], off = 100.0 * ct[1] / pt[1];
+      CHECK(on < 11.0, "night %d: four computer elves bunched %.1f%% of the night (want under 11%%)", n + 1, on);
+      printf("ok   night %d: four computer elves bunched %.1f%% of the night (%.1f%% without spreading out)\n", n + 1, on, off);
+      worse = worse && off > on;
+    }
+    CONTROL("elves that never spread out bunch more on every night", worse);
   }
   /* more elves make more toys */
   {
