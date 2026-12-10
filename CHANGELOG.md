@@ -13,6 +13,13 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
 - **Lantern Choir: the bow on each wreath is a bow** (loops up and out, tails hanging apart, sized to its wreath), not a
   big red "V" on the lamp posts.
 - **Lantern Choir's cover shows all four carolers** in front of the open door, with the sky above for the name.
+- **Gingerbread Builders' houses go up square**: the computer elves (and a player's autopilot) no longer build
+  crooked, leaning houses. Nothing square is set on a gumdrop or a candy cane, a cane lies across the middle of a floor
+  (a gumdrop may sit on it) so the next walls have room, walls are never stacked on another wall's top, and each elf
+  thinks ahead about a piece that would land crooked or knock another crooked.
+- **Gingerbread Builders' judges stand beside the house**: their cards never cover it, and each card shows its picture
+  and empty stars the moment it comes up, the first star filling straight away (no blank cards).
+- **Gingerbread Builders' kitchen is warmer**: a warmer lamp and fill light, deeper shadows and brighter counter lamps.
 
 ## 0.18.2
 
@@ -40,13 +47,6 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
 - **"Toot toot!" grows in and shrinks away** as the train sets off, always at full strength (it used to fade out), and
   the train's other words wait their turn instead of drawing on top of it.
 - **The stop's name fits inside the "Pick a stop" panel.**
-- **Gingerbread Builders' houses go up square**: the computer elves (and a player's autopilot) no longer build
-  crooked, leaning houses. Nothing square is set on a gumdrop or a candy cane, a cane lies across the middle of a floor
-  (a gumdrop may sit on it) so the next walls have room, walls are never stacked on another wall's top, and each elf
-  thinks ahead about a piece that would land crooked or knock another crooked.
-- **Gingerbread Builders' judges stand beside the house**: their cards never cover it, and each card shows its picture
-  and empty stars the moment it comes up, the first star filling straight away (no blank cards).
-- **Gingerbread Builders' kitchen is warmer**: a warmer lamp and fill light, deeper shadows and brighter counter lamps.
 
 ## 0.18.1
 
