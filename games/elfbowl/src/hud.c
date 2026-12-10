@@ -515,14 +515,15 @@ static void hurry_line(void) {
     }
     return;
   }
-  if (cw_prompt_device_of(who) == CW_PROMPT_TOUCH) return;
+  if (cw_prompt_device_of(who) == CW_PROMPT_TOUCH || !cw_shell_prompts_shown()) return;
   const char *line = "{throw}: faster";
   cw_vec2 sz = cw_prompt_text_size(font, line, who, 36);
   cw_r2d_round_rect(cw_rect_make(960 - (sz.x + 70) * 0.5f, y - 10, sz.x + 70, 62), 18, 6, rgba(0.03f, 0.05f, 0.09f, 0.75f));
   prompt(line, who, cw_v2(960, y), 36, QUIET, CW_ALIGN_CENTER);
 }
 
-/* the bowler's line at the foot of the screen: what to press now (aiming, holding the meter, steering the roll) */
+/* the bowler's line at the foot of the screen: what to press now (aiming, holding the meter, steering the roll). With
+ * Settings, Show controls off only "let go to roll" stays, which a held meter waits for */
 static void help_line(void) {
   int up = G.match.up;
   const seat_info *st = &G.seat[up];
@@ -538,7 +539,7 @@ static void help_line(void) {
   } else if (G.state == ST_ROLL && !G.sim.crossed && !G.sim.in_gutter && !G.sim.hit_rack && s->nudge_used < BW_NUDGE_BUDGET) {
     line = touch ? "Hold a side: steer the spin" : "{aim_left|aim_right}: steer the spin";
   }
-  if (!line) return;
+  if (!line || (!cw_shell_prompts_shown() && !(G.state == ST_AIM && s->charging))) return;
   const float y = 1004;
   bool glyphs = strchr(line, '{') != NULL;
   cw_vec2 sz = glyphs ? cw_prompt_text_size(font, line, up, 40) : cw_v2(cw_font_measure(font, line, &(cw_text_style){ .size = 40 }).width, 40);

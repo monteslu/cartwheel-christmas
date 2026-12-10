@@ -74,7 +74,10 @@ bool warm_step(void *user) {
   return stage >= STEPS;
 }
 
-/* ── the drawables, for the shadow maps ── */
+/* ── the drawables, for the shadow maps ──
+ * A render may replace an object the engine owns under a node (a MultiMesh, a glTF model): each listed object is
+ * retained while it is listed, so a replaced one is never freed under the list, and the list is made again before the
+ * renders that hide and show its objects, so they act on the ones in the tree. */
 typedef struct { t3_object *o; bool visible, culled; uint64_t key; bool first; } item;
 static item *items;
 static int n_items, cap_items;
@@ -100,11 +103,28 @@ static void collect(t3_object *o, void *ctx) {
     items = realloc(items, sizeof *items * (size_t)cap_items);
     if (!items) CW_FATAL("train: out of memory in the warm-up");
   }
+  t3_retain(o);
   items[n_items++] = (item){ o, o->visible, o->frustum_culled, key_of(o), false };
 }
 static int by_key(const void *a, const void *b) {
   const item *x = a, *y = b;
   return x->key < y->key ? -1 : x->key > y->key;
+}
+/* every drawable as it is now, all shown and none culled; list_drop puts each back as it was and lets it go */
+static void list_make(void) {
+  t3_object_traverse(cw_node3d_object(world_level()), collect, NULL);
+  qsort(items, (size_t)n_items, sizeof *items, by_key);
+  for (int i = 0; i < n_items; i++) {
+    items[i].first = !i || items[i].key != items[i - 1].key;
+    items[i].o->visible = true, items[i].o->frustum_culled = false;
+  }
+}
+static void list_drop(void) {
+  for (int i = 0; i < n_items; i++) {
+    items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
+    t3_release(items[i].o);
+  }
+  n_items = 0;
 }
 static void draw(int w, int h) {
   cw_tree *t = cw_scene_app_tree();
@@ -155,11 +175,7 @@ static struct {
 static void finish_begin(void) {
   cw_drawable_size(&F.w, &F.h);
   F.w = F.w / 16 > 64 ? F.w / 16 : 64, F.h = F.h / 16 > 36 ? F.h / 16 : 36;
-  n_items = 0;
-  t3_object_traverse(cw_node3d_object(world_level()), collect, NULL);
-  qsort(items, (size_t)n_items, sizeof *items, by_key);
-  for (int i = 0; i < n_items; i++) items[i].first = !i || items[i].key != items[i - 1].key;
-  for (int i = 0; i < n_items; i++) items[i].o->visible = true, items[i].o->frustum_culled = false;
+  list_make();
   F.cam = view_camera();
   F.cam_p = cw_node3d_global_position(F.cam);
   F.saved = cw_quality_saved();
@@ -182,6 +198,7 @@ static bool finish_next(void) {
   }
   if (RUNG[F.rung].shadows) {
     if (!F.casters) {
+      list_drop(), list_make(); /* (the renders since the last list may have replaced some) */
       for (int i = 0; i < n_items; i++) items[i].o->visible = false;
       F.casters = true;
     }
@@ -212,9 +229,9 @@ static void finish_end(void) {
    * steps. cw_quality_auto(true) here would change nothing: the rungs above keep Auto on, so it would stay on the
    * last one drawn (Very Low) */
   else cw_quality_set(F.q0, false);
-  for (int i = 0; i < n_items; i++) items[i].o->visible = items[i].visible, items[i].o->frustum_culled = items[i].culled;
+  list_drop();
   free(items);
-  items = NULL, n_items = cap_items = 0;
+  items = NULL, cap_items = 0;
   busy = false;
   track_warm(false);
   fx_warm(false);

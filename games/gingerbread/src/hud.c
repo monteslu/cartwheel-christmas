@@ -323,10 +323,11 @@ static void play_hud(const sim_game *g, float size) {
     toasts(g, s, size, fy + size * 0.2f);
     TO[s].t++;
     if (!st->human) continue;
-    /* the buttons: all of them early in the first round, then only what matters now */
+    /* the buttons: all of them early in the first round (unless Settings, Show controls is off), then only what
+     * matters now */
     float py = cv.y - size * 1.4f;
     if (fabsf(p.x - cv.x * 0.5f) < size * 7.5f) py -= size * 2.3f; /* (clear of the clock) */
-    if (GS.round == 0 && g->time < 14)
+    if (GS.round == 0 && g->time < 14 && cw_shell_prompts_shown())
       prompt_pill(g->players > 2 ? "{move_left|move_right} {turn_right} {drop}" : "{move_left|move_right} move  {turn_right} turn  {drop} drop", s, p.x, py, size * 0.8f, 1);
     else if (st->icing > 0 && g->b[st->board].height > 1.4f)
       prompt_pill(g->players > 2 ? "{ice} ice" : "{ice} ice it!", s, p.x, py, size * 0.8f, 1);

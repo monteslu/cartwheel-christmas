@@ -296,8 +296,9 @@ static void play_hud(float size) {
     if (k > 0.02f) textf(FT, "Toot toot!", cv.x * 0.275f, top + bh * 0.5f - sz * 0.62f, sz, cw_rgba(1, 0.92f, 0.55f, 1), CW_ALIGN_CENTER);
   } else flash_feed(&fm_count, 0);
   draw_toasts(size, top + bh * 0.5f, toot_on);
-  /* the buttons along the bottom */
-  prompt_pill("{build} build   {shape} turn   {take} take back   {whistle} toot   {to_end} to the end", -1, cv.x * 0.5f, cv.y - size * 1.9f, size * 1.05f, 1);
+  /* the buttons along the bottom (Settings, Show controls) */
+  if (cw_shell_prompts_shown())
+    prompt_pill("{build} build   {shape} turn   {take} take back   {whistle} toot   {to_end} to the end", -1, cv.x * 0.5f, cv.y - size * 1.9f, size * 1.05f, 1);
 }
 
 /* the map of the stops: six postcards along a line of track, each the stop as it looks, the stars won under it; the

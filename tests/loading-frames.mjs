@@ -132,16 +132,18 @@ let failed = 0;
 const all = [];
 for (const game of games) for (const gpu of gpus) {
   let frames;
-  // A trap while the profiler is tracing gets one more run: the profiler keeps the GPU timers' pass names by pointer
-  // and reads them frames later, after a graphics rung's passes are freed (seen with Tinsel Tracks on WebGPU, whose
-  // warm-up steps through the rungs over several frames: an engine profiler bug, no trap with the profiler off in 15
-  // runs). A second trap leaves that leg unchecked (printed, and a failure with --strict).
+  // A trap in the cart gets one more run: Tinsel Tracks on WebGPU has trapped (memory access out of bounds) in its
+  // warm-up now and then, always while this check traced it, and it has not been reproduced since. The cause is not
+  // known. It is not the profiler's pass names (they are kept for good). What was fixed since: a Water3D freed its mesh
+  // inside a render (cartwheel-engine 0.126.6), and the warm-up kept a list of raw object pointers over many renders
+  // (games/train/src/warm.c now retains them and makes the list again).
+  // A second trap leaves that leg unchecked (printed, and a failure with --strict).
   let tries = 0;
   for (;;) {
     try { frames = framesOf(await trace(game, gpu)); break; } catch (e) {
       frames = null;
-      if (/wasm trap/.test(e.message) && !tries++) { console.log(`     ${game} ${gpu}: a trap under the profiler, run again (${e.message.slice(0, 120)})`); continue; }
-      if (/wasm trap/.test(e.message) && !argv.includes('--strict')) { console.log(`SKIP ${game} ${gpu}: trapped twice under the profiler (the engine's GPU timer pass names), unchecked`); break; }
+      if (/wasm trap/.test(e.message) && !tries++) { console.log(`     ${game} ${gpu}: the cart trapped, run again (${e.message.slice(0, 120)})`); continue; }
+      if (/wasm trap/.test(e.message) && !argv.includes('--strict')) { console.log(`SKIP ${game} ${gpu}: the cart trapped twice, unchecked`); break; }
       failed++;
       console.log(`FAIL ${game} ${gpu}: ${e.message}`);
       break;

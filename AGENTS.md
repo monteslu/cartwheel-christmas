@@ -48,6 +48,7 @@ the host; playable solo (computer players fill empty seats).
 | `node tests/gate.mjs --gates-file <game>-gates.json [gate ...]` | a game's gates (the engine's gate runner) |
 | `node tests/cart-smoke.mjs [game ...]` | a short headless run of each game's cart (what CI runs); a game still on its loading screen runs again with four times the frames |
 | `node tests/loading-frames.mjs [game ...]` | no loading frame of any game holds more than 250 ms of the game's own work (the steps aim at tens of ms) (romdev, the engine's profiler), with a control |
+| `node tests/show-controls.mjs [game ...]` | Settings, Show controls: Off hides a game's controls reminder and nothing else, the choice saved (romdev), with a control |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version, with a control |
 | `node tests/cart-art.mjs` | every release cart carries its launcher art |
 | `node tests/no-game-keys.mjs` | no game binds or names a key |
@@ -122,6 +123,9 @@ cart. So games read the controller only:
 - Every pad has four face buttons, a d-pad, two shoulders, Start and Back.
   Sticks and analog triggers are not always there: anything a game needs must
   also have a binding on a button or the d-pad.
+- A line of controls shown during play (move, turn, drop) is drawn only while `cw_shell_prompts_shown()` says so, and
+  the game sets `cw_shell_desc.prompts_setting` (Settings, Show controls). A prompt that asks for something now (over a
+  bench, on a note, "let go to roll") stays whatever it says; a game with only such prompts has no row.
 
 `check-prompts.mjs` fails on the usual slips in string literals ("A: jump",
 "(B)", "press X", "LB / RB", "RT: gas"). It cannot see letters drawn in art or in

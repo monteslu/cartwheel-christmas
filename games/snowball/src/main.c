@@ -413,6 +413,7 @@ static void init(void *u) {
                       .sound = shell_sound, .screen_changed = shell_screen, .draw_background = draw_background,
                       .cpu_seats = true, .title_items = { "How to play", "Credits" }, .draw_page = title_page,
                       .menu_update = menu_update, .settings_items = SETTINGS, .settings_item_count = 1,
+                      .prompts_setting = true, /* the throw and slide prompts under a newcomer */
                       .accent = cw_hex(0xffd23fff), .selection = CW_SHELL_SELECT_INVERSE, .selection_text = cw_hex(0x0b2a5bff) };
   for (int i = 0; i < MAXP; i++) d.seat_names[i] = SEAT_NAME[i], d.seat_colors[i] = cw_hex(SEAT_HEX[i]);
   hud_init();

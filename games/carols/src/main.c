@@ -388,6 +388,7 @@ static void init(void *user) {
     .draw_page = draw_page,
     .settings_items = SETTINGS,
     .settings_item_count = 4,
+    .prompts_setting = true, /* the first house's "sing on the stars" */
     .accent = { 1.0f, 0.82f, 0.36f, 1 },
   };
   d.title_items[0] = titles[0], d.title_items[1] = titles[1];

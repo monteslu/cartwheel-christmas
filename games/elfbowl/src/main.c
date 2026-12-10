@@ -824,6 +824,7 @@ static void init(void *u) {
                       .game_save_size = sizeof(save_data), .game_save_version = 1, .start = start, .quit = shell_quit, .sound = shell_sound,
                       .pause_items = { PAUSE_ITEMS[0], PAUSE_ITEMS[1] }, .pause_item = pause_item,
                       .title_items = { TITLE_ITEMS[0], TITLE_ITEMS[1] }, .draw_page = draw_page, .menu_update = menu_update,
+                      .prompts_setting = true, /* the help line at the foot of the screen */
                       .font = G.font, .accent = (cw_color){ 0.98f, 0.80f, 0.30f, 1 } };
   for (int s = 0; s < 4; s++) d.seat_names[s] = seat_name(s), d.seat_colors[s] = seat_color(s);
   /* graphics start on Auto (at the host's preferred preset's rung, else High's); a saved choice wins */

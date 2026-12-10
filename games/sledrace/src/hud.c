@@ -248,10 +248,10 @@ static void race_hud(int i, float size) {
       prompt_pill(small ? "on GO: {tuck} push!" : "on GO press {tuck} to push off!", i, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.52f, S * 1.25f, 1);
   }
   /* in the air: the tricks */
-  if (r->air && r->air_peak > 0.5f && !r->finished)
+  if (r->air && r->air_peak > 0.5f && !r->finished && cw_shell_prompts_shown())
     prompt_pill(small ? "{spin} spin {flip} flip" : "{spin} spin   {flip} flip   {grab} grab", i, rc.x + rc.w * 0.5f, rc.y + rc.h * 0.8f, S * 1.3f, 1);
   /* the controls for the first seconds */
-  if (R->state == RACE_GO && R->time > 1.0f && R->time < 9.0f && !r->air)
+  if (R->state == RACE_GO && R->time > 1.0f && R->time < 9.0f && !r->air && cw_shell_prompts_shown())
     prompt_pill(small ? "{steer_left|steer_right} steer  {tuck} faster" : "{steer_left|steer_right} steer      {tuck} hold to go faster", i, rc.x + rc.w * 0.5f, rc.y + rc.h - S * 2.4f, S * 1.25f,
                 smooth01((R->time - 1.0f) * 2) * (1 - smooth01((R->time - 8.0f) * 1.5f)));
   /* the words of the ride sit in a band just under the top bar, above the hill ahead, so they never cover where the
@@ -271,14 +271,15 @@ static void race_hud(int i, float size) {
       const char *hint = "in the air: {spin}";
       cw_text_style js = { .size = S * 2.0f };
       float jw = cw_font_measure(FT, "Jump!", &js).width, ph = S * 1.2f;
+      bool hinted = cw_shell_prompts_shown(); /* (Settings, Show controls off: the ramp and the word alone) */
       cw_vec2 pz = cw_prompt_text_size(F, hint, i, ph);
-      float gap = S * 0.9f, iw = S * 1.9f, row = iw + jw + gap + pz.x + ph * 1.2f, x0 = cx - row * 0.5f;
+      float gap = S * 0.9f, iw = S * 1.9f, row = iw + jw + (hinted ? gap + pz.x + ph * 1.2f : 0), x0 = cx - row * 0.5f;
       float y = band + S0 * 1.3f * (1 - q); /* the row's top, kept centred on its line as it grows */
       cw_vec2 tri[3] = { cw_v2(x0, y + S * 2.0f), cw_v2(x0 + S * 1.6f, y + S * 2.0f), cw_v2(x0 + S * 1.6f, y + S * 1.1f) };
       cw_r2d_polyline(tri, 3, S * 0.3f, true, cw_rgba(0.05f, 0.09f, 0.26f, 0.8f * a));
       cw_r2d_polyline(tri, 3, S * 0.16f, true, cw_rgba(0.5f, 0.8f, 1, a));
       textf(FT, "Jump!", x0 + iw, y, S * 2.0f, cw_rgba(1, 0.86f, 0.3f, a), CW_ALIGN_LEFT);
-      prompt_pill(hint, i, x0 + iw + jw + gap + ph * 0.6f + pz.x * 0.5f, y + S * 1.25f - pz.y * 0.5f, ph, a);
+      if (hinted) prompt_pill(hint, i, x0 + iw + jw + gap + ph * 0.6f + pz.x * 0.5f, y + S * 1.25f - pz.y * 0.5f, ph, a);
       S = S0;
       sign = true;
       break;

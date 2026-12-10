@@ -649,10 +649,10 @@ static void hud_play(cw_vec2 cv, float size) {
     if (ok1 && ok2) px = fmaxf(px, fabsf(a.y - b.y) * 1080.0f / cv.y);
   }
   if (px > 0) G.fx_present_px = px;
-  /* the controls, while a person has not dropped yet or for the first seconds */
+  /* the controls, while a person has not dropped yet or for the first seconds (Settings, Show controls off: hidden) */
   bool any_person = false;
   for (int p = 0; p < W.players; p++) any_person |= !G.cpu[p];
-  G.cue_prompt = any_person && !W.done && (W.ticks < 60 * 8 || G.human_drops < 3);
+  G.cue_prompt = any_person && !W.done && (W.ticks < 60 * 8 || G.human_drops < 3) && cw_shell_prompts_shown();
   if (G.cue_prompt)
     prompt_line("{fly_left|fly_right|fly_up|fly_down} fly      {drop} drop a present", cw_v2(cv.x * 0.5f, cv.y - size * 2.2f), size * 1.05f);
   /* the street's name as it begins */
@@ -1002,6 +1002,7 @@ static void init(void *user) {
     .title_items = { "How to play", "Credits" },
     .draw_page = draw_page,
     .menu_update = menu_update,
+    .prompts_setting = true, /* the fly and drop line */
     .accent = { 1, 0.82f, 0.3f, 1 },
   };
   for (int p = 0; p < SL_MAXP; p++) d.seat_names[p] = SEAT_NAMES[p], d.seat_colors[p] = col_hex(PLAYER_COLOR[p], 1);

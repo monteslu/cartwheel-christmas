@@ -490,6 +490,7 @@ static void init(void *user) {
     .draw_page = draw_page,
     .settings_items = SETTINGS,
     .settings_item_count = 1,
+    .prompts_setting = true, /* the buttons along the bottom */
     .accent = { 1.0f, 0.82f, 0.3f, 1 },
   };
   d.title_items[0] = titles[0], d.title_items[1] = titles[1];

@@ -181,10 +181,11 @@ static void night_hud(float size) {
   float tk = 0;
   for (int i = 0; i < GS.trees; i++) tk = fmaxf(tk, toast_draw(i, size)), TO[i].t++;
   flash_feed(&fm_toast, tk); /* (once a frame: the biggest word on screen) */
-  /* the prompts under each person's tree: at the start of the first night, and for anyone who has not dropped for a while */
+  /* the prompts under each person's tree: at the start of the first night, and for anyone who has not dropped for a while
+   * (none with Settings, Show controls off) */
   for (int i = 0; i < GS.players; i++) {
     const orn_tree *t = &N->t[i];
-    if (t->done || N->state != NIGHT_PLAY) continue;
+    if (t->done || N->state != NIGHT_PLAY || !cw_shell_prompts_shown()) continue;
     float show = (GS.night == 0 && N->tick < 25 * 60) ? 1.0f : sm(((float)t->since_drop - 360.0f) / 30.0f);
     float colw = cv.x / (float)GS.trees, cx = colw * ((float)i + 0.5f), ps = GS.trees > 2 ? size * 0.78f : size * 0.95f;
     prompt_pill(GS.trees > 2 ? "{move_left|move_right} move  {drop} drop\n{swap} swap" : "{move_left|move_right} move   {drop} drop   {swap} swap", i, cx, cv.y - ps * (GS.trees > 2 ? 2.75f : 1.5f), ps, show);

@@ -530,8 +530,9 @@ static void markers(cw_vec2 cs) {
         H.cue_target[i * 2] = (int32_t)t.x, H.cue_target[i * 2 + 1] = (int32_t)t.y;
       }
     }
-    /* newcomer cues: the throw prompt under a person's tag until they have thrown a few times, the slide once later */
-    if (G.cpu[i] < 0 && s->state == ST_PLAY && !no_cues()) {
+    /* newcomer cues: the throw prompt under a person's tag until they have thrown a few times, the slide once later
+     * (Settings, Show controls off: neither) */
+    if (G.cpu[i] < 0 && s->state == ST_PLAY && !no_cues() && cw_shell_prompts_shown()) {
       bool show_throw = H.throws[i] < 3 && (p->ammo > 0);
       bool show_slide = !show_throw && H.slides[i] == 0 && s->state_ticks > 20 * TICK_HZ && s->state_ticks < 40 * TICK_HZ;
       if (show_throw || show_slide) {

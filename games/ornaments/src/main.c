@@ -117,10 +117,9 @@ static void attract_tick(void) {
 
 static void menu_update(cw_shell_screen screen, void *user) {
   (void)user;
-  if (screen == CW_SHELL_TITLE || screen == CW_SHELL_JOIN || screen == CW_SHELL_PAGE || screen == CW_SHELL_SETTINGS) {
-    if (GS.ph != PH_ATTRACT) GS.ph = PH_ATTRACT, attract_begin(), audio_music(MUS_TITLE);
-    attract_tick();
-  }
+  /* (the title alone begins the picture behind the menus: Settings opened from the pause menu keeps the night) */
+  if (screen == CW_SHELL_TITLE && GS.ph != PH_ATTRACT) GS.ph = PH_ATTRACT, attract_begin(), audio_music(MUS_TITLE);
+  if (GS.ph == PH_ATTRACT) attract_tick();
 #ifdef ORNAMENTS_AUTOPILOT
   static int title_ticks;
   if (screen == CW_SHELL_TITLE && !auto_started && ++title_ticks > 3) { /* the test switches arrive with frame 2 */
@@ -374,6 +373,7 @@ static void init(void *user) {
     .draw_page = draw_page,
     .settings_items = SETTINGS,
     .settings_item_count = 3,
+    .prompts_setting = true, /* the buttons under each tree */
     .accent = { 1.0f, 0.8f, 0.3f, 1 },
   };
   d.title_items[0] = titles[0], d.title_items[1] = titles[1];

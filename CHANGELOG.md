@@ -2,6 +2,18 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.20.0
+
+- **Show controls** in Settings (On or Off, On by default, kept for next time): Off hides the reminder of the buttons
+  during play in Snowpal Scramble, Jingle Pins, Sled Dash, Starlight Sleigh, Tinsel Tracks, Lantern Choir, Gingerbread
+  Builders and Twinkle Tree. Prompts that ask for something now stay (the drop button over a chimney, the button on a
+  note, "let go to roll"). Elf Toyworks has only such prompts, so it has no such row.
+- **Twinkle Tree: opening Settings from the pause menu no longer ends the night**: the game went back to the title's
+  trees behind the menu, and play went on with no tags, prompts or score.
+- **Tinsel Tracks' loading is safer**: its warm-up kept a list of the scene's objects over many renders, and a render
+  may replace some of them; it now holds on to the ones it lists and lists them again as it goes.
+- **Built with cartwheel-engine 0.127.0** (from 0.126.5).
+
 ## 0.19.0
 
 - **Built with cartwheel-engine 0.126.5** (from 0.123.0).

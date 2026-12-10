@@ -318,12 +318,12 @@ static void draw_sing(cw_vec2 cv) {
       cw_r2d_circle(c, S * (lit ? 0.4f : 0.28f), 20, lit ? cw_rgba(1, 0.85f, 0.4f, ad) : cw_rgba(0.6f, 0.65f, 0.85f, 0.8f * ad));
     }
   }
-  /* what to press, for a person, all through the first house: at the foot of the screen between the carolers, under
+  /* what to press, for a person, all through the first house (unless Settings, Show controls is off): at the foot of the screen between the carolers, under
    * no lane */
   if (!GS.attract && ms < (float)g->song->house[0][1]) {
     bool any_person = false;
     for (int p = 0; p < NP; p++) any_person = any_person || !g->s[p].cpu;
-    if (any_person) prompt_pill("{sing} sing on the stars!", -1, cv.x * 0.5f, cv.y - S * 2.1f, S * 1.05f, 1);
+    if (any_person && cw_shell_prompts_shown()) prompt_pill("{sing} sing on the stars!", -1, cv.x * 0.5f, cv.y - S * 2.1f, S * 1.05f, 1);
   }
   /* between houses: the next house's number of stars to light shows in the bar; a note over the walk */
   if (walking && !GS.attract) {
