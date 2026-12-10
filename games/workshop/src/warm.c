@@ -6,7 +6,7 @@
  * every toy kind in every look, the presents, the elves with hammers, the cues) and every particle system emitting;
  * then each rung of the graphics settings (the five presets and the steps Auto takes between them) set at one step
  * and drawn at the next (settings and scopes are read at a frame's start), with each kind of shadow caster drawn alone
- * from beside it. The first frame after (warm_finish) hides what was shown. A deterministic run (a test) renders none
+ * from beside it, a rung's renders over as many frames as they take at about 25 ms a frame. The first frame after (warm_finish) hides what was shown. A deterministic run (a test) renders none
  * of it. WS_WARM_SKIP=1 leaves the rungs out (the control of tests/workshop-hitch.mjs). */
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +20,7 @@
 #include "cartwheel/scene.h"
 #include "cartwheel/scene_file.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/profile.h"
 #include "world.h"
 
 static int stage;
@@ -97,13 +98,23 @@ static void rung_apply(int r) {
   cw_quality_set(RUNG[r].q, false);
   WS.scoped = RUNG[r].caps && cw_quality_scope_push("warm", RUNG[r].cap);
 }
-/* the scene at the rung set last frame, small, then each kind of shadow caster alone from beside it */
-static void rung_draw(void) {
-  if (cw_node_valid(WS.sun)) cw_node_set(WS.sun, "shadow_size", cw_val_int(256));
-  draw(WS.w, WS.h);
-  for (int i = 0; i < n_items; i++) items[i].o->visible = false;
-  for (int i = 0; i < n_items; i++) {
+/* the scene at the rung set last frame, small, then each kind of shadow caster alone from beside it: as many renders a
+ * call as fit in about 25 ms (one that builds a program or a pipeline ends the call), where a rung's hundred renders
+ * in one frame held the window still for up to two seconds. True once the rung's last is drawn. */
+static int rung_item = -1; /* -1: the scene's render is next */
+static bool rung_draw(void) {
+  uint64_t t0 = cw_profile_now_ns();
+  int built = builds_total();
+  if (rung_item < 0) {
+    if (cw_node_valid(WS.sun)) cw_node_set(WS.sun, "shadow_size", cw_val_int(256));
+    draw(WS.w, WS.h);
+    for (int i = 0; i < n_items; i++) items[i].o->visible = false;
+    rung_item = 0;
+  }
+  for (; rung_item < n_items; rung_item++) {
+    int i = rung_item;
     if (!items[i].first || !items[i].o->cast_shadow) continue;
+    if ((double)(cw_profile_now_ns() - t0) / 1e6 >= 25 || builds_total() != built) return false;
     float rad;
     t3_vec3 c = centre_of(items[i].o, &rad);
     float d = rad * 1.6f + 2.0f;
@@ -113,10 +124,12 @@ static void rung_draw(void) {
     draw(WS.w, WS.h);
     items[i].o->visible = false;
   }
+  rung_item = -1;
   for (int i = 0; i < n_items; i++) items[i].o->visible = true;
   cw_node3d_set_position(WS.cam, WS.cam_p);
   cw_node3d_set_quaternion(WS.cam, WS.cam_q);
   if (WS.scoped) cw_quality_scope_pop(), WS.scoped = false;
+  return true;
 }
 
 /* The warm-up, a step a frame under the loading screen: everything shown (step 1), the particle systems emitting for
@@ -144,7 +157,7 @@ bool warm_step(void *user) {
     rung_apply(0);
   } else if (full && stage > BEGIN && stage <= BEGIN + NRUNG) {
     int r = stage - BEGIN - 1;
-    rung_draw();
+    if (!rung_draw()) return false; /* (the same step again next frame: the bar stays) */
     if (r + 1 < NRUNG) rung_apply(r + 1);
     else {
       if (WS.saved) cw_quality_restore(WS.saved);

@@ -93,4 +93,7 @@ uint8_t *ws_tex_belt(void);
 uint8_t *ws_tex_paper(void);
 uint8_t *ws_tex_rug(int w, int h, const float field[3], const float border[3]);
 
+/* the room's slowest textures made ahead, about budget_ms a call under the loading screen, until true (tex.c) */
+bool bw_tex_prebake_step(double budget_ms);
+
 #endif

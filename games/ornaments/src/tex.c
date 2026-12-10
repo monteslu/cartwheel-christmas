@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cartwheel/core.h"
+#include "cartwheel/profile.h"
+
 
 
 /* the pin's profile (a real pin, 15 in tall and 4.766 in across the belly, divided through) */
@@ -154,12 +157,11 @@ uint8_t *bw_tex_candy(void) {
   return px;
 }
 
-uint8_t *bw_tex_floor(void) {
+static void floor_rows(uint8_t *px, int r0, int r1) {
   /* the workshop's floor: wide oak planks, staggered ends, a warm honey finish; tiles in both directions */
   const int N = BW_FLOOR_TEX;
-  uint8_t *px = malloc((size_t)N * N * 4);
   const int PLANKS = 8;
-  for (int y = 0; y < N; y++)
+  for (int y = r0; y < r1; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N * PLANKS;
       int plank = (int)u;
@@ -176,7 +178,6 @@ uint8_t *bw_tex_floor(void) {
       r *= 0.45f + 0.55f * k, g *= 0.45f + 0.55f * k, b *= 0.45f + 0.55f * k;
       put(&px[((size_t)y * N + x) * 4], r, g, b);
     }
-  return px;
 }
 
 uint8_t *bw_tex_rug(void) {
@@ -236,12 +237,11 @@ uint8_t *bw_tex_night(void) {
   return px;
 }
 
-uint8_t *bw_tex_wall(void) {
+static void wall_rows(uint8_t *px, int r0, int r1) {
   /* one bay of the workshop's wall (u along it, v up it, 0 at the floor): panelled wainscot, a cap rail, green striped
    * wallpaper with little gold stars, a crown moulding */
   const int N = BW_WALL_TEX;
-  uint8_t *px = malloc((size_t)N * N * 4);
-  for (int y = 0; y < N; y++)
+  for (int y = r0; y < r1; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = 1 - (float)y / N; /* row 0 is the top */
       float r, g, b;
@@ -277,14 +277,12 @@ uint8_t *bw_tex_wall(void) {
       }
       put(&px[((size_t)y * N + x) * 4], r, g, b);
     }
-  return px;
 }
 
-uint8_t *bw_tex_window(void) {
+static void window_rows(uint8_t *px, int r0, int r1) {
   /* a window's view: a snowy night, a pine on a hill, falling snow; the glazing bars drawn in */
   const int W = BW_WINDOW_TEX_W, H = BW_WINDOW_TEX_H;
-  uint8_t *px = malloc((size_t)W * H * 4);
-  for (int y = 0; y < H; y++)
+  for (int y = r0; y < r1; y++)
     for (int x = 0; x < W; x++) {
       float u = (float)x / W, v = 1 - (float)y / H;
       float r = lerp(0.10f, 0.03f, v), g = lerp(0.18f, 0.06f, v), b = lerp(0.42f, 0.22f, v);
@@ -306,7 +304,6 @@ uint8_t *bw_tex_window(void) {
       if (fabsf(u - 0.5f) < 0.018f || fabsf(v - 0.55f) < 0.014f) r = 0.9f, g = 0.88f, b = 0.82f;
       put(&px[((size_t)y * W + x) * 4], r, g, b);
     }
-  return px;
 }
 
 uint8_t *bw_tex_curtain(void) {
@@ -397,3 +394,49 @@ uint8_t *bw_tex_view(void) {
     }
   return px;
 }
+
+/* ── made ahead ────────────────────────────────────────────────────────────────────────────────────────────────────
+ * The room's slowest textures are made under the loading screen before the room is built (bw_tex_prebake_step, a row
+ * at a time, about budget_ms a call), and kept until their bw_tex_ call takes them (elfbowl's src/tex.c). Each is a
+ * function of nothing but the pixel's place, so made ahead or made then, in one go or in rows, it is the same to the
+ * bit. A texture asked for before it is made is made whole, as before. */
+enum { PB_WALL, PB_FLOOR, PB_WINDOW, PB_COUNT };
+static const struct { void (*rows)(uint8_t *px, int r0, int r1); int w, h; } PB_DEF[PB_COUNT] = {
+  { wall_rows, BW_WALL_TEX, BW_WALL_TEX }, { floor_rows, BW_FLOOR_TEX, BW_FLOOR_TEX }, { window_rows, BW_WINDOW_TEX_W, BW_WINDOW_TEX_H },
+};
+static struct { uint8_t *px; int rows; bool taken; } PB[PB_COUNT];
+
+static uint8_t *pixels(int w, int h) {
+  uint8_t *px = malloc((size_t)w * h * 4);
+  if (!px) CW_FATAL("ornaments: out of memory making a texture");
+  return px;
+}
+/* texture k: the one made ahead (once), or made now */
+static uint8_t *pb_get(int k) {
+  if (!PB[k].taken && PB[k].px && PB[k].rows == PB_DEF[k].h) {
+    uint8_t *px = PB[k].px;
+    PB[k].px = NULL, PB[k].taken = true;
+    return px;
+  }
+  uint8_t *px = pixels(PB_DEF[k].w, PB_DEF[k].h);
+  PB_DEF[k].rows(px, 0, PB_DEF[k].h);
+  return px;
+}
+
+bool bw_tex_prebake_step(double budget_ms) {
+  uint64_t t0 = cw_profile_now_ns();
+  for (int k = 0; k < PB_COUNT; k++) {
+    if (PB[k].taken) continue;
+    if (!PB[k].px) PB[k].px = pixels(PB_DEF[k].w, PB_DEF[k].h);
+    while (PB[k].rows < PB_DEF[k].h) {
+      PB_DEF[k].rows(PB[k].px, PB[k].rows, PB[k].rows + 1);
+      PB[k].rows++;
+      if ((double)(cw_profile_now_ns() - t0) / 1e6 >= budget_ms) return false;
+    }
+  }
+  return true;
+}
+
+uint8_t *bw_tex_wall(void) { return pb_get(PB_WALL); }
+uint8_t *bw_tex_floor(void) { return pb_get(PB_FLOOR); }
+uint8_t *bw_tex_window(void) { return pb_get(PB_WINDOW); }

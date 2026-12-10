@@ -17,6 +17,7 @@
  * stops, default forever), ORN_STROBE (the flash gate's control), ORN_LIFT (the grounding gate's control),
  * ORN_NO_HUD (the art script's clean frames), ORN_CONTRAST_AUDIT (the contrast gate). */
 #include "game.h"
+#include "tex.h"
 
 game_state GS;
 orn_night g_attract;
@@ -380,11 +381,8 @@ static void init(void *user) {
   cw_shell_init(&d);
   /* Auto picks the graphics from the start (a player's saved choice wins): no rung forced here */
   a_accept = cw_action_find("ui_accept"), a_back = cw_action_find("ui_back");
-  scene_init();
-  hud_init();
-  audio_init();
+  /* the room, the HUD, the sounds and the title's night are made under the loading screen (init_step) */
   GS.ph = PH_ATTRACT;
-  attract_begin();
   builds_init();
   cw_debug_i32("orn.phase", &d_phase);
   cw_debug_i32("orn.state", &d_state);
@@ -416,6 +414,39 @@ static void init(void *user) {
   cw_debug_field("cue.hint_show", d_hint_show, CW_DBG_I32, ORN_SEATS);
   cw_debug_command("orn", "orn: the game's phase, night and clock", cmd_status);
   cw_debug_command("cam", "cam x y z lx ly lz [fov] | cam off: a free camera", cmd_cam);
+}
+
+/* The parts of the start too long for one frame, one a frame under the loading screen before the warm-up's own steps
+ * (warm.c calls this until it is done): a frame that runs for long is a window that cannot be redrawn, and looks
+ * locked up. The HUD's glyphs are baked about 20 ms a call (hud_glyphs_step). The first call is the frame init ran in. */
+bool init_step(int *done, int *total) {
+  enum { PARTS = 6 };
+  /* the room's models, read a file a frame first: scene_init (scene.c) loads them again and gets these */
+  static const char *const MODELS[] = { "models/tree.glb", "models/ornaments.glb", "models/presents.glb", "models/garland.glb", "models/wreath.glb" };
+  enum { N_MODELS = sizeof MODELS / sizeof MODELS[0] };
+  static cw_res held[N_MODELS];
+  static int part, model, scene;
+  switch (part) {
+    case 0: break;
+    case 1:
+      if (!bw_tex_prebake_step(20)) return *done = part, *total = PARTS, false; /* the room's textures (tex.c) */
+      if (model < N_MODELS) {
+        held[model] = cw_res_load(MODELS[model], CW_RES_GLTF);
+        if (cw_res_get_state(held[model]) != CW_RES_STATE_READY) CW_FATAL("ornaments: %s did not load", MODELS[model]);
+        model++;
+        return *done = part, *total = PARTS, false;
+      }
+      scene_init_part(scene++); /* (a part a frame) */
+      if (scene < scene_init_parts()) return *done = part, *total = PARTS, false;
+      break;
+    case 2: hud_init(); break;
+    case 3: if (!hud_glyphs_step(20)) return *done = part, *total = PARTS, false; break;
+    case 4: audio_init(); break;
+    case 5: attract_begin(); break;
+  }
+  part++;
+  *done = part, *total = PARTS;
+  return part >= PARTS;
 }
 
 cw_app_desc cw_main(int argc, char **argv) {

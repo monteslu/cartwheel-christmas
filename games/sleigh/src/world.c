@@ -498,6 +498,17 @@ static void glow_visit(t3_object *o, void *u) {
   }
 }
 
+/* A model's file read ahead under the loading screen (the warm-up, main.c), one a call: world_init (the first tick)
+ * then finds each loaded already, where reading them all held the loading screen's last picture for a fifth of a
+ * second. Only the files: nothing is made in the tree or drawn. True once all are read. */
+bool world_preload_step(int *done, int *total) {
+  static int next;
+  static cw_res held[M_COUNT];
+  if (next < M_COUNT) held[next] = cw_res_load(MODEL_FILE[next], CW_RES_GLTF), next++;
+  *done = next, *total = M_COUNT;
+  return next >= M_COUNT;
+}
+
 void world_init(void) {
   for (int i = 0; i < M_COUNT; i++) {
     RES[i] = cw_res_load(MODEL_FILE[i], CW_RES_GLTF);

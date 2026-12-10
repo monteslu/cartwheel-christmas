@@ -207,6 +207,7 @@ static struct {
   uint32_t saved;
   cw_quality q0;
   int renders, renders_all;
+  double budget_ms; /* a frame's renders: about 25 ms of them (SLED_WARM_BUDGET_MS, the control of tests/loading-frames.mjs) */
 } F;
 
 static void finish_begin(void) {
@@ -234,6 +235,9 @@ static void finish_begin(void) {
   F.q0 = cw_quality_get();
   F.rung = 0, F.view = 4, F.item = 0, F.rung_on = F.shadow_on = false;
   F.renders = 0, F.renders_all = 0;
+  const char *budget = getenv("SLED_WARM_BUDGET_MS");
+  if (!budget) budget = cw_test_env("SLED_WARM_BUDGET_MS");
+  F.budget_ms = budget && atof(budget) > 0 ? atof(budget) : 25;
   cw_render3d_stats st;
   cw_render3d_get_stats(cw_scene_app_tree(), &st);
   F.programs = st.programs;
@@ -322,9 +326,8 @@ static void finish_end(void) {
   free(items);
   items = NULL, n_items = cap_items = 0;
   busy = false;
-  for (int k = 0; k < n_kept; k++)
-    if (cw_node_valid(kept[k])) cw_node_free(kept[k]);
-  n_kept = 0;
+  /* (the kept hills go in the next update, out of the loading phase: the shader phase that follows it holds the
+   * tree's objects as it found them, and a hill freed under it was drawn from freed memory) */
 }
 
 static bool finish_step(void *user) {
@@ -332,7 +335,7 @@ static bool finish_step(void *user) {
   CW_PROFILE_SCOPE("sled.warm_finish");
   uint64_t t0 = cw_profile_now_ns();
   bool more = true;
-  while ((more = finish_next()) && (double)(cw_profile_now_ns() - t0) / 1e6 < 25) {}
+  while ((more = finish_next()) && (double)(cw_profile_now_ns() - t0) / 1e6 < F.budget_ms) {}
   cw_loading_set(F.renders < F.renders_all ? F.renders : F.renders_all - 1, F.renders_all, CW_LOAD_SCENE);
   if (more) return false;
   finish_end();
@@ -343,7 +346,14 @@ static bool finish_step(void *user) {
 /* the first update after the warm-up: the renders above, as a loading phase of their own (a test, or the control
  * SLED_WARM_SKIP=1, makes none of them) */
 void warm_finish(void) {
-  if (finished) return;
+  if (finished) {
+    if (!busy && n_kept) {
+      for (int k = 0; k < n_kept; k++)
+        if (cw_node_valid(kept[k])) cw_node_free(kept[k]);
+      n_kept = 0;
+    }
+    return;
+  }
   finished = true;
   finish_frame = cw_frame_index();
   const char *skip = getenv("SLED_WARM_SKIP");

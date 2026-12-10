@@ -20,6 +20,10 @@ the host; playable solo (computer players fill empty seats).
 - At most four seats.
 - Fail fast: never swallow an error. Every check has a control that must fail.
 - A newcomer must be able to finish a first round from on-screen cues alone.
+- Loading frames stay short: init and every warm-up step hold a frame for a few tens of milliseconds at most (long
+  work in parts, one a frame; glyphs and painted textures on a time budget), and renders under the loading screen run
+  as a loading phase (`cw_loading_begin`) with a budget a frame. Free nodes in the next update, never inside a loading
+  phase: the shader phase that follows it still holds the tree's objects. `node tests/loading-frames.mjs` checks it.
 
 ## Adding a game
 
@@ -42,7 +46,8 @@ the host; playable solo (computer players fill empty seats).
 | `scripts/build.sh [app ...]` | builds `build/native` and `build/cart-wgpu` (the cart that ships); `TARGETS=native` for one tree |
 | `scripts/games.sh [targets\|release]` | the game list (`games.txt`), or the ninja targets CI builds |
 | `node tests/gate.mjs --gates-file <game>-gates.json [gate ...]` | a game's gates (the engine's gate runner) |
-| `node tests/cart-smoke.mjs [game ...]` | a short headless run of each game's cart (what CI runs) |
+| `node tests/cart-smoke.mjs [game ...]` | a short headless run of each game's cart (what CI runs); a game still on its loading screen runs again with four times the frames |
+| `node tests/loading-frames.mjs [game ...]` | no loading frame of any game holds more than 150 ms of the game's own work (romdev, the engine's profiler), with a control |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version, with a control |
 | `node tests/cart-art.mjs` | every release cart carries its launcher art |
 | `node tests/no-game-keys.mjs` | no game binds or names a key |

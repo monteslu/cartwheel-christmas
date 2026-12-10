@@ -45,19 +45,26 @@ static t3_material *snow_material(const char *c, const char *n, float rough, t3_
   return m;
 }
 
-/* the snow's materials and the firs' model, in WORLD_INIT_PARTS parts (a texture pair, the firs and the surfaces) */
+/* the snow's materials and the firs' model, in WORLD_INIT_PARTS parts (a texture, the material with its other
+ * texture, for each of the three; then the firs and the surfaces): a texture's decoding is tens of milliseconds, and a
+ * frame under the loading screen should hold no more than one */
 void world_init_part(int part) {
   CW_PROFILE_SCOPE("sled.world_init");
   switch (part) {
   case 0:
     level_n = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
+    tex("textures/packed_c.png", true); /* (loaded now; the material below takes it from the resource cache) */
+    return;
+  case 1:
     m_lane = snow_material("textures/packed_c.png", "textures/packed_n.png", 0.62f, (t3_color){ 1.32f, 1.34f, 1.38f });
     m_lane->normal_scale = (t3_vec2){ 1.35f, 1.35f }; /* the groomed grain stands out a little more under the low sun */
     return;
-  case 1:
+  case 2: tex("textures/drift_c.png", true); return;
+  case 3:
     m_berm = snow_material("textures/drift_c.png", "textures/drift_n.png", 0.8f, (t3_color){ 1.08f, 1.1f, 1.12f });
     return;
-  case 2:
+  case 4: tex("textures/snow_c.png", true); return;
+  case 5:
     m_snow = snow_material("textures/snow_c.png", "textures/snow_n.png", 0.85f, (t3_color){ 1.0f, 1.0f, 1.0f });
     return;
   }

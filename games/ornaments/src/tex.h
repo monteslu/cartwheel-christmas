@@ -37,4 +37,7 @@ uint8_t *bw_tex_view(void);
 #define BW_CURTAIN_TEX 512
 uint8_t *bw_tex_curtain(void);
 
+/* the room's slowest textures made ahead, about budget_ms a call under the loading screen, until true (tex.c) */
+bool bw_tex_prebake_step(double budget_ms);
+
 #endif

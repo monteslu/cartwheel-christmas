@@ -204,16 +204,19 @@ static cw_node add_light(float x, float y, float z, uint32_t col, float energy, 
   return n;
 }
 
-void world_init(void) {
-  for (int i = 0; i < M_COUNT; i++) {
-    RES[i] = cw_res_load(MODEL_FILE[i], CW_RES_GLTF);
-    t3_object *o = instance(i);
+/* in WORLD_INIT_PARTS parts, one a frame under the loading screen (a model a part, then the sky) */
+void world_init_part(int part) {
+  if (part < M_COUNT) {
+    RES[part] = cw_res_load(MODEL_FILE[part], CW_RES_GLTF);
+    t3_object *o = instance(part);
     t3_object_traverse(o, glow_visit, NULL);
     t3_release(o);
+    return;
   }
   build_sky();
   V.built = -1;
 }
+int world_init_parts(void) { return M_COUNT + 1; }
 
 /* ── the ground ── */
 static uint32_t grng = 77;

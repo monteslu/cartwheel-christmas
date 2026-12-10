@@ -97,6 +97,7 @@ float world_ground(float x, float z) {
   return h;
 }
 
+static void world_init_surfaces(void);
 /* ── textures and materials ── */
 static t3_texture *tex(const char *path, bool srgb) {
   cw_res_texture_set_srgb(path, srgb);
@@ -116,21 +117,35 @@ static const char *const PROP_FILE[] = {
 enum { PR_CABIN, PR_GINGER, PR_SNOWMAN, PR_LANTERN, PR_PRESENT_A, PR_PRESENT_B, PR_CANE, PR_FENCE, PR_STATION, PR_GOAL,
        PR_NORTHPOLE, PR_CRATE, PR_BUFFER, PR_PORTAL, PR_ROCKS, PR_DRESS, PR_COUNT };
 
-void world_init(void) {
-  level_n = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
+/* the snow's material and the models, in world_init_parts() parts, one a frame under the loading screen (main.c's
+ * init_step): a texture, the material with the other, the firs, a prop's model a part, then the surfaces; in the
+ * order one call made them */
+int world_init_parts(void) { return 4 + PR_COUNT + 1; }
+void world_init_part(int part) {
+  if (part == 0) {
+    level_n = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Level");
+    tex("textures/snow_c.png", true); /* (loaded now; the material takes it from the resource cache) */
+    return;
+  }
+  if (part == 2) { fir_res = cw_res_load("models/trees/fir.glb", CW_RES_GLTF); return; }
+  if (part == 3) { firlo_res = cw_res_load("models/props/fir_lo.glb", CW_RES_GLTF); return; }
+  if (part >= 4 && part < 4 + PR_COUNT) { prop_res[part - 4] = cw_res_load(PROP_FILE[part - 4], CW_RES_GLTF); return; }
+  if (part != 1) { world_init_surfaces(); return; }
   m_snow = t3_mesh_standard_material_new(0xffffff);
   t3_material_set_map(m_snow, tex("textures/snow_c.png", true));
   t3_material_set_texture(m_snow, T3_NORMAL_MAP, tex("textures/snow_n.png", false));
   m_snow->normal_scale = (t3_vec2){ 0.8f, 0.8f };
   m_snow->roughness = 0.85f, m_snow->metalness = 0;
   m_snow->vertex_colors = true;
-  fir_res = cw_res_load("models/trees/fir.glb", CW_RES_GLTF);
-  firlo_res = cw_res_load("models/props/fir_lo.glb", CW_RES_GLTF);
-  for (int p = 0; p < PR_COUNT; p++) prop_res[p] = cw_res_load(PROP_FILE[p], CW_RES_GLTF);
+}
+static void world_init_surfaces(void) {
   static const cw_surface_param sp[] = { { "amount", CW_SURFACE_FLOAT, 0, { 14 } }, { "density", CW_SURFACE_FLOAT, 0, { 18 } }, { "sun", CW_SURFACE_VEC3, 0, { 0.4f, 0.6f, 0.7f } }, { "time", CW_SURFACE_FLOAT, 0, { 0 } } };
   cw_surface_register(&(cw_surface_desc){ .name = "sparkle", .params = sp, .param_count = 4 });
   cw_surface_apply(m_snow, "sparkle");
   cw_surface_set_float(m_snow, "sparkle", "amount", 8);
+}
+void world_init(void) {
+  for (int p = 0; p < world_init_parts(); p++) world_init_part(p);
 }
 
 /* ── the land mesh, in chunks (so a view draws what it sees) ── */
