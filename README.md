@@ -199,7 +199,8 @@ that fills an order on the board earns the most, a fast one a bonus, any other p
   gold, and the chute jams until an elf bangs its box loose) and Sleigh Eve (rockets, two chutes, and a paint shop
   that rolls along its rail from one bay to the other).
 - One to four people on pads; computer elves (Easy, Normal, Hard) fill the other seats, and a person alone gets an
-  Easy helper. Helpers leave a person's next job to them, and take it over only after a while with no pad touched.
+  Easy helper. Helpers leave a person's next job to them, and take it over only after a while with no pad touched;
+  they spread over the benches and tables instead of crowding one.
 - No reading needed: a bouncing arrow in the elf's colour floats over where the toy in hand goes next (the bench, the
   booth of a colour the board wants, the wrap table, the sleigh), and a bubble over the elf shows the button to press
   there; progress rings fill over the stations. Stars for the night, an award for every elf, and the next night.
