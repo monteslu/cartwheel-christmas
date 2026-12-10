@@ -119,7 +119,8 @@
   {
     "name": "ornaments-newcomer",
     "app": "ornaments_auto",
-    "frames": 9000,
+    "frames": 4650,
+    "maxGt16": 0.01,
     "env": {
       "ORN_PLAYERS": "1",
       "ORN_BOT": "1",

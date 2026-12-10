@@ -32,7 +32,7 @@ const BOT = `(() => {
     if (f['cue.ready'][0] === 1) { if (look % 2) p.south = true; readied = 1; }
     if (f['cue.throw'][0] === 1) saw_throw = 1;
     const mx = f['cue.marker'][0], my = f['cue.marker'][1], tx = f['cue.target'][0], ty = f['cue.target'][1];
-    if (tx >= 0 && mx >= 0) {
+    if (f['game.state'] >= 10 && tx >= 0 && mx >= 0) { /* (not under the loading screen or the title: the fields are 0 until the game draws) */
       const dx = tx - mx, dy = ty - (my + 190), d = Math.hypot(dx, dy);
       if (d > 420) { p.axes = { lx: dx / d, ly: dy / d }; }
       if (look % 2) p.south = true;
