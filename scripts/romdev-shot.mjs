@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 // romdev-shot.mjs: one frame of a cart through romdev, for the launcher art (no native game runs; the cart is what ships).
 //
-//   node scripts/romdev-shot.mjs <cart.wasc> <frames> <out.png> [--size WxH] [--gl] [--cmd "<request>"]... [KEY=VALUE ...]
+//   node scripts/romdev-shot.mjs <cart.wasc> <frames> <out.png> [--size WxH] [--gl] [--cmd "<request>"]...
+//        [--until field=value [--max N]] [--after N] [--expect field=value]... [KEY=VALUE ...]
 //
 // Loads the cart as a player's host would (no deterministic seed, so the host's preferred size sets the cart's render
 // scale: --size 3840x2160 draws 4K frames, --size 2880x1620 a 1.5x frame; default 1920x1080), sends the environment
 // (KEY=VALUE, the engine's `env` request, which the game reads from frame 2) and each --cmd request at the start of
 // the frames after the load, one request a frame, then steps to frame N in ONE frame step (never a loop over frames:
 // romdev is shared), writes the frame as a PNG and shuts the host down. One session, one host, one job at a time.
+// A moment rather than a frame count: --until field=value then steps on (one step, stopping the frame the game's
+// debug field has that value, at most --max frames more, default 20000) and fails if it never does; --after N steps N
+// frames more; each --expect field=value is read before the picture is taken and fails the shot when it differs (a
+// screenshot labelled for a night must be that night, a results shot the results).
 //
 // ROMDEV_PORT (default 7331) names the server; CW_GPU_POWER ('low-power' | 'high-performance') the GPU the cart gets
 // (a pool lane sets it; unset: the server's own default). --gl runs the dual cart on its GL renderer.
@@ -16,13 +21,22 @@ import { mkdirSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
-const pos = [], cmds = [], env = {};
-let size = '1920x1080', gl = false;
+const pos = [], cmds = [], env = {}, expects = [];
+let size = '1920x1080', gl = false, until = null, after = 0, max = 20000;
+const fieldValue = (a, flag) => {
+  const m = /^([\w.]+)=(-?\d+)$/.exec(a || '');
+  if (!m) { console.error(`${flag} ${a}: want field=value (a debug field and a whole number)`); process.exit(2); }
+  return { field: m[1], value: +m[2] };
+};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--size') size = args[++i];
   else if (a === '--gl') gl = true;
   else if (a === '--cmd') cmds.push(args[++i]);
+  else if (a === '--until') until = fieldValue(args[++i], '--until');
+  else if (a === '--expect') expects.push(fieldValue(args[++i], '--expect'));
+  else if (a === '--after') after = +args[++i];
+  else if (a === '--max') max = +args[++i];
   else if (/^[A-Z_][A-Z0-9_]*=/.test(a)) { const k = a.indexOf('='); env[a.slice(0, k)] = a.slice(k + 1); }
   else pos.push(a);
 }
@@ -86,8 +100,22 @@ try {
     if (answer && typeof answer === 'object' && answer.error) throw new Error(`request "${text}": ${answer.error}`);
   }
   if (frames > at) await call('frame', { op: 'step', frames: frames - at });
+  at = Math.max(frames, at);
+  let moment = '';
+  if (until) {
+    const st = await call('frame', { op: 'step', frames: max, stopWhen: { field: until.field, equals: until.value } });
+    if (!st || !st.stopped) throw new Error(`${until.field} never became ${until.value} in ${max} frames after frame ${at}`);
+    at += st.framesRun ?? 0;
+    moment = ` (${until.field}=${until.value} at frame ${at})`;
+  }
+  if (after > 0) { await call('frame', { op: 'step', frames: after }); at += after; }
+  for (const x of expects) {
+    const got = await call('wasm', { op: 'read', name: x.field });
+    const v = got && typeof got === 'object' ? (got.value ?? got.values ?? got) : got;
+    if (Number(Array.isArray(v) ? v[0] : v) !== x.value) throw new Error(`frame ${at}: ${x.field} is ${JSON.stringify(v)}, the shot wants ${x.value}`);
+  }
   await call('frame', { op: 'screenshot', path: resolve(out) });
-  console.log(`${out}: frame ${Math.max(frames, at)} of ${basename(cart)} on ${r && r.gpu ? r.gpu : 'romdev'}, ${size} asked`);
+  console.log(`${out}: frame ${at}${moment} of ${basename(cart)} on ${r && r.gpu ? r.gpu : 'romdev'}, ${size} asked${expects.length ? ', ' + expects.map((x) => `${x.field}=${x.value}`).join(' ') : ''}`);
 } finally {
   if (loaded) await call('host', { op: 'shutdown' }).catch(() => {});
 }

@@ -7,23 +7,32 @@
  * fades (the flash meters measure what is drawn). */
 #include "game.h"
 
-static cw_font F, FT;
+static cw_font F, FT, FL; /* FL: the title logo, with room in its glyphs for the wide edge */
 static cw_texture stop_img[LEVELS];
 static flash_meter fm_count, fm_toast, fm_star, fm_low;
 typedef struct { char text[40]; uint32_t color; int t; } toast;
 #define TOAST_LEN 110
 #define TOAST_IN 12
 #define TOAST_OUT 10
+#define TOOT_LEN 90 /* ticks "Toot toot!" shows as the train sets off */
 static toast TO[2]; /* two lanes in the top band, either side of the route strip: the train's words, the kids' */
+
+/* the word font, for the shell's menus too (loaded before the shell starts) */
+cw_font hud_font(void) {
+  if (!F.id) F = cw_font_load("fonts/Fredoka-Bold.ttf", &(cw_font_desc){ .mode = CW_FONT_SDF, .sdf_padding = 10 });
+  return F;
+}
 
 void hud_init(void) {
   const cw_font_desc fd = { .mode = CW_FONT_SDF, .sdf_padding = 10 };
-  F = cw_font_load("fonts/Fredoka-Bold.ttf", &fd);
+  hud_font();
   FT = cw_font_load("fonts/TitanOne-Regular.ttf", &fd);
-  if (!F.id || !FT.id) CW_FATAL("train: a font did not load");
+  FL = cw_font_load("fonts/TitanOne-Regular.ttf", &(cw_font_desc){ .mode = CW_FONT_SDF, .bake_size = 64, .sdf_padding = 22 });
+  if (!F.id || !FT.id || !FL.id) CW_FATAL("train: a font did not load");
   cw_prompt_set_font(F);
   cw_font_preload_range(F, 32, 126);
   cw_font_preload_range(FT, 32, 126);
+  cw_font_preload_range(FL, 32, 126);
   for (int l = 0; l < LEVELS; l++) {
     char p[40];
     snprintf(p, sizeof p, "textures/stop_%d.jpg", l);
@@ -198,11 +207,12 @@ static void route_strip(const sim_game *G, float x0, float y0, float w, float h)
   engine_icon(ox + hx / TILE * cs - cs * 0.3f, oy + hz / TILE * cs, cs * 1.3f, 1);
 }
 
-static void draw_toasts(float size, float y) {
+/* hold_train: "Toot toot!" has the train's lane; its words wait there, their time held */
+static void draw_toasts(float size, float y, bool hold_train) {
   cw_vec2 cv = cw_r2d_canvas_size();
   for (int k = 0; k < 2; k++) {
     toast *t = &TO[k];
-    if (!t->text[0] || t->t >= TOAST_LEN) continue;
+    if (!t->text[0] || t->t >= TOAST_LEN || (k == 0 && hold_train)) continue;
     float in = t->t < TOAST_IN ? (float)t->t / TOAST_IN : 1;
     float out = t->t > TOAST_LEN - TOAST_OUT ? (float)(TOAST_LEN - t->t) / TOAST_OUT : 1;
     float sc = (0.5f + 0.5f * smooth01(in) + 0.08f * cw_sin(in * 3.14159f)) * (0.5f + 0.5f * out);
@@ -211,7 +221,7 @@ static void draw_toasts(float size, float y) {
     float x = k == 0 ? cv.x * 0.275f : cv.x * 0.72f, sz = size * 1.35f * vis;
     textf(FT, t->text, x, y - sz * 0.62f, sz, light_of(t->color, 1), CW_ALIGN_CENTER);
   }
-  for (int k = 0; k < 2; k++) if (TO[k].text[0]) TO[k].t++;
+  for (int k = 0; k < 2; k++) if (TO[k].text[0] && !(k == 0 && hold_train)) TO[k].t++;
 }
 
 static void play_hud(float size) {
@@ -219,6 +229,7 @@ static void play_hud(float size) {
   cw_vec2 cv = cw_r2d_canvas_size();
   /* the top band: supply on the left, the route in the middle, the stars on the right */
   float top = size * 0.45f, bh = size * 3.0f;
+  bool toot_on = false;
   /* track left */
   cw_r2d_round_rect((cw_rect){ size * 0.6f, top, size * 7.2f, bh }, size * 0.9f, 12, PANEL);
   track_icon(size * 2.4f, top + bh * 0.5f, size * 2.2f, cw_rgba(0.85f, 0.87f, 0.92f, 1));
@@ -263,11 +274,16 @@ static void play_hud(float size) {
     float k = flash_feed(&fm_count, smooth01(ph * 4) * (1 - smooth01((ph - 0.8f) * 5)));
     float sz = size * (1.5f + 0.3f * k);
     textf(FT, w, cv.x * 0.275f, top + bh * 0.5f - sz * 0.62f, sz, cw_rgba(1, 0.92f, 0.55f, 1), CW_ALIGN_CENTER); /* full strength: a half-faded word cannot be read; it swells in size only */
-  } else if (G->state == RS_RUN && GS.game.ticks < 300) {
-    float k = flash_feed(&fm_count, 1 - smooth01(((float)GS.game.ticks - 240) / 50.0f));
-    if (k > 0.01f) textf(FT, "Toot toot!", cv.x * 0.275f, top + bh * 0.5f - size * 1.0f, size * 1.6f, cw_rgba(1, 0.92f, 0.55f, k), CW_ALIGN_CENTER);
+  } else if (G->state == RS_RUN && GS.game.ticks < 240 + TOOT_LEN) {
+    /* the train sets off: swells in, holds, then shrinks away at full strength (never a see-through word on the snow);
+     * the train's words wait in their lane till it is gone */
+    float rt = (float)(GS.game.ticks - 240), in = smooth01(rt / 12.0f), out = 1 - smooth01((rt - (TOOT_LEN - 30)) / 30.0f);
+    float k = flash_feed(&fm_count, in * out);
+    float sz = size * 1.6f * (0.35f + 0.65f * k + 0.08f * cw_sin(in * 3.14159f));
+    toot_on = true;
+    if (k > 0.02f) textf(FT, "Toot toot!", cv.x * 0.275f, top + bh * 0.5f - sz * 0.62f, sz, cw_rgba(1, 0.92f, 0.55f, 1), CW_ALIGN_CENTER);
   } else flash_feed(&fm_count, 0);
-  draw_toasts(size, top + bh * 0.5f);
+  draw_toasts(size, top + bh * 0.5f, toot_on);
   /* the buttons along the bottom */
   prompt_pill("{build} build   {shape} turn   {take} take back   {whistle} toot   {to_end} to the end", -1, cv.x * 0.5f, cv.y - size * 1.9f, size * 1.05f, 1);
 }
@@ -280,7 +296,7 @@ static void map_screen(float size) {
   int reached = sv ? sv->reached : 0;
   float cw = cv.x * 0.135f, ch = cw * 9.0f / 16.0f, gap = cv.x * 0.018f;
   float x0 = (cv.x - (cw * LEVELS + gap * (LEVELS - 1))) * 0.5f, y = cv.y * 0.42f;
-  cw_r2d_round_rect((cw_rect){ x0 - size * 1.2f, y - ch * 0.5f - size * 4.6f, cw * LEVELS + gap * (LEVELS - 1) + size * 2.4f, ch + size * 10.5f }, size * 1.5f, 12, PANEL);
+  cw_r2d_round_rect((cw_rect){ x0 - size * 1.2f, y - ch * 0.5f - size * 4.6f, cw * LEVELS + gap * (LEVELS - 1) + size * 2.4f, ch + size * 11.6f }, size * 1.5f, 12, PANEL);
   text("Pick a stop", cv.x * 0.5f, y - ch * 0.5f - size * 3.9f, size * 1.7f, cw_rgba(1, 0.92f, 0.6f, 1), CW_ALIGN_CENTER);
   /* the line under the cards: sleepers and two rails */
   float ly = y + ch * 0.5f + size * 1.6f;
@@ -342,6 +358,7 @@ static void end_screen(float size) {
   /* each kid: their award on a pill at their feet, on the snow in front of them (never over the train) */
   for (int i = 0; i < SEATS; i++) {
     if (!(i < G->seats || G->cpu_seat[i]) || GS.award[i] < 0) continue;
+    if (!kid_settled(i)) continue; /* a kid still running to the lineup gets its award when it is there */
     float a = smooth01((t - 120 - (float)i * 12) / 20.0f);
     if (a <= 0) continue;
     t3_vec3 hp = kid_pos(i);
@@ -404,4 +421,32 @@ void hud_draw_page(int index, cw_vec2 cv) {
     };
     for (int k = 0; k < 5; k++) text(L[k], cv.x * 0.5f, cv.y * (0.24f + (float)k * 0.09f), size * 0.95f, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
   }
+}
+
+/* the title: the game's name as the launcher's logo sets it (Titan One, cream with a red rim on a deep blue edge, a
+ * soft shadow), on a line of track that the little engine runs along, the line under it in the game's word font */
+void hud_draw_title(cw_vec2 cv, float t) {
+  float size = cv.y * 0.13f;
+  const char *name = "TINSEL TRACKS";
+  cw_text_style st = { .size = size, .color = cw_rgba(1, 0.953f, 0.863f, 1), .outline_width = size * 0.16f, .outline_color = hexc(0x152a5c, 1),
+                       .shadow_color = cw_rgba(0.02f, 0.04f, 0.14f, 0.7f), .shadow_offset = { size * 0.05f, size * 0.09f }, .shadow_softness = size * 0.06f,
+                       .fixed_size = true, .own_backdrop = true };
+  cw_text_metrics m = cw_font_measure(FL, name, &st);
+  float x = cv.x * 0.5f - m.width * 0.5f, y = cv.y * 0.05f;
+  cw_r2d_text(FL, name, cw_v2(x, y), &st); /* the deep blue edge and the shadow */
+  cw_text_style rim = st;
+  rim.outline_width = size * 0.075f, rim.outline_color = hexc(0xd8202c, 1), rim.shadow_color = (cw_color){ 0 };
+  cw_r2d_text(FL, name, cw_v2(x, y), &rim); /* the red rim and the cream letters */
+  /* the line of track under the name, the engine chugging along it */
+  float ly = y + size * 1.46f, x0 = x - size * 0.2f, x1 = x + m.width + size * 0.2f, s = size * 0.22f;
+  for (float sx = x0; sx < x1 - s * 0.3f; sx += s * 0.9f) cw_r2d_round_rect((cw_rect){ sx, ly - s * 0.55f, s * 0.38f, s * 1.1f }, s * 0.08f, 4, hexc(0x8a5a32, 1));
+  cw_r2d_rect((cw_rect){ x0 - s * 0.3f, ly - s * 0.38f, x1 - x0 + s * 0.6f, s * 0.2f }, hexc(0xc8ccd4, 1));
+  cw_r2d_rect((cw_rect){ x0 - s * 0.3f, ly + s * 0.2f, x1 - x0 + s * 0.6f, s * 0.2f }, hexc(0xc8ccd4, 1));
+  float run = fmodf(t * 0.09f, 1.0f), ex = x1 - (x1 - x0) * run; /* chimney first, right to left */
+  float fade = smooth01(run * 12) * smooth01((1 - run) * 12); /* in at the line's start, out at its end */
+  if (fade > 0.01f) engine_icon(ex, ly - s * 0.4f, s * 1.9f * (0.4f + 0.6f * fade), 1);
+  cw_text_style sub = { .size = size * 0.3f, .color = cw_rgba(1, 1, 1, 1), .outline_width = size * 0.045f, .outline_color = hexc(0x152a5c, 1), .fixed_size = true, .own_backdrop = true };
+  const char *line = "lay the track to the North Pole";
+  float sw = cw_font_measure(F, line, &sub).width;
+  cw_r2d_text(F, line, cw_v2(cv.x * 0.5f - sw * 0.5f, ly + s * 1.1f), &sub);
 }
