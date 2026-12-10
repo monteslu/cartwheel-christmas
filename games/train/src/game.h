@@ -81,6 +81,7 @@ void kids_reset(const sim_game *G);
 void kids_draw(const sim_game *G, float dt);
 void kids_cheer(bool on);
 t3_vec3 kid_pos(int i);
+bool kid_settled(int i); /* the kid stands where it runs to (an award pill waits for it) */
 void kids_place(int i);
 /* view.c */
 void view_init(void);
@@ -99,9 +100,11 @@ void fx_level(int level);
 enum { FXB_PUFF, FXB_SPARKLE, FXB_CONFETTI, FXB_STARS, FXB_COUNT };
 /* hud.c */
 void hud_init(void);
+cw_font hud_font(void); /* the word font (the menus use it too) */
 void hud_draw(void);
 void hud_toast(int seat, const char *text, uint32_t color);
 void hud_draw_page(int index, cw_vec2 canvas);
+void hud_draw_title(cw_vec2 canvas, float t); /* the game's name over the title screen */
 /* audio.c */
 void audio_init(void);
 void audio_events(const sim_game *G);
