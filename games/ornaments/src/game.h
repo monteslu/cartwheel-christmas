@@ -78,6 +78,7 @@ void elves_layout(int trees, const float *tree_x);
 void elves_sync(const orn_night *n, float dt);
 void elves_cheer(int tree, int how);    /* 1 a pop, 2 a chain, 3 the tree lit, -1 a bonk */
 void elves_party(bool on);
+void elves_warm(int trees);             /* every face part shown for the warm-up's draws */
 void elves_toss(int tree);              /* the next ornament tossed up to the hook */
 cw_node elves_node(int tree);
 /* where elf i holds the next ornament (world) */

@@ -16,7 +16,7 @@
 #include "cartwheel/render3d.h"
 
 static int32_t d_builds, d_late, d_programs3d, d_loading = 1;
-static char d_log[8192];
+static char d_log[65536]; /* (every build of a load fits: about 530 lines) */
 static int32_t g_live; /* the first loading screen has come down */
 
 static void note(const char *kind, const char *what, int what_len) {
@@ -110,7 +110,24 @@ static void pipe_what(const void *desc, char *out, int cap) {
     memcpy(&tg, (const uint8_t *)(uintptr_t)frag + 28, 4);
     if (nt && tg) memcpy(&blend, (const uint8_t *)(uintptr_t)tg + 8, 4);
   }
-  snprintf(out, (size_t)cap, "s%u c%u fmt%u n%u d%u b%d vm[%s] fm[%s]", samples, cull, fmt, nt, dfmt, blend != 0, mod_what(vmod), mod_what(fmod));
+  /* the vertex buffers (count at 40, layouts at 44: 24 bytes each, the step mode at 4, the stride at 8, the attribute
+   * count at 16), the depth state's write, compare and bias (8, 12, 56), the topology (52), the front face (60) and the
+   * pipeline layout (12): what tells two pipelines of one program apart */
+  uint32_t nb, bufs, topo, dw = 0, dc = 0;
+  memcpy(&nb, d + 40, 4), memcpy(&bufs, d + 44, 4), memcpy(&topo, d + 52, 4);
+  if (ds) memcpy(&dw, (const uint8_t *)(uintptr_t)ds + 8, 4), memcpy(&dc, (const uint8_t *)(uintptr_t)ds + 12, 4);
+  char vb[128];
+  uint32_t ff, lay, bias = 0;
+  memcpy(&ff, d + 60, 4), memcpy(&lay, d + 12, 4);
+  if (ds) memcpy(&bias, (const uint8_t *)(uintptr_t)ds + 56, 4);
+  int o = snprintf(vb, sizeof vb, "t%u f%u L%x db%d dw%u dc%u vb%u", topo, ff, lay, (int)bias, dw, dc, nb);
+  for (uint32_t i = 0; i < nb && i < 6 && bufs && o < (int)sizeof vb - 16; i++) {
+    const uint8_t *l = (const uint8_t *)(uintptr_t)bufs + 24 * i;
+    uint32_t sm, st, na;
+    memcpy(&sm, l + 4, 4), memcpy(&st, l + 8, 4), memcpy(&na, l + 16, 4);
+    o += snprintf(vb + o, sizeof vb - (size_t)o, " %s%u/%u", sm == 2 ? "i" : "v", st, na);
+  }
+  snprintf(out, (size_t)cap, "s%u c%u fmt%u n%u d%u b%d %s vm[%s] fm[%s]", samples, cull, fmt, nt, dfmt, blend != 0, vb, mod_what(vmod), mod_what(fmod));
 }
 void *__wrap_wgpuDeviceCreateRenderPipeline(void *dev, const void *desc) {
   int len;
