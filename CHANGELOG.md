@@ -2,6 +2,16 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.18.2
+
+- **Twinkle Tree builds nothing on the GPU in play on WebGPU**: the elves' eye shine drawn on one elf alone was first
+  drawn in play, and the first time graphics stepped under High it built a pipeline mid-night. The loading screen now
+  draws every face part of the elves both ways, on all of them together and on one alone.
+- **Twinkle Tree's next ornament is easy to spot**: the elf holds it up as big as one on the tree, in a softly
+  breathing ring of its own colour over a dark disc.
+- **Twinkle Tree's ornaments no longer touch the one below them** in a column: each kind is drawn as big as fits its
+  branch, with a little room to spare.
+
 ## 0.18.1
 
 - **Elf Toyworks' computer elves spread out**: a bench, booth or table another elf stands by or is headed for now
