@@ -427,7 +427,14 @@ static void power_meter(void) {
   /* let go in the band: a cheer over the meter (it swells in and fades) */
   if (!live && s->sweet) {
     float k = fminf(1, (1.4f - G.power_shown) / 0.2f);
-    text_over("Great!", x + W * 0.5f, top - 130, 52 * (0.85f + 0.15f * k), rgba(GOLD.r, GOLD.g, GOLD.b, a * k));
+    /* on a dark card edged in gold, so it reads over the busy lane behind it (the presents on the right) */
+    float sz = 52 * (0.85f + 0.15f * k), cx = x + W * 0.5f, ty = top - 148;
+    cw_text_style st = { .size = sz };
+    float tw = cw_font_measure(font, "Great!", &st).width;
+    cw_rect card = cw_rect_make(cx - tw * 0.5f - 26, ty - 9, tw + 52, sz * 1.2f + 18);
+    cw_r2d_round_rect(card, 22, 8, rgba(0.03f, 0.05f, 0.09f, 0.9f * a * k));
+    cw_r2d_round_rect_lines(card, 22, 4, 8, rgba(GOLD.r, GOLD.g, GOLD.b, 0.85f * a * k));
+    text_over("Great!", cx, ty, sz, rgba(GOLD.r, GOLD.g, GOLD.b, a * k));
   }
 }
 

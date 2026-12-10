@@ -2,6 +2,18 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.18.1
+
+- **Jingle Pins draws its alley with every program it needs when Auto graphics steps down in play.** Auto's rung
+  between Low and Very Low (Low with effects at Very Low) asked for 16 program states the table lacked, so a browser
+  that stepped down drew the lane, walls, rails, presents and crowd with a near program (no shadows or fog) and logged
+  an error for each. They are in the table now.
+- **Jingle Pins: the "Great!" cheer sits on a dark card edged in gold**, so it reads over the busy lane behind it.
+- **Jingle Pins: the throws check runs as four gates** (bumpers, release, nudge, hurry), so none holds a slow lane for long.
+- **Lantern Choir: the bow on each wreath is a bow** (loops up and out, tails hanging apart, sized to its wreath), not a
+  big red "V" on the lamp posts.
+- **Lantern Choir's cover shows all four carolers** in front of the open door, with the sky above for the name.
+
 ## 0.18.0
 
 - **Twinkle Tree** (new): an ornament match puzzle on big Christmas trees for one to four players on one screen. Every
