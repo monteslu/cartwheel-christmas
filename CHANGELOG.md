@@ -11,6 +11,15 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
   breathing ring of its own colour over a dark disc.
 - **Twinkle Tree's ornaments no longer touch the one below them** in a column: each kind is drawn as big as fits its
   branch, with a little room to spare.
+- **Tinsel Tracks has a title of its own**: the name in big cream letters with a red rim, as on its cover, over a line
+  of track the little engine chugs along, and the menus in the game's own rounded letters.
+- **Tinsel Tracks' kids are bigger**, so they are easy to see from the camera high over the board.
+- **Every Tinsel Tracks kid joins the cheer at the station**: a kid left far behind (a seat nobody is playing) now
+  dashes over to the line in front of the train, and kids cheer once they are in the line, not on the way; each
+  award waits until its kid is there.
+- **"Toot toot!" grows in and shrinks away** as the train sets off, always at full strength (it used to fade out), and
+  the train's other words wait their turn instead of drawing on top of it.
+- **The stop's name fits inside the "Pick a stop" panel.**
 
 ## 0.18.1
 

@@ -30,8 +30,8 @@ const maxHitch = +opt('--max-hitch', '33.4');
 const cart = resolve(opt('--cart', cartPath('train')));
 const PRESETS = ['verylow', 'high', 'low', 'high', 'medium', 'high', 'ultra', 'high'];
 const ROUNDS = control ? 1 : 3;
-const script = (rounds) => `(() => {
-  let n = 0, done = 0, lastPh = -1, presetAt = 0, pi = -1, timed = false;
+const script = (rounds, timedAlready = false) => `(() => {
+  let n = 0, done = 0, lastPh = -1, presetAt = 0, pi = -1, timed = ${timedAlready}; /* (the second call, after the timed span: never stop for it again) */
   const PRESETS = ${JSON.stringify(presets ? PRESETS : [])};
   return (f) => {
     n++;
@@ -80,7 +80,7 @@ for (const gpu of gpus) {
       const s = t.series, cost = s.wallMs.map((w, i) => (gpu === 'gl' ? w : s.cpuMs[i] + (s.gpuMs ? s.gpuMs[i] || 0 : 0)));
       timing = { max: Math.max(...cost), p95: [...cost].sort((a, b) => a - b)[Math.floor(cost.length * 0.95)], over: cost.filter((c) => c > maxHitch).length };
       frames += 600;
-      pol = await call('input', { op: 'policy', script: script(ROUNDS), fields, every: 2, maxFrames: 40000 }, session, { timeoutMs: 2400000 });
+      pol = await call('input', { op: 'policy', script: script(ROUNDS, true), fields, every: 2, maxFrames: 40000 }, session, { timeoutMs: 2400000 });
       frames += pol.framesRun;
     }
     late = pol.fields['train.builds_late'];
