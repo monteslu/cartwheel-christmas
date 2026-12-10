@@ -70,9 +70,15 @@ async function run(app, gpu, preset, dir) {
     await call('wasm', { op: 'command', text: `quality ${preset}` }, h.session);
     // the title as it first shows (the loading screen, then the alley behind the menu): the engine's fields come with
     // the first 3D frame
-    await call('frame', { op: 'step', frames: 120 }, h.session);
-    const names = JSON.stringify(await call('wasm', { op: 'debugState' }, h.session));
-    if (!names.includes('cw.three.missing')) throw new Error(`${app}: no cw.three.missing debug field after 120 frames`);
+    // (a player's load spreads the warm-up over the loading screen's frames: a slower GPU takes more of them)
+    let waited = 0, names = '';
+    while (waited < 1800) {
+      await call('frame', { op: 'step', frames: 120 }, h.session);
+      waited += 120;
+      names = JSON.stringify(await call('wasm', { op: 'debugState' }, h.session));
+      if (names.includes('cw.three.missing')) break;
+    }
+    if (!names.includes('cw.three.missing')) throw new Error(`${app}: no cw.three.missing debug field after ${waited} frames`);
     const looks = [];
     for (let f = LOOK; f <= MAX_FRAMES; f += LOOK) looks.push({ frame: f, fields: ['cw.three.missing'], shot: { path: join(dir, `${app}-${gpu}-${preset}-${String(f).padStart(5, '0')}.png`), crop: { x: 0, y: 0, w: 1920, h: 88 } } });
     const r = await call('input', { op: 'policy', script: BOT, fields: FIELDS, every: 4, maxFrames: MAX_FRAMES, looks }, h.session, { timeoutMs: 3600000 });
