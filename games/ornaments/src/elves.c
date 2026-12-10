@@ -167,6 +167,22 @@ void elves_cheer(int tree, int how) {
 }
 void elves_party(bool on) { L.party = on; }
 
+/* the warm-up (warm.c): every face part (every eye, shine and mouth) drawn both ways three.c can draw it, so each is
+ * drawn at every graphics rung under the loading screen. three.c draws a part shown on several elves as one instanced
+ * draw and a part shown on one elf alone as a plain draw: a program each. So with four trees laid out every part shows
+ * on every elf, and with two on elf 0 alone. (The title's elves dance with happy shut eyes, and the open eyes' shine,
+ * an unlit part, was first drawn alone in play, building a pipeline there at a rung the title never showed.) The next
+ * elves_sync puts the faces back. */
+void elves_warm(int trees) {
+  for (int i = 0; i < ORN_SEATS; i++) {
+    elf *e = &L.E[i];
+    bool on = trees >= 4 || i == 0;
+    for (int k = 0; k < EYES_N; k++) e->eyes[k]->visible = on;
+    for (int k = 0; k < MOUTH_N; k++) e->mouth[k]->visible = on;
+    e->shine->visible = e->wide_shine->visible = on;
+  }
+}
+
 static void face(elf *e, int eyes, int mouth) {
   for (int k = 0; k < EYES_N; k++) e->eyes[k]->visible = k == eyes;
   e->shine->visible = eyes == EYES_OPEN;

@@ -2,12 +2,16 @@
  *
  * One planner: for what an elf holds, the next place it goes (a toy's road: bench, booth, wrap table, sleigh); empty
  * handed, the most useful toy to fetch or work on (a jammed chute first, then the toy nearest the sleigh). The elves
- * claim what they go for, so two never go for one toy. A path is a breadth-first walk over the floor cells. */
+ * claim what they go for, so two never go for one toy, and a place another elf stands by or is headed next to costs
+ * more, so they spread over the benches and tables instead of bunching at one. A path is a breadth-first walk over the
+ * floor cells. */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "game.h"
 
+bool cpu_no_spread;                                /* the rules test's control: elves that never spread out */
 static int claim[MAXP] = { -1, -1, -1, -1 };      /* the cell each computer elf is going for */
 static int claim_toy[MAXP] = { -1, -1, -1, -1 };
 
@@ -66,6 +70,21 @@ int cpu_path(const sim *s, int from_cell, int cell, int *next_cell) {
 }
 
 /* ── the plan ── */
+#define CROWD_COST 3 /* a step's worth of path per other elf at a place: a free bench a few steps further wins */
+/* the other elves at a place: standing next to where elf me would stand to act on cell, or headed for a cell beside it */
+static int crowd_at(const sim *s, int me, int cell) {
+  int stand;
+  if (cpu_no_spread || stand_for(cell, &stand) < 0) return 0;
+  int sc = stand % GW, sr = stand / GW, tc = cell % GW, tr = cell / GW, n = 0;
+  for (int i = 0; i < s->players; i++) {
+    if (i == me || !s->e[i].on) continue;
+    int c = sim_cell_at(s->e[i].x, s->e[i].z);
+    bool near = c >= 0 && abs(c % GW - sc) <= 1 && abs(c / GW - sr) <= 1;
+    if (!near && claim[i] >= 0 && claim[i] != cell) near = abs(claim[i] % GW - tc) <= 1 && abs(claim[i] / GW - tr) <= 1;
+    n += near;
+  }
+  return n;
+}
 static bool claimed(int me, int cell, int toy) {
   for (int i = 0; i < MAXP; i++)
     if (i != me && ((cell >= 0 && claim[i] == cell) || (toy >= 0 && claim_toy[i] == toy))) return true;
@@ -141,7 +160,7 @@ static int plan(const sim *s, int me, int *act, int *toy_out, bool claims) {
     int _c = (cell_); \
     if (_c >= 0 && !(claims && claimed(me, _c, (toy_)))) { \
       int _d = stand_for(_c, NULL); \
-      if (_d >= 0 && _d + (cost_) < bestc) bestc = _d + (cost_), best = _c, *act = (act_), *toy_out = (toy_); \
+      if (_d >= 0 && (_d += (cost_) + CROWD_COST * crowd_at(s, me, _c)) < bestc) bestc = _d, best = _c, *act = (act_), *toy_out = (toy_); \
     } } while (0)
   if (e->hold >= 0) {
     const toy *h = &s->t[e->hold];
@@ -255,8 +274,17 @@ ws_input cpu_think(const sim *s, int me, int level, cpu_mem *m) {
   m->goal_cell = goal, m->goal_act = act;
   claim[me] = goal, claim_toy[me] = tg;
   if (goal < 0) {
-    /* nothing to do: wait near the middle of the floor, out of the way of the belts */
+    /* nothing to do: wait where it is, a step away from any elf close by (never a bunch of idle elves) */
     in.mx = in.mz = 0;
+    for (int j = 0; j < s->players && !cpu_no_spread; j++) {
+      if (j == me || !s->e[j].on) continue;
+      float dx = e->x - s->e[j].x, dz = e->z - s->e[j].z, d = sqrtf(dx * dx + dz * dz);
+      if (d >= 1.2f) continue;
+      if (d < 1e-3f) dx = me < j ? 1.0f : -1.0f, dz = 0, d = 1;
+      in.mx = dx / d * SPEED[level] * 0.6f, in.mz = dz / d * SPEED[level] * 0.6f;
+      m->next_think = s->tick + 6;
+      break;
+    }
     m->held = in;
     return in;
   }
