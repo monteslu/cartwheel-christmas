@@ -20,7 +20,7 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const VALUED = new Set(['--frames', '--carts', '--out']);
 const FRAMES = +opt('--frames', 60);
-// a game still on its loading screen at the end of its run runs again with four times the frames, up to MAX_FRAMES
+// a game still on its loading screen at the end of its run runs again with twice the frames, up to MAX_FRAMES
 // (even-more-cartwheel-examples' cart-smoke): its loading frames are cut into short steps, so how many it takes
 // depends on the machine, and a fixed count that passes on a fast host does not on a slow CI runner
 const MAX_FRAMES = 24000;
@@ -63,7 +63,7 @@ for (const game of games.length ? games : ALL) {
   const cart = existsSync(auto) ? auto : join(CARTS, `${game}.wasc`), shot = join(OUT, `${game}.png`);
   if (!existsSync(cart)) { console.error(`${game}: no ${cart}`); failed++; continue; }
   // a game still on a loading screen at the end of its run (only the two problems a loading screen gives: no game
-  // pipeline yet, a blank picture) runs again with four times the frames, up to MAX_FRAMES. A game that never gets past
+  // pipeline yet, a blank picture) runs again with twice the frames, up to MAX_FRAMES. A game that never gets past
   // it still fails.
   let frames = FRAMES, problems, pic, secs, out, ran;
   for (;;) {
@@ -87,9 +87,9 @@ for (const game of games.length ? games : ALL) {
       if (pic.n < 1000 && !oneBit) problems.push(`picture has only ${pic.n} colours (blank or nearly)`);
     } else problems.push('wrote no picture');
     const loading = problems.length && problems.every((m) => m === 'did not start its WebGPU pipeline' || /^picture has only \d+ colours/.test(m));
-    if (!loading || frames * 4 > MAX_FRAMES) break;
-    console.log(`${game}: still loading after ${frames} frames (${secs} s): again with ${frames * 4}`);
-    frames *= 4;
+    if (!loading || frames * 2 > MAX_FRAMES) break;
+    console.log(`${game}: still loading after ${frames} frames (${secs} s): again with ${frames * 2}`);
+    frames *= 2;
   }
   if (problems.length) {
     failed++;
