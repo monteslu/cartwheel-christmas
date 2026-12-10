@@ -436,6 +436,11 @@ static void render(void *user, double alpha) {
   if (!warm_busy()) builds_frame();
   hud_draw();
   cw_shell_draw();
+  if (cw_shell_screen_now() == CW_SHELL_TITLE) { /* the name over the shell's menu */
+    cw_r2d_begin(NULL);
+    hud_draw_title(cw_r2d_canvas_size(), (float)title_t / 60.0f);
+    cw_r2d_end();
+  }
 }
 
 static void draw_page(int index, cw_vec2 canvas, void *user) {
@@ -474,8 +479,7 @@ static void init(void *user) {
   cw_quality_auto(true, 0);
   static const char *const titles[2] = { "How to play", "Credits" };
   cw_shell_desc d = {
-    .title = "Tinsel Tracks",
-    .subtitle = "lay the track to the North Pole",
+    .title = "", /* the title screen draws its own logo (hud_draw_title) */
     .max_players = SEATS,
     .game_save_size = sizeof(save_data),
     .game_save_version = 1,
@@ -489,6 +493,8 @@ static void init(void *user) {
     .accent = { 1.0f, 0.82f, 0.3f, 1 },
   };
   d.title_items[0] = titles[0], d.title_items[1] = titles[1];
+  d.font = hud_font();
+  if (!d.font.id) CW_FATAL("train: the word font did not load");
   for (int s = 0; s < SEATS; s++) d.seat_names[s] = KIDS[s].name, d.seat_colors[s] = cw_hex((KIDS[s].color << 8) | 0xff);
   cw_shell_init(&d);
   a_accept = cw_action_find("ui_accept");
