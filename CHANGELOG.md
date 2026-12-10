@@ -16,6 +16,12 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
 - **Every game draws with the right program on every step Auto graphics takes**: the program tables are surveyed on
   Auto's in-between steps (High with shadows Medium, Medium with ambient occlusion off, Low with effects Very Low)
   too, and switched along each step both ways in play.
+- **Checks run for this release** on a Steam Machine and a 7600: Gingerbread Builders' whole game and newcomer run on
+  native WebGPU three times each; loading frames on every game (GL and WebGPU) with its control; the hitch gates of
+  Gingerbread Builders, Twinkle Tree, Elf Toyworks, Tinsel Tracks (every preset) and Sled Dash (every preset) with a
+  control; Snowpal Scramble's programs on every preset and both backends with its control; a program survey of all
+  18 native apps and the 9 Auto carts on both backends; every cart's smoke run; prompts, rules, cart art and version
+  checks.
 
 ## 0.18.3
 
