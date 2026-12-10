@@ -17,9 +17,10 @@ even-more-cartwheel-examples' beatsync game (MIT, same author).
 
 Houses and the carolling lantern: tools/blender/models.py in Blender (GPL-3.0-or-later, https://www.blender.org, used
 as a tool only: none of its code is in the game; the script and its output are MIT). The script is this repository's
-sleigh game's models.py with a door of its own on each house, numbered window glass and the lantern added.
+sleigh game's models.py with a door of its own on each house, numbered window glass, the lantern and the lamp post
+(its wreath's bow sized to the wreath) added.
 
-From this repository's sleigh game (MIT, same author; built by its tools/blender/models.py): the lamp post, pines, the
+From this repository's sleigh game (MIT, same author; built by its tools/blender/models.py): the pines, the
 big tree, bench, fence, lit bushes, snowman, presents and the three kids at the doors (assets/models/kid_a..c.glb). The
 night sky (src/sky.inc) is sleigh's world.c code.
 
