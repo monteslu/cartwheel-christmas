@@ -16,8 +16,8 @@ far = 120
 [node name="Key" parent="." type="DirectionalLight3D"]
 position = vec3(-4, 14, 10)
 rotation = vec3(-1.22, -0.28, 0)
-color = color(1.0, 0.86, 0.7, 1)
-energy = 3.2
+color = color(1.0, 0.8, 0.6, 1)
+energy = 3.7
 shadow = true
 shadow_size = 4096
 shadow_cascades = 2
@@ -28,16 +28,16 @@ cascade_fade = true
 
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.05, 0.035, 0.03, 1)
-ambient_color = color(1.0, 0.85, 0.7, 1)
-ambient_energy = 0.35
-sky_color = color(0.75, 0.8, 1.0, 1)
-ground_color = color(0.55, 0.32, 0.18, 1)
-hemi_energy = 0.55
+ambient_color = color(1.0, 0.82, 0.64, 1)
+ambient_energy = 0.2
+sky_color = color(1.0, 0.88, 0.74, 1)
+ground_color = color(0.55, 0.3, 0.16, 1)
+hemi_energy = 0.35
 
 [node name="Post" parent="." type="PostProcess"]
 msaa = 4
-tonemap = AGX
-exposure = 1.15
+tonemap = NEUTRAL
+exposure = 1.2
 bloom = true
 bloom_intensity = 0.08
 bloom_threshold = 1.4
@@ -46,5 +46,5 @@ ssao = true
 ssao_radius = 0.5
 ssao_intensity = 0.9
 vignette = true
-vignette_intensity = 0.25
+vignette_intensity = 0.32
 vignette_smoothness = 0.6

@@ -288,7 +288,7 @@ static void build_lamps(void) {
     cw_node_add_child(lamps[k], l);
     cw_node3d_set_position(l, (t3_vec3){ 0, -0.3f, 0 });
     cw_node_set(l, "color", cw_val_color(1.0f, 0.78f, 0.52f, 1));
-    cw_node_set(l, "energy", cw_val_float(26));
+    cw_node_set(l, "energy", cw_val_float(48));
     cw_node_set(l, "range", cw_val_float(14));
     cw_node_set(l, "decay", cw_val_float(2));
   }
@@ -534,7 +534,7 @@ void world_init(void) {
     cw_node3d_set_position(s, (t3_vec3){ 0, 6, -4 });
     cw_node3d_look_at(s, (t3_vec3){ 0, 1.5f, 1 }, (t3_vec3){ 0, 1, 0 });
     cw_node_set(s, "color", cw_val_color(0.55f, 0.68f, 1.0f, 1));
-    cw_node_set(s, "energy", cw_val_float(60));
+    cw_node_set(s, "energy", cw_val_float(40));
     cw_node_set(s, "angle", cw_val_float(1.0f));
     cw_node_set(s, "penumbra", cw_val_float(0.8f));
     cw_node_set(s, "range", cw_val_float(30));

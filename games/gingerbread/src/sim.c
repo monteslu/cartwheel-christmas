@@ -30,6 +30,10 @@ static const int PIECES[ROUNDS] = { 22, 24, 26 };
 #define SETTLE_LEN 3.5f
 #define SPAWN_GAP 3.0f   /* a new piece appears this far over the house's top */
 #define OFF_Y (-0.12f)   /* a piece whose lowest point drops under this is off the board */
+/* the look-aheads all the elves may run in one tick (a frame's worth of thinking): past it an elf goes with the best plan it
+ * has tried (its first look always runs) */
+#define LOOKS_A_TICK 4
+static int looks_left = LOOKS_A_TICK;
 
 static uint32_t mix32(uint32_t h) {
   h ^= h >> 16, h *= 0x7feb352du, h ^= h >> 15, h *= 0x846ca68bu, h ^= h >> 16;
@@ -56,7 +60,7 @@ int sim_order(uint32_t seed, int round, int i) {
     case 0: case 1: case 5: case 6: return PK_WALL;
     case 2: case 7: return PK_SLAB;
     case 3: case 8: return candy_of(r, round);
-    case 4: return candy_of(r >> 5, round);
+    case 4: { int k = candy_of(r >> 5, round); return k == PK_CANE ? PK_GUMDROP : k; } /* (one cane a floor: it lies across the middle) */
     default: return cycle % 2 == 0 ? PK_ICING : PK_BRICK;
   }
 }
@@ -280,6 +284,8 @@ static void profile_update(sim_board *bd) {
     float x = sim_col_x(bd, c);
     b2RayResult r = b2World_CastRayClosest(bd->world, (b2Pos){ x, 40 }, (b2Vec2){ 0, -41 }, b2DefaultQueryFilter());
     bd->profile[c] = r.hit ? (float)r.point.y : -0.3f;
+    int o = r.hit ? slot_of_body(bd, b2Shape_GetBody(r.shapeId)) : -1;
+    bd->profile_candy[c] = o >= 0 && PK_CANDY(bd->p[o].kind);
   }
 }
 
@@ -529,6 +535,7 @@ static void mixer_tick(sim_game *g, float dt) {
 
 void sim_tick(sim_game *g, const sim_input in_people[SEATS]) {
   float dt = TICK;
+  looks_left = LOOKS_A_TICK;
   g->ticks++;
   for (int s = 0; s < g->seats; s++) g->s[s].events = 0;
   for (int b = 0; b < g->boards; b++) g->b[b].events = 0;
@@ -687,6 +694,7 @@ static float bottom_half(int kind, int turn) {
   }
 }
 
+static int wall_slots(const sim_board *bd, float *xs);
 static float score_spot(const sim_game *g, const sim_seat *st, const sim_board *bd, int kind, int turn, float x, float *out_y) {
   float a = (float)turn * 1.5707964f;
   float from = fmaxf(bd->top, 0) + 2.5f;
@@ -730,6 +738,7 @@ static float score_spot(const sim_game *g, const sim_seat *st, const sim_board *
         float width = edge_r - edge_l;
         float d = fminf(x - edge_l, edge_r - x);
         s = 3 * flatk + (sm ? 1 : -3) + bot * 1.2f + (width > 1.6f ? 1.5f - fabsf(d - 0.3f) * 2.0f : -1.5f);
+        if (width < 0.5f) s -= 4; /* (never stood on another wall's top: a tower of walls topples) */
       }
       break;
     case PK_SLAB:
@@ -748,6 +757,13 @@ static float score_spot(const sim_game *g, const sim_seat *st, const sim_board *
       s += 2 * flatk + (sm ? 1 : -3) + bot * 0.9f - fabsf(x) * 0.4f;
       /* never on a roof's slope (it slides off) */
       if (!(sl && sr)) s -= 2;
+      /* and clear of the wall slots, where the next storey's walls stand */
+      {
+        float xs[8], near = 9;
+        int ns = wall_slots(bd, xs);
+        for (int k = 0; k < ns; k++) near = fminf(near, fabsf(x - xs[k]));
+        if (near < fmaxf(0.55f, hb + 0.22f)) s -= 4;
+      }
       break;
     case PK_ICING: s = bot; break;
   }
@@ -756,18 +772,18 @@ static float score_spot(const sim_game *g, const sim_seat *st, const sim_board *
 }
 
 /* the flat places on top of the house (and the bare board): runs of the profile within 5 cm of one height, at least
- * 0.45 m wide, on the board */
+ * 0.45 m wide, on the board; on candy only for candy (a gumdrop on a cane lying down), each run all candy or none */
 typedef struct { float y, x0, x1; } plat;
-static int platforms(const sim_board *bd, plat *out, int cap) {
+static int platforms(const sim_board *bd, plat *out, int cap, bool candy) {
   int n = 0, c = 0;
   while (c < PROFILE_N) {
     float x = sim_col_x(bd, c);
-    if (x < -bd->half_w + 0.03f || x > bd->half_w - 0.03f || bd->profile[c] < -0.1f) { c++; continue; }
+    if (x < -bd->half_w + 0.03f || x > bd->half_w - 0.03f || bd->profile[c] < -0.1f || (!candy && bd->profile_candy[c])) { c++; continue; }
     int e = c;
     float lo = bd->profile[c], hi = lo;
     while (e + 1 < PROFILE_N) {
       float v = bd->profile[e + 1], xx = sim_col_x(bd, e + 1);
-      if (xx > bd->half_w - 0.03f || fmaxf(hi, v) - fminf(lo, v) > 0.05f) break;
+      if (xx > bd->half_w - 0.03f || (!candy && bd->profile_candy[e + 1]) || bd->profile_candy[e + 1] != bd->profile_candy[c] || fmaxf(hi, v) - fminf(lo, v) > 0.05f) break;
       lo = fminf(lo, v), hi = fmaxf(hi, v), e++;
     }
     float w = (float)(e - c + 1) * (2 * bd->half_w + 1.2f) / (float)PROFILE_N;
@@ -801,6 +817,16 @@ static float top_at(const sim_board *bd, float x, float half, float *spread) {
   *spread = hi - lo;
   return hi;
 }
+/* a spot whose footing (where the piece's bottom, turned, would rest) is candy: nothing stands square on a gumdrop or a cane */
+static bool on_candy(const sim_board *bd, int kind, int turn, float x) {
+  float hb = bottom_half(kind, turn), top = -9;
+  int c0 = sim_col(bd, x - hb), c1 = sim_col(bd, x + hb);
+  for (int c = c0; c <= c1; c++) top = fmaxf(top, bd->profile[c]);
+  /* only where it would rest: candy on the floor under a slab laid across two walls is no footing */
+  for (int c = c0; c <= c1; c++)
+    if (bd->profile_candy[c] && bd->profile[c] > top - 0.12f) return true;
+  return false;
+}
 /* walls and slabs go by the slots: walls in pairs a slab's reach apart, storey over storey; a slab across two walls of
  * one height */
 static int blueprint_storey(const sim_board *bd, int kind, cand *c, int n, int cap) {
@@ -824,7 +850,8 @@ static int blueprint_storey(const sim_board *bd, int kind, cand *c, int n, int c
     }
     for (int k = 0; k + 1 < ns; k++) {
       float m = (xs[k] + xs[k + 1]) * 0.5f, y = top_at(bd, m, 0.14f, &sp);
-      if (sp < 0.05f) n = add_cand(c, n, cap, m, 0, 6 + y); /* an inner wall under the middle of the slab to come */
+      /* an inner wall under the middle of the slab to come (not where the candy of the floor below sits) */
+      if (sp < 0.05f && !on_candy(bd, PK_WALL, 0, m)) n = add_cand(c, n, cap, m, 0, 6 + y);
     }
   } else if (kind == PK_SLAB) {
     for (int k = 0; k + 1 < ns; k++) {
@@ -837,7 +864,7 @@ static int blueprint_storey(const sim_board *bd, int kind, cand *c, int n, int c
 }
 static int blueprint(const sim_board *bd, int kind, cand *c, int cap) {
   plat P[32];
-  int np = platforms(bd, P, 32), n = blueprint_storey(bd, kind, c, 0, cap);
+  int np = platforms(bd, P, 32, PK_CANDY(kind)), n = blueprint_storey(bd, kind, c, 0, cap);
   for (int i = 0; i < np; i++) {
     const plat *p = &P[i];
     float w = p->x1 - p->x0, mid = (p->x0 + p->x1) * 0.5f;
@@ -885,26 +912,32 @@ static int blueprint(const sim_board *bd, int kind, cand *c, int cap) {
           for (float x = p->x0 + 0.24f; x <= p->x1 - 0.24f + 1e-4f; x += 0.05f) {
             float near = 9;
             for (int k = 0; k < ns; k++) near = fminf(near, fabsf(x - xs[k]));
-            if (near < 0.55f) continue; /* (a candy's reach and a wall's half) */
-            n = add_cand(c, n, cap, x, kind == PK_CANE ? 1 : 0, 5 + p->y * 0.5f - fabsf(fabsf(x) - 0.3f) * 0.5f); /* (two side by side on a floor) */
+            if (near < fmaxf(0.55f, bottom_half(kind, kind == PK_CANE ? 1 : 0) + 0.22f)) continue; /* (a candy's reach and a wall's half: a cane lying down keeps its whole length clear of the walls' feet) */
+            n = add_cand(c, n, cap, x, kind == PK_CANE ? 1 : 0, 5 + p->y * 0.5f - (kind == PK_CANE ? fabsf(x) : fabsf(fabsf(x) - 0.3f)) * 0.5f); /* (two side by side on a floor; a cane across the middle) */
           }
         }
         break;
       case PK_ICING: n = add_cand(c, n, cap, mid, 0, p->y); break;
     }
   }
+  int kept = 0;
   for (int k = 0; k < n; k++) {
     float lim = bd->half_w - 0.1f;
     c[k].x = c[k].x < -lim ? -lim : c[k].x > lim ? lim : c[k].x;
+    if (kind != PK_ICING && on_candy(bd, kind, c[k].t, c[k].x)) {
+      if (!PK_CANDY(kind)) continue; /* nothing square stands on candy */
+      c[k].s -= 1;
+    }
+    c[kept++] = c[k];
   }
-  return n;
+  return kept;
 }
 /* the look-ahead: the piece set down at (x, turn) in the board's world, the world stepped LOOK ticks, then put back
  * exactly as it was (a Box2D snapshot restored in place). How much fell off the board, how far the piece turned. */
 #define LOOK 110
 static uint8_t *snap_buf;
 static int snap_cap;
-static float look_ahead(sim_board *bd, int kind, float x, int turn, float y) {
+static float look_ahead(sim_board *bd, int kind, float x, int turn, float y, float vy) {
   int need = b2World_GetSnapshot(bd->world, NULL, 0);
   if (need <= 0) return 0;
   if (need > snap_cap) {
@@ -914,12 +947,15 @@ static float look_ahead(sim_board *bd, int kind, float x, int turn, float y) {
   }
   b2World_GetSnapshot(bd->world, snap_buf, snap_cap);
   float a = (float)turn * 1.5707964f;
+  /* the house's pieces' angles now: a piece that knocks another crooked is as bad as one that lands crooked */
+  float before[MAX_PIECES];
+  for (int i = 0; i < bd->n; i++) before[i] = bd->p[i].state == P_LIVE ? b2Rot_GetAngle(b2Body_GetRotation(bd->p[i].body)) : 0;
   int slot = free_slot(bd);
   if (slot < 0) return 0;
   sim_piece save = bd->p[slot];
   int saved_n = bd->n;
   bd->p[slot].kind = kind, bd->p[slot].x = x, bd->p[slot].y = y, bd->p[slot].a = a;
-  make_body(bd, slot, 0, -1.0f);
+  make_body(bd, slot, 0, vy);
   b2BodyId tmp = bd->p[slot].body;
   /* the bodies resting now may be asleep: wake the ones the piece lands near (it wakes what it touches anyway) */
   for (int k = 0; k < LOOK; k++) b2World_Step(bd->world, TICK, 4);
@@ -933,11 +969,17 @@ static float look_ahead(sim_board *bd, int kind, float x, int turn, float y) {
     else {
       b2Vec2 v = b2Body_GetLinearVelocity(body);
       if (fabsf(v.x) + fabsf(v.y) > 0.8f) bad += 0.7f; /* still sliding: likely to go */
+      else if (i != slot && q->on_house && !PK_CANDY(q->kind)) {
+        float d = fabsf(b2Rot_GetAngle(b2Body_GetRotation(body)) - before[i]);
+        while (d > 3.1415927f) d = fabsf(d - 6.2831853f);
+        if (d > 0.08f) bad += 1.5f; /* knocked crooked */
+      }
     }
   }
   float da = fabsf(b2Rot_GetAngle(b2Body_GetRotation(tmp)) - a);
   while (da > 3.1415927f) da = fabsf(da - 6.2831853f);
-  if (kind != PK_MINT) bad += fminf(da, 1.0f) * 1.5f;
+  /* landing crooked: a little tilt the icing dab eases upright; more stays crooked */
+  if (kind != PK_MINT) bad += da > 0.1f ? 3.0f + fminf(da, 1.0f) * 3.0f : da * 1.5f;
   if (!b2World_RestoreFromSnapshot(bd->world, snap_buf, need)) CW_FATAL("gingerbread: the look-ahead could not restore its board");
   bd->p[slot] = save, bd->n = saved_n;
   return bad;
@@ -947,27 +989,33 @@ static void cpu_plan(sim_game *g, int s) {
   sim_seat *st = &g->s[s];
   sim_board *bd = &g->b[st->board];
   sim_piece *p = &bd->p[st->piece];
-  static const float ERR[3] = { 0.22f, 0.08f, 0.03f };
+  static const float ERR[3] = { 0.08f, 0.08f, 0.03f }; /* (a Gentle elf is slower and never looks ahead; it still sets a piece down square) */
   int lv = st->level < 0 ? 0 : st->level > 2 ? 2 : st->level;
   enum { CAP = 128 };
   cand c[CAP];
   int nc = blueprint(bd, p->kind, c, CAP);
   float y;
-  /* nowhere a builder would choose: the best of the old column-by-column scores */
+  /* nowhere a builder would choose: the best two of the old column-by-column scores (the look-ahead picks) */
   if (!nc) {
-    float best = -1e9f;
+    float best[2] = { -1e9f, -1e9f };
+    cand g2[2] = { { 0 } };
     for (int t = 0; t < (PIECE[p->kind].turns >= 2 ? 2 : 1); t++)
       for (float x = -bd->half_w + 0.15f; x <= bd->half_w - 0.15f; x += 0.1f) {
         float sc = score_spot(g, st, bd, p->kind, t, x, &y);
-        if (sc > best && nc < CAP) best = sc, c[0].x = x, c[0].t = t, c[0].s = sc, nc = 1;
+        if (sc < -1e8f) continue;
+        if (p->kind != PK_ICING && on_candy(bd, p->kind, t, x)) sc -= 8;
+        if (sc > best[0]) best[1] = best[0], g2[1] = g2[0], best[0] = sc, g2[0] = (cand){ x, sc, t };
+        else if (sc > best[1] && fabsf(x - g2[0].x) > 0.3f) best[1] = sc, g2[1] = (cand){ x, sc, t };
       }
+    for (int k = 0; k < 2; k++)
+      if (best[k] > -1e8f) nc = add_cand(c, nc, CAP, g2[k].x, g2[k].t, g2[k].s);
     if (!nc) { st->aim_x = p->x, st->aim_turn = p->turn; return; }
   }
   /* Together: keep to your own part of the board when it is as good */
   if (g->mode == MODE_TOGETHER)
     for (int k = 0; k < nc; k++) c[k].s -= fabsf(c[k].x - st->lane_x) * 0.4f;
-  /* the best few, tried in its head first by a Normal or Clever elf (a Gentle one goes with a good idea) */
-  enum { TOP = 4 };
+  /* the best few, best first */
+  enum { TOP = 8 };
   int top[TOP] = { 0 }, nt = 0;
   for (int r = 0; r < TOP && r < nc; r++) {
     int b = -1;
@@ -978,17 +1026,23 @@ static void cpu_plan(sim_game *g, int s) {
     }
     if (b >= 0) top[nt++] = b;
   }
+  /* a Normal or Clever elf tries them in its head first and goes with the best that stands square (a Clever one minds
+   * a wobble most); a Gentle one goes with the first idea */
   int pick = top[0];
   if (lv >= CPU_NORMAL && p->kind != PK_ICING) {
     float best = -1e9f;
     for (int u = 0; u < nt; u++) {
       cand *k = &c[top[u]];
+      /* the plans come best first and the look-ahead only takes away: none left can beat the best tried */
+      if (best >= k->s) break;
+      if (looks_left <= 0 && best > -1e8f) break;
       float ly = land_y(bd, p->kind, k->x, (float)k->t * 1.5707964f, fmaxf(bd->top, 0) + 2.5f);
       if (ly < -1) continue;
-      float sc = k->s - look_ahead(bd, p->kind, k->x, k->t, ly) * (lv == CPU_CLEVER ? 5.0f : 3.0f);
+      looks_left--;
+      float sc = k->s - look_ahead(bd, p->kind, k->x, k->t, ly, -fminf(g->fall_speed, 2.5f)) * (lv == CPU_CLEVER ? 5.0f : 3.0f);
       if (sc > best) best = sc, pick = top[u];
     }
-  } else if (nt > 1 && rng01(&st->rng) < 0.35f) pick = top[1];
+  }
   st->aim_x = c[pick].x + (rng01(&st->rng) * 2 - 1) * ERR[lv];
   st->aim_turn = c[pick].t;
 }
@@ -1005,7 +1059,9 @@ void sim_cpu_input(sim_game *g, int s, sim_input *in) {
   st->think += TICK;
   if (st->think < DELAY[lv]) return;
   /* plan on the first look, and again every 0.75 s (the house moves) */
-  if (before < DELAY[lv] || (int)(st->think / 0.75f) != (int)(before / 0.75f)) cpu_plan(g, s);
+  /* the autopilot on a person's seat with the help on goes for the twinkle, as a person would */
+  if (st->human && st->help_x < 90) st->aim_x = st->help_x, st->aim_turn = st->help_turn;
+  else if (before < DELAY[lv] || (int)(st->think / 0.75f) != (int)(before / 0.75f)) cpu_plan(g, s);
   float dx = st->aim_x - p->x;
   in->steer = clampf(dx * 2.5f, -1, 1);
   if (fabsf(dx) < 0.03f) in->steer = 0;
@@ -1040,8 +1096,11 @@ bool sim_best_spot(sim_game *g, int s, float *x, int *turn) {
   if (st->piece < 0) return false;
   int lv = st->level;
   uint32_t r = st->rng;
+  int looks = looks_left;
+  looks_left = 1 << 20; /* (the cue is the screen's, never the elves' thinking time) */
   st->level = CPU_CLEVER;
   cpu_plan(g, s);
+  looks_left = looks;
   *x = st->aim_x, *turn = st->aim_turn;
   st->level = lv, st->rng = r;
   return true;
@@ -1053,4 +1112,22 @@ float sim_land_at(const sim_game *g, int s, float x, int turn) {
   if (st->piece < 0) return -9;
   const sim_board *bd = &g->b[st->board];
   return land_y(bd, bd->p[st->piece].kind, x, (float)turn * 1.5707964f, fmaxf(bd->top, 0) + 2.5f);
+}
+
+/* how crooked a house is: its structural pieces (walls, slabs, bricks, the roof) that stand on the house tilted more
+ * than 10 degrees off square (a roof off upright) */
+int sim_crooked(const sim_game *g, int b, int *of) {
+  const sim_board *bd = &g->b[b];
+  int n = 0, all = 0;
+  for (int i = 0; i < bd->n; i++) {
+    const sim_piece *p = &bd->p[i];
+    if (p->state != P_LIVE || !p->on_house || PK_CANDY(p->kind)) continue;
+    float a = fmodf(fabsf(p->a), 6.2831853f);
+    float q = p->kind == PK_ROOF ? (a > 3.1415927f ? 6.2831853f - a : a) : fmodf(a, 1.5707964f);
+    if (p->kind != PK_ROOF && q > 0.7853982f) q = 1.5707964f - q;
+    all++;
+    if (q > 0.1745f) n++;
+  }
+  if (of) *of = all;
+  return n;
 }

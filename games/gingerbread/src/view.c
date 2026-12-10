@@ -52,9 +52,11 @@ void view_tick(const sim_game *g, float dt, bool snap) {
 }
 
 void view_judge(const sim_game *g, int b, float t) {
-  float bx = board_x(g, b), hw = g->b[b].half_w;
+  float hw = g->b[b].half_w;
+  /* the house and, to its right, the judges' row (their cards held up beside it, never over it) */
+  float x0 = board_x(g, b) - hw - 0.5f, x1 = judge_x(g, b, 2) + judge_gap(g) * 0.5f + 0.3f, bx = (x0 + x1) * 0.5f;
   float top = fmaxf(3.0f, g->b[b].height + 1.4f);
-  float h = (top + 1.6f) * 1.1f, w = 2 * hw + 2.6f; /* the judges' feet at the foot of the picture, the house's top under the HUD's words */
+  float h = (top + 1.6f) * 1.1f, w = x1 - x0; /* the judges' feet at the foot of the picture, the house's top under the HUD's words */
   float k = fminf(1, t / 0.7f);
   k = k * k * (3 - 2 * k);
   float td = fit(w, h, fov), ty = -1.2f + h * 0.5f;

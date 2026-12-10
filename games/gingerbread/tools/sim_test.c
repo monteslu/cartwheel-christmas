@@ -1,6 +1,6 @@
 /* gingerbread's rules, headless (tests/gingerbread-rules.mjs runs it): the physics of a house (a straight stack stands,
  * a crooked roof slides off, icing holds a house the mixer would shake down), whole rounds of computer elves on every
- * level and both modes (houses built, stars given, nothing stuck), a person who never touches the pad, the judges,
+ * level and both modes (houses built, stars given, nothing stuck, the houses square), a person who never touches the pad, the judges,
  * and determinism. Every part has a control that must fail; a caught control prints "CONTROL ... caught".
  *
  *   gingerbread_test [--verbose]
@@ -171,6 +171,71 @@ static void judges(void) {
   }
 }
 
+/* four people on the autopilot with the builder's help on, as the _auto cart plays (main.c: the cue each new piece and
+ * every 45 ticks, then the computer elf's input for each person) */
+static int autopilot_crooked(int round, int level, uint32_t seed) {
+  sim_round_init(&G, MODE_CONTEST, round, 4, level, true, seed);
+  uint32_t last_id[SEATS] = { 0 };
+  float cx[SEATS] = { 0 };
+  int ct[SEATS] = { 0 };
+  for (int t = 0; G.state != R_DONE && t < 60 * 200; t++) {
+    sim_input in[SEATS] = { 0 };
+    for (int s = 0; s < 4; s++) {
+      sim_seat *st = &G.s[s];
+      st->help_x = 99;
+      if (st->piece >= 0 && G.state == R_PLAY) {
+        const sim_piece *p = &G.b[st->board].p[st->piece];
+        if (p->id != last_id[s] || G.ticks % 45 == 0) {
+          float x;
+          int tt;
+          if (sim_best_spot(&G, s, &x, &tt)) cx[s] = x, ct[s] = tt;
+          last_id[s] = p->id;
+        }
+        st->help_x = cx[s], st->help_turn = ct[s];
+      }
+      sim_cpu_input(&G, s, &in[s]);
+    }
+    sim_tick(&G, in);
+  }
+  int cr = 0;
+  for (int b = 0; b < G.boards; b++) cr += sim_crooked(&G, b, NULL);
+  return cr;
+}
+
+/* square houses: the elves build storeys that stand straight (walls upright, slabs and roofs level), over whole rounds
+ * of every round's pieces (canes from round two, the mixer in round three). The measure is checked first on a house
+ * put up crooked on purpose, its control. */
+static void square(void) {
+  bare(&G);
+  sim_test_place(&G, 0, PK_WALL, -0.9f, 0.62f, 0);
+  sim_test_place(&G, 0, PK_WALL, 0.9f, 0.62f, 0);
+  run_ticks(&G, 60);
+  sim_test_place(&G, 0, PK_SLAB, 0, 1.24f + 0.13f + 0.01f, 0);
+  sim_test_place(&G, 0, PK_WALL, 1.25f, 0.7f, 0.4f); /* leant on the house's right side */
+  run_ticks(&G, 30);
+  int of, c = sim_crooked(&G, 0, &of);
+  CONTROL(c >= 1, "a wall leant on a little house counts as crooked (%d of %d)", c, of);
+  static const char *LV[2] = { "gentle", "normal" };
+  for (int lv = 0; lv < 2; lv++) {
+    int cr = 0, houses = 0;
+    for (uint32_t seed = 1; seed <= 3; seed++)
+      for (int r = 0; r < ROUNDS; r++) {
+        uint32_t h;
+        int placed;
+        float best;
+        round_run(MODE_CONTEST, r, 1, lv, seed * 31 + (uint32_t)r, false, &h, &placed, &best);
+        for (int b = 0; b < G.boards; b++) cr += sim_crooked(&G, b, NULL), houses++;
+      }
+    float per = (float)cr / (float)houses;
+    if (verbose) printf("     %s: %d crooked pieces over %d houses\n", LV[lv], cr, houses);
+    CHECK(per <= 2.0f, "%s elves build square: %.2f crooked pieces a house (2 or fewer)", LV[lv], per);
+  }
+  int cr = 0;
+  for (int r = 0; r < ROUNDS; r++)
+    for (uint32_t seed = 3; seed <= 4; seed++) cr += autopilot_crooked(r, CPU_GENTLE, seed);
+  CHECK((float)cr / 24.0f <= 1.5f, "four people on the autopilot with the help build square: %.2f crooked pieces a house (1.5 or fewer)", (float)cr / 24.0f);
+}
+
 int main(int argc, char **argv) {
   verbose = argc > 1 && !strcmp(argv[1], "--verbose");
   physics();
@@ -178,6 +243,7 @@ int main(int argc, char **argv) {
   judges();
   determinism();
   rounds();
+  square();
   sim_round_free(&G);
   printf("%s: %d failures, %d controls caught\n", failures ? "FAIL" : "ok", failures, controls);
   return failures ? 1 : 0;

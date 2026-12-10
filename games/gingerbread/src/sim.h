@@ -81,6 +81,7 @@ typedef struct {
   sim_piece p[MAX_PIECES];
   int n;                       /* slots used (a high water mark) */
   float profile[PROFILE_N];    /* the house's top at PROFILE_N columns from -half_w - 0.6 to half_w + 0.6 */
+  bool profile_candy[PROFILE_N]; /* that top is a candy (nothing square stands on candy) */
   float height;                /* the highest point of the house (pieces connected to the board) */
   float top;                   /* the highest point of anything on the board (for the spawn) */
   int candy, walls_up, roofs, lost, placed, iced_times;
@@ -102,6 +103,7 @@ typedef struct {
   int icing;
   int left;                    /* pieces still to come this round (the tray of pieces) */
   float help_x;                /* the builder's help: the good spot a person's piece eases onto when let go near it (99 none) */
+  int help_turn;               /* and its quarter turns */
   int placed, lost, candy_placed, roofs_placed;
   uint32_t events;
   /* the computer elf's plan */
@@ -163,5 +165,7 @@ float sim_land_at(const sim_game *g, int s, float x, int turn);
 /* the rules test (tools/sim_test.c) only */
 int sim_test_place(sim_game *g, int b, int kind, float x, float y, float a);
 int sim_test_ice(sim_game *g, int b);
+/* structural pieces of board b's house tilted more than 10 degrees off square (of: how many there are) */
+int sim_crooked(const sim_game *g, int b, int *of);
 
 #endif

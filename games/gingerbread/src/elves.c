@@ -36,6 +36,8 @@ typedef struct elf {
 /* how far apart the judges stand (metres) so their cards, drawn a fixed size on the screen, sit side by side and never
  * over each other: the HUD works it out from the judges' camera each frame */
 float elves_judge_gap;
+float judge_gap(const sim_game *g) { return fmaxf(g->mode == MODE_TOGETHER ? 1.2f : 0.95f, elves_judge_gap); }
+float judge_x(const sim_game *g, int b, int k) { return board_x(g, b) + g->b[b].half_w + 0.55f + ((float)k + 0.5f) * judge_gap(g); }
 
 static struct {
   cw_node root;
@@ -378,17 +380,19 @@ void elves_tick(const sim_game *g, float dt) {
     e->t += dt;
     float appear = fminf(1, fmaxf(0, (E.judge_t - 0.12f * (float)k) / 0.35f));
     cw_node_set(e->node, "visible", cw_val_bool(appear > 0));
-    cw_node_set(E.cards[k], "visible", cw_val_bool(appear > 0));
-    float bx = board_x(g, E.judge_board) + ((float)k - 1) * fmaxf(g->mode == MODE_TOGETHER ? 1.2f : 0.95f, elves_judge_gap);
+    float bx = judge_x(g, E.judge_board, k);
     float hop = appear < 1 ? sinf(appear * 3.14159f) * 0.4f : 0;
     float raise = fminf(1, fmaxf(0, (E.judge_t - 0.5f - 0.35f * (float)k) / 0.3f));
+    /* the card comes out as it goes up, when the HUD draws its picture and stars on it (never a blank card) */
+    cw_node_set(E.cards[k], "visible", cw_val_bool(raise > 0));
     float up_t[2] = { 0.3f + 2.2f * raise, 0.3f + 2.2f * raise }, fwd_t[2] = { 0.6f * raise, 0.6f * raise };
     e->hop_y = hop;
     t3_vec3 pos = { bx, 0, 1.45f };
     pose(e, dt, pos, 0, up_t, fwd_t, 0, 0, 0.02f * sinf(e->t * 3), raise, raise > 0.9f ? EYES_HAPPY : EYES_OPEN, raise > 0.9f ? MOUTH_OPEN : MOUTH_SMILE);
     /* the card, held up over the judge's head */
     cw_node3d_set_position(E.cards[k], (t3_vec3){ bx, ELF_MID + 0.15f + 0.55f * raise + hop, 1.6f });
-    cw_node3d_set_scale(E.cards[k], (t3_vec3){ appear, appear, appear });
+    float cs = raise * raise * (3 - 2 * raise); /* (as the HUD's card grows over it) */
+    cw_node3d_set_scale(E.cards[k], (t3_vec3){ cs, cs, cs });
   }
 }
 

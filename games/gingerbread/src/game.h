@@ -57,6 +57,10 @@ extern game_state GS;
 float board_x(const sim_game *g, int b);
 /* a seat's board's world x */
 float seat_board_x(const sim_game *g, int s);
+/* where judge k (0..2) stands when board b is judged: in a row on the counter to the right of the house, so neither the
+ * judges nor their cards ever hide it */
+float judge_x(const sim_game *g, int b, int k);
+float judge_gap(const sim_game *g);
 
 /* world.c: the kitchen, the boards, the mixer */
 void world_init(void);

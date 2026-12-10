@@ -257,7 +257,7 @@ static void cues(void) {
       last_id[s] = p->id;
     }
     g_cue_x[s] = cx[s];
-    st->help_x = cx[s];
+    st->help_x = cx[s], st->help_turn = ct[s];
     g_cue_turn[s] = (p->turn % 2) != (ct[s] % 2) ? 1.0f : 0.0f;
   }
 }
