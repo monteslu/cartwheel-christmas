@@ -28,6 +28,15 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
 - **"Toot toot!" grows in and shrinks away** as the train sets off, always at full strength (it used to fade out), and
   the train's other words wait their turn instead of drawing on top of it.
 - **The stop's name fits inside the "Pick a stop" panel.**
+- **Jingle Pins draws its alley with every program it needs when Auto graphics steps down in play.** Auto's rung
+  between Low and Very Low (Low with effects at Very Low) asked for 16 program states the table lacked, so a browser
+  that stepped down drew the lane, walls, rails, presents and crowd with a near program (no shadows or fog) and logged
+  an error for each. They are in the table now.
+- **Jingle Pins: the "Great!" cheer sits on a dark card edged in gold**, so it reads over the busy lane behind it.
+- **Jingle Pins: the throws check runs as four gates** (bumpers, release, nudge, hurry), so none holds a slow lane for long.
+- **Lantern Choir: the bow on each wreath is a bow** (loops up and out, tails hanging apart, sized to its wreath), not a
+  big red "V" on the lamp posts.
+- **Lantern Choir's cover shows all four carolers** in front of the open door, with the sky above for the name.
 
 ## 0.18.1
 
@@ -39,15 +48,6 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
 - **Elf Toyworks' launcher art shows what it says**: each screenshot is taken at its moment in the game (the night its
   label names, the results card for "The results"), the README picture is Busy Belts, and the cover stands on Sleigh
   Eve's blue rug.
-- **Jingle Pins draws its alley with every program it needs when Auto graphics steps down in play.** Auto's rung
-  between Low and Very Low (Low with effects at Very Low) asked for 16 program states the table lacked, so a browser
-  that stepped down drew the lane, walls, rails, presents and crowd with a near program (no shadows or fog) and logged
-  an error for each. They are in the table now.
-- **Jingle Pins: the "Great!" cheer sits on a dark card edged in gold**, so it reads over the busy lane behind it.
-- **Jingle Pins: the throws check runs as four gates** (bumpers, release, nudge, hurry), so none holds a slow lane for long.
-- **Lantern Choir: the bow on each wreath is a bow** (loops up and out, tails hanging apart, sized to its wreath), not a
-  big red "V" on the lamp posts.
-- **Lantern Choir's cover shows all four carolers** in front of the open door, with the sky above for the name.
 
 ## 0.18.0
 
