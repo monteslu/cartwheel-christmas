@@ -2,6 +2,17 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.18.1
+
+- **Elf Toyworks' computer elves spread out**: a bench, booth or table another elf stands by or is headed for now
+  counts as further away, so helpers take the free bench a few steps on instead of crowding one, and an elf with
+  nothing to do steps away from the others. Four computer elves stand three in a bunch a third less often.
+- **Cosy Start's rug is no longer half empty**: two of its hammer benches moved from the wall to the lower middle of
+  the rug, below the wrap table.
+- **Elf Toyworks' launcher art shows what it says**: each screenshot is taken at its moment in the game (the night its
+  label names, the results card for "The results"), the README picture is Busy Belts, and the cover stands on Sleigh
+  Eve's blue rug.
+
 ## 0.18.0
 
 - **Twinkle Tree** (new): an ornament match puzzle on big Christmas trees for one to four players on one screen. Every
