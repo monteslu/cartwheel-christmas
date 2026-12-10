@@ -47,7 +47,7 @@ the host; playable solo (computer players fill empty seats).
 | `scripts/games.sh [targets\|release]` | the game list (`games.txt`), or the ninja targets CI builds |
 | `node tests/gate.mjs --gates-file <game>-gates.json [gate ...]` | a game's gates (the engine's gate runner) |
 | `node tests/cart-smoke.mjs [game ...]` | a short headless run of each game's cart (what CI runs); a game still on its loading screen runs again with four times the frames |
-| `node tests/loading-frames.mjs [game ...]` | no loading frame of any game holds more than 150 ms of the game's own work (romdev, the engine's profiler), with a control |
+| `node tests/loading-frames.mjs [game ...]` | no loading frame of any game holds more than 250 ms of the game's own work (the steps aim at tens of ms) (romdev, the engine's profiler), with a control |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version, with a control |
 | `node tests/cart-art.mjs` | every release cart carries its launcher art |
 | `node tests/no-game-keys.mjs` | no game binds or names a key |

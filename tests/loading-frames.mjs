@@ -12,15 +12,15 @@
 // last picture (the bar at 100%, or wherever it stood).
 //
 // Must hold for each game and backend: no loading frame holds more than --max ms of work the game can cut (default
-// 150: the steps aim at a few tens of milliseconds, and the smallest piece of some (one model file read, one texture
-// decoded or painted) is about 100 ms on the 890M; a window not redrawn for longer starts to look locked up; before
-// this check, frames of one to three seconds). Not counted: the engine's own shader phase (its renders outside the game's init, warm-up and
+// 250: the steps aim at a few tens of milliseconds, but the smallest piece of some (one model file read, one texture
+// decoded or painted) is 100 to 250 ms on the 890M and the Steam Machine; before this check, loading frames of the
+// games' own work held the window for 0.6 to 1.5 s; the control holds it for over a second). Not counted: the engine's own shader phase (its renders outside the game's init, warm-up and
 // update), and the longest one render the game asked for in that frame (cw_pipeline_render: a new graphics setting's
 // passes, or a scene's first programs, are made in that call, which cannot be cut). Everything else counts (its init,
 // a warm-up step, a second render in the same frame).
 // The trace must reach past the loading (60 frames of play at its end).
 //
-//   node tests/loading-frames.mjs [--gpu gl|webgpu|gl,webgpu] [--max 150] [--frames 480] [--json <file>]
+//   node tests/loading-frames.mjs [--gpu gl|webgpu|gl,webgpu] [--max 250] [--frames 480] [--json <file>]
 //                                 [--cart-dir <dir>] [game ...]
 //   node tests/loading-frames.mjs --control
 //       the control: Sled Dash with SLED_WARM_BUDGET_MS=100000 (its last warm-up renders, about 300, all in one
@@ -40,7 +40,7 @@ const VALUED = new Set(['--gpu', '--max', '--json', '--cart-dir', '--frames']);
 const opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const control = argv.includes('--control');
 const gpus = opt('--gpu', control ? 'gl' : 'gl,webgpu').split(',');
-const maxMs = +opt('--max', '150');
+const maxMs = +opt('--max', '250');
 const cartDir = resolve(ROOT, opt('--cart-dir', process.env.BG_CART_DIR || 'build/cart-wgpu/carts'));
 const jsonOut = opt('--json', '');
 const ALL = readFileSync(join(ROOT, 'games.txt'), 'utf8').split('\n').map((l) => l.trim().split(/\s+/)).filter((w) => w[0] && !w[0].startsWith('#') && w[1] !== 'dev').map((w) => w[0]);
