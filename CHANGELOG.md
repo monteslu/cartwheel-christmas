@@ -23,6 +23,14 @@ Releases of cartwheel-christmas. Each version's section is its GitHub release no
 
 ## 0.18.1
 
+- **No game's loading screen stands still any more**: Lantern Choir, Gingerbread Builders, Twinkle Tree, Tinsel Tracks
+  and Elf Toyworks held the loading screen for one to three seconds at a time while they set up (their fonts, painted
+  textures, models and the drawing of every graphics setting, all in one frame). That work is now cut into small
+  steps, one a frame, so the bar keeps moving: on a laptop GPU the longest loading frame of each game's own work went
+  from 0.6 to 1.5 seconds down to about a tenth of a second. Starlight Sleigh's town no longer pauses its first title
+  frame (its models are read under the loading screen), and Sled Dash reads its snow textures one a frame.
+- **Tinsel Tracks and Sled Dash no longer free part of their warm-up scene inside a loading phase**, which could crash
+  Tinsel Tracks soon after loading.
 - **Elf Toyworks' computer elves spread out**: a bench, booth or table another elf stands by or is headed for now
   counts as further away, so helpers take the free bench a few steps on instead of crowding one, and an elf with
   nothing to do steps away from the others. Four computer elves stand three in a bunch a third less often.
