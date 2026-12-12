@@ -2,6 +2,13 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.20.1
+
+- **Built with cartwheel-engine 0.127.3** (from 0.127.0). Its work on objects that follow drawn ground makes games
+  with engine terrain smoother; none of these nine games uses that terrain, so they play as before.
+- The engine also fixes a model that changes its shape between copies drawing with missing parts on a GL host, and
+  triangle culling on a WebGPU host dropping triangles of two shapes that share their triangle list.
+
 ## 0.20.0
 
 - **Show controls** in Settings (On or Off, On by default, kept for next time): Off hides the reminder of the buttons
