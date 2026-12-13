@@ -2,6 +2,14 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.20.2
+
+- **Built with cartwheel-engine 0.127.4** (from 0.127.3). On a WebGPU host the engine now sends large buffers to the
+  GPU in parts of 4 MiB, where one very large write on a scene change could stop a game. None of these nine games
+  loads that much at once, so they play as before.
+- The engine also stops a light turned down to zero from taking a place among the lights that shine through
+  volumetric fog; none of these games uses that fog.
+
 ## 0.20.1
 
 - **Built with cartwheel-engine 0.127.3** (from 0.127.0). Its work on objects that follow drawn ground makes games
