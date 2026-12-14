@@ -17,7 +17,7 @@ set(SL_ART ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Starlight Sleigh"
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)
   set(SL_ART)
 endif()
-cw_add_app(sleigh SOURCES ${SL_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt ${SL_PROGRAMS} ${SL_ART})
+cw_add_app(sleigh PLAYERS 4 SOURCES ${SL_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt ${SL_PROGRAMS} ${SL_ART})
 cw_add_app(sleigh_auto SOURCES ${SL_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt ${SL_PROGRAMS} ${SL_ART})
 target_compile_definitions(sleigh_auto PRIVATE SLEIGH_AUTO=1)
 add_dependencies(sleigh_auto_pack sleigh_pack)

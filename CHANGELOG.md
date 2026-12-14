@@ -2,6 +2,13 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.21.0
+
+- **All nine games say in their carts that four can play at once** (the manifest's `players`), so a launcher or
+  play.wasmcart.org can offer them to several people.
+- **Built with cartwheel-engine 0.128.0** (from 0.127.4), which writes that count into the cart from each game's
+  project or build file.
+
 ## 0.20.2
 
 - **Built with cartwheel-engine 0.127.4** (from 0.127.3). On a WebGPU host the engine now sends large buffers to the

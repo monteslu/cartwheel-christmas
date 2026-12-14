@@ -6,7 +6,7 @@ set(SB_RULES src/sim.c src/cpu.c)
 set(SB_SRC src/main.c src/world.c src/models.c src/mesh.c src/fx.c src/hud.c ${SB_RULES})
 set(SB_PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/snowball.txt)
 set(SB_DESC "Up to four snowmen in a snowy yard: throw snowballs, hold to roll a big one, slide out of the way, catch falling stars and open gifts. Nobody is ever out. Play with friends or against computer snowmen.")
-cw_add_app(snowball SOURCES ${SB_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets PROGRAMS ${SB_PROGRAMS}
+cw_add_app(snowball PLAYERS 4 SOURCES ${SB_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets PROGRAMS ${SB_PROGRAMS}
   ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Snowpal Scramble" DESCRIPTION "${SB_DESC}" AUTHOR "Luis Montes")
 cw_add_app(snowball_auto SOURCES ${SB_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets PROGRAMS ${SB_PROGRAMS}
   TITLE "Snowpal Scramble self-playing" DESCRIPTION "Snowpal Scramble played by computer snowmen in every seat." AUTHOR "Luis Montes")

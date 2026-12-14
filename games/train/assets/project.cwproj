@@ -2,6 +2,8 @@
 # keyboard to pad 0.
 name = Tinsel Tracks
 app = train
+# the most pads the game reads at the same time (the cart manifest's players)
+players = 4
 main_scene = main.cwscene
 app_id = org.cartwheel.train
 # walk the cursor on the d-pad or the stick; lay, turn, take back and whistle on the face buttons; a shoulder jumps to

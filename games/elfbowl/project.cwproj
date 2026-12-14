@@ -1,6 +1,8 @@
 ; elfbowl's release builds: node <host sdk>/tools/cwexport.mjs --project games/elfbowl --preset <preset>
 name = "elfbowl"
 app = "elfbowl"
+# the most pads the game reads at the same time (the cart manifest's players)
+players = 4
 title = "Jingle Pins"
 app_id = "org.cartwheel.elfbowl"
 export.linux-x64.platform = "linux-x64"
