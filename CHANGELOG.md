@@ -2,6 +2,13 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.22.1
+
+- **Built with cartwheel-engine 0.129.3** (from 0.129.2), which lets a debug build of a game close without stopping
+  over the models and materials the game still holds (debug builds of Workshop, Gingerbread, Elf Bowl and Ornaments
+  stopped at shutdown), and compiles text drawn with a style written in the call in a debug build. Release builds and
+  carts draw and play as before.
+
 ## 0.22.0
 
 - **All nine games have a Display resolution setting in the Graphics page**: Auto (the size the player's host asks
