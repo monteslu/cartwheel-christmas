@@ -2,6 +2,14 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.22.2
+
+- **Snowpal Scramble** adds a frost rim to the pond, warms the yard lighting and breaks up repeating ridges in the snow.
+- **Sled Dash** follows the turns with windblown snow and makes the jump markings easier to see.
+- **Tinsel Tracks** adds a turquoise reflection along the riverbanks and varies the snowdrifts beside the tracks.
+
+The launcher and README now feature 15 game screenshots and six gallery images captured at 1080p or higher.
+
 ## 0.22.1
 
 - **Built with cartwheel-engine 0.129.3** (from 0.129.2), which lets a debug build of a game close without stopping
