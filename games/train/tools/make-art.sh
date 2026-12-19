@@ -35,15 +35,16 @@ convert -size 4600x900 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -fill "#d8202c" -stroke "#d8202c" -strokewidth 30 -annotate 0x-8+0+0 "$TITLE" \
   -fill "#fff3dc" -stroke "#fff3dc" -strokewidth 8 -annotate 0x-8+0+0 "$TITLE" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
-for i in 0 1 2 3 4 5; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 88 "$ART/shot-$((i + 1)).jpg"; done
+for i in 0 1 2 3 4 5; do convert "$OUT/play-$i.png" -sampling-factor 4:4:4 -quality 94 "$ART/shot-$((i + 1)).jpg"; done
 convert "$OUT/key-0.png" -gravity center -crop 1080x1620+0+0 +repage -resize 1200x1800! -quality 90 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-2.png" -resize 1920x1080! -brightness-contrast -14x-4 -quality 88 "$ART/background.jpg"
 convert "$OUT/key-1.png" -resize 1920x1080! \( -size 1920x420 gradient:"rgba(10,20,60,0.7)"-"rgba(10,20,60,0)" \) -gravity north -composite \
   \( "$ART/logo.png" -resize 1100x \) -gravity north -geometry +0+40 -composite -quality 90 "$ART/title.jpg"
 convert "$OUT/key-0.png" -crop 1150x1150+560+330 +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-1.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/train.jpg"
-convert "$OUT/play-3.png" -resize 1600x900! -quality 86 "$ROOT/docs/screenshots/train-2.jpg"
+# Keep the full 1080p HUD and avoid a second JPEG encode in the gallery.
+cp "$ART/shot-2.jpg" "$ROOT/docs/screenshots/train.jpg"
+cp "$ART/shot-4.jpg" "$ROOT/docs/screenshots/train-2.jpg"
 cat > "$ART/art.json" <<'JSON'
 {
   "icon": "icon.png",

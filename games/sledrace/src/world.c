@@ -4,6 +4,7 @@
 #include "game.h"
 
 #include "cartwheel/surface.h"
+#include "cartwheel/noise.h"
 
 static cw_node level_n, hill_n;
 static t3_material *m_lane, *m_snow, *m_berm;
@@ -57,7 +58,7 @@ void world_init_part(int part) {
     return;
   case 1:
     m_lane = snow_material("textures/packed_c.png", "textures/packed_n.png", 0.62f, (t3_color){ 1.32f, 1.34f, 1.38f });
-    m_lane->normal_scale = (t3_vec2){ 1.35f, 1.35f }; /* the groomed grain stands out a little more under the low sun */
+    m_lane->normal_scale = (t3_vec2){ 1.05f, 1.05f }; /* the groomed grain stands out a little more under the low sun */
     return;
   case 2: tex("textures/drift_c.png", true); return;
   case 3:
@@ -229,6 +230,11 @@ void world_lod(int views) {
 
 static void build_course(void) {
   const sim_hill *h = H;
+  /* Continuous wind-packed streaks across mesh chunks. A different seed per hill
+   * keeps the same bend on two runs from having identical surface marks. */
+  cw_noise wind = cw_noise_default();
+  wind.seed += 73 * h->id;
+  wind.frequency = 0.16f;
   float start = -PRE_S, end = (float)(h->n - 2) - PRE_S;
   for (float s0 = start; s0 < end; s0 += RIB_CHUNK) {
     float s1 = fminf(s0 + RIB_CHUNK, end);
@@ -275,16 +281,19 @@ static void build_course(void) {
           }
           sim_world(h, s, d, &x, &z);
           y = fabsf(d) <= w + BERM ? sim_surface(h, s, d) : sim_ground_height(h, x, z);
-          float shade = 1.0f;
-          if (part == 0) shade = (0.8f + 0.2f * (1 - fabsf(d) / (w + 0.01f))) * (c % 2 ? 0.88f : 1.0f); /* groomed corduroy down the lane; its edges a little bluer */
-          else shade = fabsf(d) < w + BERM + 1 ? 0.8f : 0.95f;
+          float gust = cw_noise_2d(&wind, d * 2.5f, s * 0.46f);
+          float edge = fminf(fabsf(d) / (w + 0.01f), 1);
+          float shade = part == 0 ? 1 - 0.4f * edge * edge : fabsf(d) < w + BERM + 1 ? 0.58f : 0.88f;
           float r, g, bl;
           snow_tint(shade, &r, &g, &bl);
+          /* Fresh windblown powder over blue compressed ice at the margins. */
+          r += gust * 0.085f - 0.28f * (1 - shade);
+          g += gust * 0.046f - 0.09f * (1 - shade);
           /* a jump's lip is painted: a blue band across the kicker's last half metre, so it reads from far off */
           for (int q = 0; q < h->ramps && part == 0; q++)
             if (s > h->ramp[q].s - 0.75f && s < h->ramp[q].s && d > h->ramp[q].d0 - 0.2f && d < h->ramp[q].d1 + 0.2f) r = 0.25f, g = 0.5f, bl = 1.0f;
           float u = part == 0 ? d / 3.5f : x / 7.0f, v = part == 0 ? s / 3.5f : z / 7.0f; /* the groomed snow's grain finer on the lane, so it reads under the sled */
-          mb_vert(b, x, y, z, u, v, r, g, bl);
+          mb_vert(b, x, y, z, u + 0.095f * gust, v + 0.16f * gust, r, g, bl);
         }
       }
       for (int ri = 0; ri + 1 < rows; ri++)
@@ -1220,13 +1229,13 @@ typedef struct {
 } hill_light;
 static const hill_light LIGHT[HILLS] = {
   /* Cocoa Bend: a crisp blue morning */
-  { 10.8f, 5.6f, 1.5f, 1.25f, 0.78f, 0.0006f, 0.22f, { 0.32f, 0.55f, 1.0f }, { 0.75f, 0.8f, 0.95f }, { 0.66f, 0.8f, 1.0f },
+  { 10.4f, 6.4f, 1.7f, 1.35f, 0.87f, 0.0006f, 0.22f, { 0.32f, 0.55f, 1.0f }, { 0.75f, 0.8f, 0.95f }, { 0.66f, 0.8f, 1.0f },
     1.32f, 0.55f, 0.55f, 0.06f, { 0.78f, 0.9f, 1.25f } },
   /* Pinewood Run: a golden afternoon */
-  { 15.0f, 5.4f, 1.5f, 1.15f, 0.8f, 0.0007f, 0.35f, { 0.36f, 0.52f, 1.0f }, { 0.8f, 0.74f, 0.7f }, { 0.95f, 0.85f, 0.75f },
+  { 15.35f, 6.5f, 1.7f, 1.28f, 0.94f, 0.0007f, 0.35f, { 0.36f, 0.52f, 1.0f }, { 0.8f, 0.74f, 0.7f }, { 0.95f, 0.85f, 0.75f },
     1.35f, 0.5f, 0.5f, 0.12f, { 0.8f, 0.88f, 1.25f } },
   /* Lantern Ridge: a pink and gold sunset, the course kept bright (the lanterns and the strings light it) */
-  { 16.55f, 7.5f, 2.6f, 1.5f, 1.1f, 0.0008f, 0.8f, { 0.62f, 0.5f, 1.0f }, { 0.95f, 0.7f, 0.8f }, { 1.0f, 0.72f, 0.75f },
+  { 16.72f, 8.2f, 2.75f, 1.68f, 1.12f, 0.0008f, 0.8f, { 0.52f, 0.4f, 1.0f }, { 0.95f, 0.7f, 0.8f }, { 1.0f, 0.61f, 0.62f },
     1.38f, 0.5f, 0.5f, 0.14f, { 0.88f, 0.84f, 1.25f } },
 };
 static const char *GRADE_GLSL =

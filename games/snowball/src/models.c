@@ -172,20 +172,21 @@ void models_init(void) {
   M.ground = phys(1, 1, 1, 0.9f);
   t3_material_set_texture(M.ground, T3_MAP, M.snow_c);
   t3_material_set_texture(M.ground, T3_NORMAL_MAP, M.snow_n);
+  M.ground->normal_scale = (t3_vec2){ 0.67f, 0.67f };
   M.ground->sheen = 0.4f;
   M.ground->sheen_roughness = 0.5f;
   M.ground->sheen_color = (t3_color){ 0.8f, 0.88f, 1.0f };
   if (!cw_surface_apply(M.ground, "sparkle")) CW_FATAL("snowball: the sparkle surface did not apply");
   /* the pond: pale clear blue under a mirror-smooth clearcoat that takes the sky, faint cracks in the normal map */
-  M.ice = phys(0.66f, 0.88f, 1.0f, 0.06f);
+  M.ice = phys(0.64f, 0.91f, 1.0f, 0.11f);
   t3_material_set_texture(M.ice, T3_NORMAL_MAP, M.ice_n);
   M.ice->clearcoat = 1;
   M.ice->clearcoat_roughness = 0.01f;
-  M.ice->normal_scale = (t3_vec2){ 0.18f, 0.18f };
+  M.ice->normal_scale = (t3_vec2){ 0.28f, 0.28f };
   M.ice->specular_intensity = 1;
   M.ice->ior = 1.31f;
   M.ice->env_map_intensity = 1.0f;
-  M.ice->emissive = (t3_color){ 0.04f, 0.1f, 0.16f }; /* light through the ice: it never reads as dark water */
+  M.ice->emissive = (t3_color){ 0.012f, 0.12f, 0.26f }; /* light through the ice: it never reads as dark water */
   static const float BULB[5][3] = { { 1, 0.08f, 0.05f }, { 0.1f, 0.85f, 0.15f }, { 1, 0.6f, 0.05f }, { 0.15f, 0.35f, 1 }, { 1, 0.3f, 0.7f } };
   for (int i = 0; i < 5; i++) {
     t3_material *b = phys(BULB[i][0], BULB[i][1], BULB[i][2], 0.25f);

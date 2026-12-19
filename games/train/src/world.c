@@ -181,13 +181,17 @@ static void build_land(void) {
           int v = b.nv++;
           b.pos[v * 3] = x, b.pos[v * 3 + 1] = y, b.pos[v * 3 + 2] = z;
           b.nrm[v * 3] = nxv, b.nrm[v * 3 + 1] = nyv, b.nrm[v * 3 + 2] = nzv;
-          b.uv[v * 2] = x * 0.22f, b.uv[v * 2 + 1] = z * 0.22f;
           /* snow: white, a cool blue in hollows; rock on steep faces (grey-brown, snow in its ledges); the river's bed
            * dark under the water; a little noise */
           float n = fbm(x * 0.9f, z * 0.9f), steep = smooth(0.55f, 0.8f, 1 - nyv);
           /* drifts: broad soft streaks a cooler blue between warmer ridges, the way wind leaves a field */
           float drift = fbm(x * 0.07f + z * 0.03f, z * 0.16f + 5);
-          float r = 0.9f + 0.07f * n + 0.05f * drift, g = 0.94f + 0.04f * n + 0.03f * drift, bl = 1.0f;
+          /* Bend the grain with the drifts. The water throws a cold tint onto the snow at its edge. */
+          b.uv[v * 2] = x * 0.22f + 0.36f * drift;
+          b.uv[v * 2 + 1] = z * 0.22f + 0.21f * drift - 0.055f * n;
+          float bank = 1 - smooth(1.5f, 3.5f + drift, river_dist(x));
+          float r = 0.68f + 0.09f * n + 0.35f * drift - 0.31f * bank;
+          float g = 0.82f + 0.06f * n + 0.2f * drift - 0.08f * bank, bl = 1.04f;
           if (y < -0.5f) { float k = smooth(-0.5f, -1.3f, y); r = r * (1 - k) + 0.22f * k, g = g * (1 - k) + 0.27f * k, bl = bl * (1 - k) + 0.3f * k; }
           /* rock: warm grey-brown in strata, a little snow caught on the ledges */
           float strata = 0.5f + 0.5f * cw_sin(y * 5.5f + fbm(x * 0.7f, z * 0.7f) * 4);
@@ -204,7 +208,7 @@ static void build_land(void) {
           if (x > 0 && x < board_w() && z > 0 && z < (float)ROWS * TILE && y > -0.2f && y < 0.2f) {
             float ex = fabsf(x / TILE - floorf(x / TILE + 0.5f)) * TILE, ez = fabsf(z / TILE - floorf(z / TILE + 0.5f)) * TILE;
             float line = 1 - smooth(0.04f, 0.2f, fminf(ex, ez));
-            float k = 1 - 0.07f * line;
+            float k = 1 - 0.115f * line;
             r *= k, g *= k, bl *= 0.98f + 0.02f * k;
           }
           b.col[v * 3] = r, b.col[v * 3 + 1] = g, b.col[v * 3 + 2] = bl;
@@ -522,13 +526,15 @@ static void build_water(void) {
   cw_node_set(water_n, "reflection", cw_val_bool(true));
   cw_node_set(water_n, "refraction", cw_val_bool(false));
   cw_node_set(water_n, "resolution_scale", cw_val_float(0.5f));
-  cw_node_set(water_n, "wave_count", cw_val_int(2));
-  cw_node_set(water_n, "wave0", vec4v(90, 1.6f, 0.025f, 0.3f));
-  cw_node_set(water_n, "wave1", vec4v(70, 0.9f, 0.012f, 0.3f));
+  cw_node_set(water_n, "wave_count", cw_val_int(4));
+  cw_node_set(water_n, "wave0", vec4v(84, 3.71f, 0.032f, 0.21f));
+  cw_node_set(water_n, "wave1", vec4v(113, 1.91f, 0.019f, 0.27f));
+  cw_node_set(water_n, "wave2", vec4v(64, 1.29f, 0.011f, 0.18f));
+  cw_node_set(water_n, "wave3", vec4v(128, 0.83f, 0.006f, 0.15f));
   cw_node_set(water_n, "flow_direction", cw_val_vec2(0, 1));
   cw_node_set(water_n, "flow_speed", cw_val_float(0.05f));
-  cw_node_set(water_n, "color", cw_val_color(0.55f, 0.72f, 0.8f, 1));
-  cw_node_set(water_n, "deep_color", cw_val_color(0.03f, 0.12f, 0.18f, 1));
+  cw_node_set(water_n, "color", cw_val_color(0.28f, 0.8f, 0.92f, 1));
+  cw_node_set(water_n, "deep_color", cw_val_color(0.018f, 0.205f, 0.32f, 1));
   cw_node_set(water_n, "floor_map_size", cw_val_int(0));
   cw_node_set(water_n, "shore_foam", cw_val_float(0));
   (void)W;
@@ -575,17 +581,17 @@ typedef struct {
 } stop_light;
 static const stop_light LIGHT[LEVELS] = {
   /* Snowy Meadow: a crisp blue morning */
-  { 10.2f, 5.6f, 1.5f, 1.25f, 0.8f, 0.0008f, 0.22f, { 0.32f, 0.55f, 1.0f }, { 0.75f, 0.8f, 0.95f }, { 0.66f, 0.8f, 1.0f }, 1.3f, 0.55f, 0.5f, 0.06f, { 0.78f, 0.9f, 1.25f } },
+  { 10.2f, 5.6f, 1.5f, 1.4f, 0.92f, 0.0008f, 0.22f, { 0.32f, 0.55f, 1.0f }, { 0.75f, 0.8f, 0.95f }, { 0.66f, 0.8f, 1.0f }, 1.3f, 0.55f, 0.5f, 0.06f, { 0.78f, 0.9f, 1.25f } },
   /* Frozen River: bright noon */
-  { 12.4f, 5.6f, 1.5f, 1.2f, 0.78f, 0.0008f, 0.25f, { 0.34f, 0.56f, 1.0f }, { 0.78f, 0.8f, 0.9f }, { 0.7f, 0.82f, 1.0f }, 1.28f, 0.5f, 0.5f, 0.06f, { 0.8f, 0.9f, 1.22f } },
+  { 12.4f, 5.6f, 1.5f, 1.42f, 0.93f, 0.0008f, 0.25f, { 0.34f, 0.56f, 1.0f }, { 0.78f, 0.8f, 0.9f }, { 0.7f, 0.82f, 1.0f }, 1.28f, 0.5f, 0.5f, 0.06f, { 0.8f, 0.9f, 1.22f } },
   /* Mountain Pass: afternoon */
-  { 14.4f, 5.5f, 1.5f, 1.2f, 0.8f, 0.0009f, 0.3f, { 0.36f, 0.54f, 1.0f }, { 0.8f, 0.76f, 0.74f }, { 0.85f, 0.85f, 0.9f }, 1.32f, 0.5f, 0.5f, 0.1f, { 0.8f, 0.88f, 1.25f } },
+  { 14.4f, 5.5f, 1.5f, 1.45f, 0.94f, 0.0009f, 0.3f, { 0.36f, 0.54f, 1.0f }, { 0.8f, 0.76f, 0.74f }, { 0.85f, 0.85f, 0.9f }, 1.32f, 0.5f, 0.5f, 0.1f, { 0.8f, 0.88f, 1.25f } },
   /* Switch Yard: a golden afternoon */
-  { 15.9f, 5.6f, 1.6f, 1.2f, 0.82f, 0.0009f, 0.4f, { 0.38f, 0.52f, 1.0f }, { 0.85f, 0.74f, 0.68f }, { 0.95f, 0.85f, 0.75f }, 1.35f, 0.5f, 0.5f, 0.13f, { 0.82f, 0.86f, 1.25f } },
+  { 15.9f, 5.6f, 1.6f, 1.6f, 1.05f, 0.0009f, 0.4f, { 0.38f, 0.52f, 1.0f }, { 0.85f, 0.74f, 0.68f }, { 0.95f, 0.85f, 0.75f }, 1.35f, 0.5f, 0.5f, 0.13f, { 0.82f, 0.86f, 1.25f } },
   /* Forest Village: sunset, pink and gold */
-  { 16.5f, 7.6f, 2.2f, 1.0f, 0.86f, 0.0009f, 0.8f, { 0.55f, 0.45f, 0.95f }, { 0.95f, 0.66f, 0.62f }, { 1.0f, 0.7f, 0.72f }, 1.45f, 0.55f, 0.6f, 0.2f, { 0.85f, 0.8f, 1.3f } },
+  { 16.5f, 7.6f, 2.2f, 1.38f, 1.01f, 0.0009f, 0.8f, { 0.55f, 0.45f, 0.95f }, { 0.95f, 0.66f, 0.62f }, { 1.0f, 0.7f, 0.72f }, 1.45f, 0.55f, 0.6f, 0.2f, { 0.85f, 0.8f, 1.3f } },
   /* North Pole: the last of the sun, a deep rosy sky, every light lit */
-  { 16.8f, 8.0f, 2.4f, 0.85f, 0.78f, 0.0011f, 0.95f, { 0.45f, 0.42f, 1.0f }, { 0.85f, 0.6f, 0.7f }, { 0.8f, 0.62f, 0.85f }, 1.5f, 0.6f, 0.65f, 0.22f, { 0.8f, 0.78f, 1.35f } },
+  { 16.8f, 8.0f, 2.4f, 1.25f, 0.97f, 0.0011f, 0.95f, { 0.45f, 0.42f, 1.0f }, { 0.85f, 0.6f, 0.7f }, { 0.8f, 0.62f, 0.85f }, 1.5f, 0.6f, 0.65f, 0.22f, { 0.8f, 0.78f, 1.35f } },
 };
 static const char *GRADE_GLSL =
   "vec3 cw_scene_grade(vec3 c, vec2 uv) {\n"

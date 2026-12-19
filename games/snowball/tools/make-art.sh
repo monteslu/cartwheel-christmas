@@ -45,10 +45,10 @@ convert "$OUT/stage-icon.png" -gravity center -crop 2000x2000+0+0 +repage -resiz
 # the background: the yard; the title: the yard with the name over it
 convert "$OUT/stage-wide.png" -resize 1920x1080! -quality 92 "$ART/background.jpg"
 convert "$OUT/stage-four.png" -resize 1920x1080! \( "$ART/logo.png" -resize 1000x380 \) -gravity north -geometry +0+30 -composite -quality 92 "$ART/title.jpg"
-convert "$OUT/play-mid.png" -resize 1920x1080! -quality 92 "$ART/shot-1.jpg"
-convert "$OUT/play-ready.png" -resize 1920x1080! -quality 92 "$ART/shot-2.jpg"
-convert "$OUT/play-storm.png" -resize 1920x1080! -quality 92 "$ART/shot-3.jpg"
-convert "$OUT/play-awards.png" -resize 1920x1080! -quality 92 "$ART/shot-4.jpg"
+convert "$OUT/play-mid.png" -sampling-factor 4:4:4 -quality 94 "$ART/shot-1.jpg"
+convert "$OUT/play-ready.png" -sampling-factor 4:4:4 -quality 94 "$ART/shot-2.jpg"
+convert "$OUT/play-storm.png" -sampling-factor 4:4:4 -quality 94 "$ART/shot-3.jpg"
+convert "$OUT/play-awards.png" -sampling-factor 4:4:4 -quality 94 "$ART/shot-4.jpg"
 cat > "$ART/art.json" <<'EOF'
 {
   "icon": "icon.png",
@@ -64,5 +64,6 @@ cat > "$ART/art.json" <<'EOF'
   ]
 }
 EOF
-convert "$ART/shot-1.jpg" -resize 1600x900! -quality 88 "$ROOT/docs/screenshots/snowball.jpg"
+# Keep the full 1080p HUD and avoid a second JPEG encode in the gallery.
+cp "$ART/shot-1.jpg" "$ROOT/docs/screenshots/snowball.jpg"
 ls -la "$ART"

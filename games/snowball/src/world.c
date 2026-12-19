@@ -206,11 +206,15 @@ static void ground(void) {
       float path = out > 0 ? 0 : path_amount(x, z);
       y -= path * 0.035f;
       float grain = 0.8f + 0.2f * mb_noise3(x * 6.0f, 7, z * 6.0f, 51); /* trodden: uneven, little dents */
-      float r = k * (0.97f - path * 0.6f * grain), g = k * (0.985f - path * 0.45f * grain), bb = 1 - path * 0.22f * grain;
+      float r = k * (0.91f - path * 0.72f * grain), g = k * (0.96f - path * 0.43f * grain), bb = 1 - path * 0.07f * grain;
       /* drifts outside the yard catch more light on their tops */
       if (out > 0) { float lift = cw_smoothstep(0, 3, out) * 0.03f; r += lift, g += lift; }
       mb_color(&b, r, g, bb);
-      mb_vertex(&b, x, y, z, 0, 1, 0, x / 3.5f, z / 3.5f);
+      /* Bend both texture axes independently so a ridge in the normal map
+       * never comes back in exactly the same shape across the yard. */
+      float u = x / 3.5f + 0.24f * mb_noise3(x * 0.45f, 3, z * 0.35f, 39);
+      float v = z / 3.5f + 0.19f * mb_noise3(x * 0.3f, 5, z * 0.54f, 45);
+      mb_vertex(&b, x, y, z, 0, 1, 0, u, v);
     }
   for (int j = 0; j < NZ; j++)
     for (int i = 0; i < NX; i++) {
@@ -226,12 +230,28 @@ static void ground(void) {
   t3_release(m), t3_release(g);
   /* the frozen pond: glossy ice in a rim of heaped snow */
   mb_init(&b);
-  int c = mb_vertex(&b, 0, 0.012f, 0, 0, 1, 0, 0.5f, 0.5f);
-  for (int i = 0; i <= 64; i++) {
-    float a = (float)i / 64 * 2 * PI_F;
-    mb_vertex(&b, cosf(a) * POND_RX, 0.012f, sinf(a) * POND_RZ, 0, 1, 0, 0.5f + cosf(a) * 0.5f, 0.5f + sinf(a) * 0.5f * POND_RZ / POND_RX);
+  /* Deep blue at the centre and cloudy turquoise where snow freezes into the bank.
+   * Sample the colour in yard space so the pieces of frost never tile or form spokes. */
+  enum { RINGS = 14, SIDES = 64 };
+  mb_color(&b, 0.15f, 0.6f, 1);
+  int centre = mb_vertex(&b, 0, 0.012f, 0, 0, 1, 0, 0.5f, 0.5f);
+  for (int j = 1; j <= RINGS; j++) {
+    float r = (float)j / RINGS;
+    for (int i = 0; i < SIDES; i++) {
+      float a = (float)i / SIDES * 2 * PI_F;
+      float x = r * cosf(a) * POND_RX, z = r * sinf(a) * POND_RZ;
+      float cloud = mb_noise3(x * 3, 1, z * 3, 67);
+      float frost = cw_smoothstep(0.32f, 1.08f, r + cloud * 0.22f);
+      mb_color(&b, 0.15f + frost * 0.84f, 0.6f + frost * 0.4f + cloud * 0.06f, 1);
+      int v = mb_vertex(&b, x, 0.012f, z, 0, 1, 0, 0.5f + 0.5f * x / POND_RX, 0.5f + 0.5f * z / POND_RX);
+      int next = v + 1 - (i == SIDES - 1 ? SIDES : 0);
+      if (j == 1) mb_tri(&b, centre, next, v);
+      else {
+        mb_tri(&b, v - SIDES, next, v);
+        mb_tri(&b, v - SIDES, next - SIDES, next);
+      }
+    }
   }
-  for (int i = 0; i < 64; i++) mb_tri(&b, c, c + 2 + i, c + 1 + i);
   g = mb_geometry(&b, false);
   mb_free(&b);
   m = t3_mesh_new(g, models_ice_material());
@@ -310,7 +330,7 @@ static void lamp_light(float x, float z) {
   cw_node_add_child(W.node, lamp);
   cw_node3d_set_position(lamp, (t3_vec3){ x, 2.75f, z });
   cw_node_set(lamp, "color", cw_val_color(1, 0.72f, 0.4f, 1));
-  cw_node_set(lamp, "energy", cw_val_float(9));
+  cw_node_set(lamp, "energy", cw_val_float(14));
   cw_node_set(lamp, "range", cw_val_float(7));
 }
 
@@ -355,7 +375,9 @@ static void dressing(const sim *s) {
   /* the front edge: candy canes in a soft drift */
   for (int k = 0; k < 9; k++) {
     float x = -6.4f + (float)k * 1.6f;
-    put(model_candy_cane(0.85f, k), x, 0.0f, HZ + 0.75f, (k & 1) ? 0.4f : PI_F - 0.4f, 1);
+    float lean = mb_noise3(x, 7, 2, 20);
+    put(model_candy_cane(0.85f + 0.18f * lean, k), x, 0.0f, HZ + 0.75f + 0.2f * lean,
+        ((k & 1) ? 0.4f : PI_F - 0.4f) + 0.42f * lean, 1);
   }
   for (int k = -1; k <= 1; k += 2) put(model_snow_drift(7.5f, 0.26f, 0.7f, 200 + k), (float)k * 3.8f, 0, HZ + 1.25f, 0, 1);
   /* the little firs inside the yard: cover, with a skirt of snow and baubles */

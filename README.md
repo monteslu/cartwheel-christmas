@@ -19,7 +19,7 @@ follows.
 
 ### Snowpal Scramble
 
-![Snowpal Scramble](docs/screenshots/snowball.jpg)
+![Four snowmen playing around a turquoise pond edged with frost](docs/screenshots/snowball.jpg)
 
 Up to four snowmen in a snowy back yard, in a snowball fight. Tap to throw a snowball at the snowman the ring
 marks, hold to roll a big one, slide out of the way, catch the gold stars that fall from the sky and walk into
@@ -41,6 +41,11 @@ stars when the time is up wins, and everyone climbs onto the podium for an award
 - The camera stays close on the snowmen and widens as they spread out, and the snowmen keep near each other, so
   everyone can see their own snowman from across the room; an arrow at the edge of the screen points to a star or
   gift out of view.
+
+Follow the blue tracks from the corners of the yard to the pond. Warm lamplight falls across the
+snow, and the pond turns from deep blue in the middle to cloudy ice at the bank.
+
+[See the snowstorm](games/snowball/art/shot-3.jpg) · [See the awards](games/snowball/art/shot-4.jpg)
 
 Codename `snowball` (`games/snowball`); credits in [games/snowball/CREDITS](games/snowball/CREDITS).
 
@@ -104,7 +109,10 @@ light, trick combos, and Speedy computer kids.
 | West, North, East in the air | Spin, flip, grab |
 | Start | Pause |
 
-![Cocoa Bend: a red toboggan down the groomed lane, presents ahead](docs/screenshots/sledrace-3.jpg)
+Windblown snow follows the bends. Look for cooler shadows beside the candy stripes and blue paint
+at each jump. [See Pinewood Run in the afternoon](games/sledrace/art/shot-2.jpg).
+
+![A red toboggan rounding the turn at Cocoa Bend](docs/screenshots/sledrace-3.jpg)
 ![The podium: every kid on the hill celebrated, with an award each](docs/screenshots/sledrace-2.jpg)
 
 Codename `sledrace` (`games/sledrace`); credits in [games/sledrace/CREDITS](games/sledrace/CREDITS).
@@ -174,7 +182,10 @@ track ends and toots for more, and goes on as soon as a piece joins on.
 | Shoulders | Jump to the end of the track |
 | Start | Pause |
 
-![The Switch Yard: the switch thrown, the train taking the loop past the station](docs/screenshots/train-2.jpg)
+The river casts a turquoise tint along the banks. Wind-shaped drifts catch the afternoon light
+in the Switch Yard. [See the last stop at dusk](games/train/art/shot-5.jpg).
+
+![The Switch Yard with a loop of track by the station](docs/screenshots/train-2.jpg)
 
 Tests: `node tests/train-rules.mjs` (the rules headless), `node tests/gate.mjs --gates-file train-gates.json`
 (computer-played rounds on one stop and all six, a newcomer from the gold tile alone, an idle seat, the core moments as

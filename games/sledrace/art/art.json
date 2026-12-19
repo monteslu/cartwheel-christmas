@@ -5,10 +5,10 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Cocoa Bend on a bright morning: a red toboggan racing between snowy berms, presents on the course and the computer kids ahead" },
+    { "path": "shot-1.jpg", "label": "Cocoa Bend on a bright morning: a red toboggan following sled tracks around a bend" },
     { "path": "shot-2.jpg", "label": "Pinewood Run in split screen for two, through the snowy firs in the golden afternoon" },
     { "path": "shot-3.jpg", "label": "Four players on Lantern Ridge at sunset, each in a quadrant of the screen" },
-    { "path": "shot-4.jpg", "label": "Lantern Ridge at golden hour: lanterns and strings of lights along the course, a jump flag ahead" },
+    { "path": "shot-4.jpg", "label": "Lantern Ridge at golden hour: lanterns and strings of lights along the course" },
     { "path": "shot-5.jpg", "label": "Every kid celebrated at the podium at the foot of the hill, with an award each" }
   ]
 }
