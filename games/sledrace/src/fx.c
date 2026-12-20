@@ -255,6 +255,10 @@ void fx_tick(const sim_race *R, float dt) {
     if (on) {
       cw_node3d_set_position(spray[i], at_racer(R, i, 0.7f, 0.05f));
       float carve = fabsf(r->lean);
+      /* The runners kick powder behind the sled and out of the turn. */
+      int k = sim_sample(R->hill, r->s);
+      float tx = R->hill->tx[k], tz = R->hill->tz[k], edge = -1.6f * r->lean;
+      cw_node_set(spray[i], "direction", cw_val_vec3(edge * tz - tx, 0.78f + carve * 0.4f, -edge * tx - tz));
       setf(spray[i], "speed_max", 2.0f + r->v * 0.12f + carve * 3.0f);
       setf(spray[i], "size", 0.08f + 0.006f * r->v + 0.08f * carve);
     }

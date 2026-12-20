@@ -63,7 +63,7 @@ bool bw_shot_charge_release(bw_shot *s) {
   return true;
 }
 
-void bw_shot_drag(bw_shot *s, float dx, float dy, float zx, float zy, float ax, float ay, float floor) {
+void bw_shot_drag(bw_shot *s, float span, float dx, float dy, float zx, float zy, float ax, float ay, float floor) {
   if (s->power_set) return;
   s->dragging = true;
   float det = zx * ay - zy * ax;
@@ -74,7 +74,7 @@ void bw_shot_drag(bw_shot *s, float dx, float dy, float zx, float zy, float ax, 
   }
   float back = -along_z;
   if (back > 6) {
-    s->pull = fminf(BW_MAX_PULL, back);
+    s->pull = fminf(BW_MAX_PULL, back * BW_MAX_PULL / span);
     /* the ball leaves opposite the pull: back-and-left rolls forward-and-right */
     s->aim = clampf(atan2f(-along_x, back) * BW_AIM_DRAG_GAIN, -MAX_AIM, MAX_AIM);
   } else {

@@ -102,3 +102,8 @@ standard+trans+instbig+senv+fog2+l2201+xplain
 # closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
 standard+trans+senv+fog2+l2201
 standard+trans+senv+fog2+l2201+xplain
+# closure (tools/programs.mjs): 4 state(s), the surveyed materials in the environments surveyed for their class
+depth+instbig+map+atest
+depth+instbig+map+atest+xplain
+depth+map+atest
+depth+map+atest+xplain

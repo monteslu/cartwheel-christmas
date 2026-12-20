@@ -496,7 +496,10 @@ static void aim_tick(float dt) {
   /* the pointer: a drag pulls (from wherever it landed), the meter showing its power; letting go rolls */
   if (G.ptr_down) {
     if (!G.dragging) G.dragging = true, G.drag_x0 = G.ptr_x, G.drag_y0 = G.ptr_y;
-    bw_shot_drag(s, G.ptr_x - G.drag_x0, G.ptr_y - G.drag_y0, G.zx, G.zy, G.ax, G.ay, floor);
+    /* Reserve room to release inside the viewport. Only power scales, so a tap still cancels
+     * and the direction of a diagonal drag is independent of the starting height. */
+    float span = fminf(BW_MAX_PULL, fmaxf(64, 1080 - G.drag_y0 - 14));
+    bw_shot_drag(s, span, G.ptr_x - G.drag_x0, G.ptr_y - G.drag_y0, G.zx, G.zy, G.ax, G.ay, floor);
   } else if (G.dragging) {
     G.dragging = false;
     if (bw_shot_release(s)) {

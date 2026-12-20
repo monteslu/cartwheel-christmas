@@ -231,7 +231,7 @@ static float snow_h(float x, float z) {
   return h + bank + bank2;
 }
 static void build_ground(t3_object *S, float x0, float x1) {
-  int nx = 220, nz = 70;
+  int nx = 220, nz = 112;
   float z0 = -60, z1 = 26;
   t3_geometry *g = t3_plane_geometry_new(x1 - x0, z1 - z0, nx, nz);
   t3_mat4 m;
@@ -242,13 +242,20 @@ static void build_ground(t3_object *S, float x0, float x1) {
   float *col = malloc(sizeof(float) * 3 * (size_t)pos->count);
   for (int i = 0; i < pos->count; i++) {
     float x = p[i * 3], z = p[i * 3 + 2];
+    /* Spend most of the rows on the street to resolve the shallow runner grooves. */
+    float t = (z - z0) / (z1 - z0);
+    z = t < 0.2f ? z0 + 310 * t : t < 0.9f ? 2 + (t - 0.2f) * 16 : 13.2f + (t - 0.9f) * 128;
+    p[i * 3 + 2] = z;
     float h = snow_h(x, z);
     /* the yards are kept low where the houses and paths stand (nothing sinks or floats) */
     if (z < 2.4f && z > -9) h *= 0.15f;
     p[i * 3 + 1] = h;
     /* the street a little bluer and greyer, the runner tracks of sleds darker lines along it */
     float street = z > 2.9f && z < 12 ? 1.0f : 0.0f;
-    float tr = street * (expf(-powf(fmodf(z - 4.6f + 40, 1.9f) - 0.95f, 2) / 0.004f) * 0.12f);
+    float centre = 6.6f + 0.83f * sinf(x * 0.23f) + 0.44f * sinf(x * 0.42f + 0.6f);
+    float d = fabsf(z - centre) - 0.53f;
+    float tr = street * expf(-d * d / 0.033f) * (0.17f + 0.055f * sinf(x * 0.81f));
+    p[i * 3 + 1] -= 0.22f * tr;
     float n = 0.03f * (g01() - 0.5f);
     float r = 0.93f - 0.05f * street - tr + n, gg = 0.95f - 0.04f * street - tr + n, b = 1.0f - 0.02f * street - tr * 0.6f + n;
     col[i * 3] = r, col[i * 3 + 1] = gg, col[i * 3 + 2] = b;
@@ -427,7 +434,10 @@ static void house_light(house_vis *hv, float warmth, int stars, int door, float 
     /* window i comes on as the warmth passes its share, easing in over a little of the warmth */
     float at = 0.08f + 0.62f * (float)i / (float)n, k = fminf(1, fmaxf(0, (hv->lit - at) / 0.08f));
     m->color = (t3_color){ dark.r + (warm.r - dark.r) * k, dark.g + (warm.g - dark.g) * k, dark.b + (warm.b - dark.b) * k };
-    m->emissive_intensity = 0.02f + 5.0f * k + 2.0f * sw * k;
+    float lamp = 0.5f + 0.5f * sinf((float)i * 4.1f + 0.35f);
+    m->color.g *= 1 - k * lamp * 0.22f;
+    m->color.b *= 1 - k * lamp * 0.52f;
+    m->emissive_intensity = 0.02f + (4.4f + 1.6f * lamp + 2.0f * sw) * k;
     m->version++;
   }
   float bulbs = fminf(1, fmaxf(0, (hv->lit - 0.4f) / 0.3f));

@@ -529,11 +529,11 @@ static void help_line(void) {
   const seat_info *st = &G.seat[up];
   const bw_shot *s = &G.shot;
   if (st->kind == SEAT_CPU) return;
-  bool touch = cw_prompt_device_of(up) == CW_PROMPT_TOUCH;
+  bool touch = G.dragging || cw_prompt_device_of(up) == CW_PROMPT_TOUCH;
   const char *line = NULL;
   if (G.state == ST_AIM && !s->power_set) {
     if (s->charging) line = "Let go of {throw} to roll!";
-    else if (touch) line = "Pull back from the ball and let go!";
+    else if (touch) line = "Drag down anywhere and let go to roll!";
     else line = st->helper ? "{aim_left|aim_right}: aim    hold {throw}: power, let go: roll!"
                            : "{aim_left|aim_right}: aim    {step_left|step_right}: step    hold {throw}: power, let go: roll!";
   } else if (G.state == ST_ROLL && !G.sim.crossed && !G.sim.in_gutter && !G.sim.hit_rack && s->nudge_used < BW_NUDGE_BUDGET) {

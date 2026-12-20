@@ -16,6 +16,8 @@ rotation = vec3(-0.75, -0.42, 0)
 color = color(1.0, 0.86, 0.68, 1)
 energy = 1.35
 shadow = true
+shadow_radius = 1.8
+shadow_intensity = 0.9
 shadow_size = 2048
 shadow_extent = 7
 shadow_far = 30
@@ -58,6 +60,11 @@ near = 0.1
 far = 40
 
 [node name="Post" parent="." type="PostProcess"]
+contact_light = "../Key"
+contact_length = 0.09
+contact_thickness = 0.018
+contact_strength = 0.26
+contact_steps = 8
 msaa = 4
 tonemap = AGX
 exposure = 1.1

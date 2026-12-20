@@ -459,7 +459,7 @@ uint8_t *ws_tex_paper(void) {
 }
 
 static float flake(float x, float y, float s);
-/* a big rug for the work floor, W x H texels (its aspect), a field with snowflakes in rows, a border and a gold line,
+/* a big rug for the work floor, W x H texels (its aspect), a single snow crystal medallion, a border and a gold line,
  * a woven grain: field, border (linear 0..1 sRGB-ish values as bw_tex_rug's) */
 uint8_t *ws_tex_rug(int W, int H, const float field[3], const float border[3]) {
   uint8_t *px = malloc((size_t)W * H * 4);
@@ -474,12 +474,19 @@ uint8_t *ws_tex_rug(int W, int H, const float field[3], const float border[3]) {
       if (fabsf(e - 0.082f) < 0.006f || fabsf(e - 0.035f) < 0.004f) r = 0.92f, g = 0.72f, b = 0.25f;
       float iv = (v - 0.11f) / 0.78f, iu = (u * asp - 0.11f) / (asp - 0.22f); /* the field inside the border */
       if (e > 0.1f && iv > 0 && iv < 1 && iu > 0 && iu < 1) {
-        float cols = floorf(5 * (asp - 0.22f) / 0.78f + 0.5f);
-        int row = (int)(iv * 5);
-        float gy = fmodf(iv * 5, 1) - 0.5f, gx = fmodf(iu * cols, 1) - 0.5f;
-        (void)row;
-        gx *= (asp - 0.22f) / cols / (0.78f / 5);
-        float c = flake(gx, gy, 0.36f);
+        float dx = (iu - 0.5f) * (asp - 0.22f), dy = (iv - 0.5f) * 0.78f;
+        float rad = sqrtf(dx * dx + dy * dy);
+        float gold = clamp01(1 - fabsf(rad - 0.336f) / 0.006f);
+        gold += clamp01(1 - fabsf(rad - 0.351f) / 0.003f);
+        r = lerp(r, 0.92f, gold), g = lerp(g, 0.67f, gold), b = lerp(b, 0.21f, gold);
+        float c = 0.46f * flake(dx, dy, 0.303f);
+        /* A pair of tapering gold flourishes either side of the central embroidery. */
+        float t = (fabsf(dx) - 0.37f) / fmaxf(0.01f, asp * 0.5f - 0.51f);
+        if (t > 0 && t < 1) {
+          float arch = sinf(t * 3.141593f);
+          float line = clamp01(1 - fabsf(fabsf(dy) - 0.065f * arch) / 0.009f);
+          c += 0.68f * line * arch;
+        }
         r = lerp(r, 0.97f, c * 0.85f), g = lerp(g, 0.92f, c * 0.85f), b = lerp(b, 0.82f, c * 0.85f);
       }
       float k = 0.86f + 0.28f * fib;

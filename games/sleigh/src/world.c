@@ -352,8 +352,11 @@ static t3_vec3 aurora_at(float u, float v) {
 static t3_color aurora_col(float u, float v) {
   float edge = sinf(u * PI), fold = 0.65f + 0.35f * sinf(u * 17.0f) * sinf(u * 5.0f + 2.0f);
   float foot = v < 0.12f ? v / 0.12f : 1.0f, fade = (1 - v) * (1 - v);
-  float k = edge * fold * foot;
-  t3_color green = { 0.03f, 0.22f, 0.12f }, violet = { 0.12f, 0.03f, 0.2f };
+  /* A bright folded hem fades through irregular rays into violet. */
+  float curtain = u * 73 + 3 * sinf(u * 19) + 1.8f * sinf(u * 37 + v * 0.7f);
+  float ray = 0.76f + 0.16f * sinf(curtain) + 0.08f * sinf(curtain * 2.31f + 0.5f);
+  float k = edge * fold * foot * ray * (1.0f - v * v);
+  t3_color green = { 0.018f, 0.52f, 0.36f }, violet = { 0.31f, 0.055f, 0.66f };
   float m = v;
   return (t3_color){ (green.r + (violet.r - green.r) * m) * k * (0.3f + fade), (green.g + (violet.g - green.g) * m) * k * (0.3f + fade) * fade,
                      (green.b + (violet.b - green.b) * m) * k * (0.3f + fade) };

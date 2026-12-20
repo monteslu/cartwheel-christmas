@@ -238,8 +238,7 @@ uint8_t *bw_tex_night(void) {
 }
 
 static void wall_rows(uint8_t *px, int r0, int r1) {
-  /* one bay of the workshop's wall (u along it, v up it, 0 at the floor): panelled wainscot, a cap rail, green striped
-   * wallpaper with little gold stars, a crown moulding */
+  /* one bay of the workshop's wall (u along it, v up it, 0 at the floor): panelled wainscot, a cap rail, blue spruce plaster, a crown moulding */
   const int N = BW_WALL_TEX;
   for (int y = r0; y < r1; y++)
     for (int x = 0; x < N; x++) {
@@ -263,17 +262,10 @@ static void wall_rows(uint8_t *px, int r0, int r1) {
         float k = 0.85f + 0.3f * sinf((v - 0.95f) / 0.05f * 6.28f);
         r = 0.92f * k, g = 0.88f * k, b = 0.8f * k;
       } else {
-        float s = fmodf(u * 16, 1);
-        bool cream = s < 0.08f;
-        r = cream ? 0.86f : 0.07f, g = cream ? 0.82f : 0.32f, b = cream ? 0.66f : 0.17f;
-        float n = 0.92f + 0.12f * fbm3(u * 40, v * 40, 8, 2);
-        r *= n, g *= n, b *= n;
-        /* a little gold star in the middle of each stripe, staggered */
-        float cx = (floorf(u * 16) + 0.54f) / 16, row = floorf(v * 10 + (fmodf(floorf(u * 16), 2) * 0.5f));
-        float cy = (row + 0.5f - fmodf(floorf(u * 16), 2) * 0.5f) / 10;
-        float dx = (u - cx) * 16, dy = (v - cy) * 10, d = sqrtf(dx * dx + dy * dy);
-        float a = atan2f(dy, dx), arm = 0.16f + 0.1f * cosf(a * 5);
-        if (d < arm && !cream) r = 0.92f, g = 0.72f, b = 0.28f;
+        /* Let the glowing ornaments read against a cool, softly shaded wall. */
+        float shade = 0.65f + 0.32f * sinf((v - 0.32f) * 4.8f);
+        float n = shade + 0.14f * fbm3(u * 10, v * 9, 8, 3) + 0.06f * fbm3(u * 90, v * 70, 3, 2);
+        r = 0.08f * n, g = 0.27f * n, b = 0.31f * n;
       }
       put(&px[((size_t)y * N + x) * 4], r, g, b);
     }

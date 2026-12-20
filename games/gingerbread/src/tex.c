@@ -437,21 +437,15 @@ void gt_tiles(uint8_t **albedo, uint8_t **normal) {
 uint8_t *gt_wallpaper(void) {
   uint8_t *made_px;
   if (take(K_WALLPAPER, &made_px, NULL)) return made_px;
-  /* deep pine green paper with pairs of cream pinstripes and a little gold star between them, softly mottled */
+  /* Soft pine paper recedes behind the icing and candy. */
   const int N = GT_WALLPAPER;
   uint8_t *a = img(N, N);
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = (float)y / N;
-      float n = 0.9f + 0.12f * tnoise(u, v, 24, 2.0f);
-      float r = 0.13f * n, g = 0.3f * n, b = 0.24f * n;
-      float s = fmodf(u * 6, 1);
-      float pin = smooth(0.012f, 0.004f, fabsf(s - 0.03f)) + smooth(0.012f, 0.004f, fabsf(s - 0.09f));
-      r = lerp(r, 0.9f, pin * 0.8f), g = lerp(g, 0.84f, pin * 0.8f), b = lerp(b, 0.7f, pin * 0.8f);
-      float su = s - 0.56f, sv = fmodf(v * 6 + (fmodf(floorf(u * 6), 2) * 0.5f), 1) - 0.5f;
-      float sd = sqrtf(su * su + sv * sv * 0.36f) * 6.0f, sa = atan2f(sv, su), arm = 0.32f + 0.17f * cosf(sa * 5);
-      float st = smooth(arm, arm - 0.05f, sd);
-      r = lerp(r, 0.86f, st * 0.85f), g = lerp(g, 0.68f, st * 0.85f), b = lerp(b, 0.3f, st * 0.85f);
+      float nap = tnoise(u, v, 64, 2.0f);
+      float n = 0.88f + 0.18f * tnoise(u, v, 5, 2.0f) + 0.09f * nap;
+      float r = 0.085f * n, g = 0.32f * n, b = 0.28f * n;
       put(&a[((size_t)y * N + x) * 4], r, g, b);
     }
   return a;

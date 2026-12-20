@@ -2,6 +2,18 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.23.0
+
+- All nine games use Cartwheel Engine 0.280.0 with refreshed GL and WebGPU shaders and new gameplay screenshots.
+- **Jingle Pins** returns the camera to the ball sooner. Dragging from the ball can now reach full power
+  before the edge of the screen. The lane uses filtered reflections and softer shadows.
+- **Snowpal Scramble** has more detailed pond ice. **Sled Dash** sends powder out of turns.
+  **Tinsel Tracks** varies the profiles of the pines along the tracks.
+- **Starlight Sleigh** adds brighter ribbons of aurora. **Lantern Choir** adds curving runner tracks
+  and different shades of lamplight in the windows.
+- **Elf Toyworks** has a new embroidered rug. **Gingerbread Builders** and **Twinkle Tree** use quieter
+  backgrounds so the pieces stand out. Each tree has its own light colors and rhythm.
+
 ## 0.22.2
 
 - **Snowpal Scramble** adds a frost rim to the pond, warms the yard lighting and breaks up repeating ridges in the snow.

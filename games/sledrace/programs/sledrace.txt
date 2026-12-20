@@ -90,3 +90,12 @@ standard+vcol+senv+l0001+xcsm_plain
 standard+vcol+instbig+senv+l0001+xcsm_plain
 standard+vcol+senv+l0001+xcsm
 standard+vcol+instbig+senv+l0001+xcsm
+# closure (tools/programs.mjs): 8 state(s), the surveyed materials in the environments surveyed for their class
+depth+instbig+map+atest+xcsm
+depth+instbig+map+atest+xcsm_plain
+depth+instbig+map+atest+xcsm_plain_snowcap
+depth+instbig+map+atest+xcsm_snowcap
+depth+map+atest+xcsm_plain_snowcap
+depth+map+atest+xcsm_snowcap
+depth+skin+map+atest+xcsm
+depth+skin+map+atest+xcsm_plain

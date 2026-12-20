@@ -14,11 +14,11 @@
 //
 //   node tests/elfbowl-play.mjs [--gpu gl|webgpu|gl,webgpu] [--shots <dir>]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { call, openCart, gpusArg, ROOT } from './lib/romdev.mjs';
 
 const argv = process.argv.slice(2);
-const shotsDir = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : join(ROOT, 'out/elfbowl-play');
+const shotsDir = argv.includes('--shots') ? resolve(argv[argv.indexOf('--shots') + 1]) : join(ROOT, 'out/elfbowl-play');
 mkdirSync(shotsDir, { recursive: true });
 
 const FIELDS = ['shell.screen_now', 'game.state', 'game.playing', 'hud.prompt', 'game.throws', 'game.done', 'game.frame', 'game.games',

@@ -232,7 +232,7 @@ static void ground(void) {
   mb_init(&b);
   /* Deep blue at the centre and cloudy turquoise where snow freezes into the bank.
    * Sample the colour in yard space so the pieces of frost never tile or form spokes. */
-  enum { RINGS = 14, SIDES = 64 };
+  enum { RINGS = 32, SIDES = 112 };
   mb_color(&b, 0.15f, 0.6f, 1);
   int centre = mb_vertex(&b, 0, 0.012f, 0, 0, 1, 0, 0.5f, 0.5f);
   for (int j = 1; j <= RINGS; j++) {
@@ -241,7 +241,10 @@ static void ground(void) {
       float a = (float)i / SIDES * 2 * PI_F;
       float x = r * cosf(a) * POND_RX, z = r * sinf(a) * POND_RZ;
       float cloud = mb_noise3(x * 3, 1, z * 3, 67);
-      float frost = cw_smoothstep(0.32f, 1.08f, r + cloud * 0.22f);
+      float vein = mb_noise3(x * 1.8f + cloud * 0.35f, 5, z * 0.88f, 29);
+      float lace = 1 - cw_smoothstep(0, 0.09f, fabsf(vein));
+      float frost = cw_smoothstep(0.36f, 1.08f, r + cloud * 0.28f);
+      frost += (1 - frost) * r * (0.48f * lace + 0.16f * (cloud + 1));
       mb_color(&b, 0.15f + frost * 0.84f, 0.6f + frost * 0.4f + cloud * 0.06f, 1);
       int v = mb_vertex(&b, x, 0.012f, z, 0, 1, 0, 0.5f + 0.5f * x / POND_RX, 0.5f + 0.5f * z / POND_RX);
       int next = v + 1 - (i == SIDES - 1 ? SIDES : 0);

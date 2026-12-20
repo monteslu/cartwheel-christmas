@@ -18,6 +18,11 @@ fog_near = 70
 fog_far = 340
 
 [node name="Post" parent="." type="PostProcess"]
+contact_light = "../Moon"
+contact_length = 0.29
+contact_thickness = 0.07
+contact_strength = 0.23
+contact_steps = 8
 hdr = true
 tonemap = NEUTRAL
 exposure = 1.0
@@ -26,6 +31,11 @@ bloom_intensity = 0.2
 bloom_threshold = 1.0
 bloom_knee = 0.6
 aa = SMAA
+glints = true
+glint_threshold = 3.2
+glint_intensity = 0.08
+glint_length = 0.022
+glint_points = 4
 vignette = true
 vignette_intensity = 0.22
 
@@ -38,11 +48,15 @@ position = vec3(-30, 60, 40)
 color = color(0.74, 0.84, 1, 1)
 energy = 2.3
 shadow = true
+shadow_radius = 3.6
+shadow_intensity = 0.88
+shadow_light_slope = 0.025
+shadow_filter_samples = 9
 shadow_size = 2048
 shadow_cascades = 2
 shadow_distance = 90
 shadow_bias = -0.0006
-shadow_normal_bias = 0.6
+shadow_normal_bias = 0.085
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0, 11.5, 34)

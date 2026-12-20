@@ -26,6 +26,8 @@ rotation = vec3(-1.0, -0.55, 0)
 color = color(1, 0.86, 0.7, 1)
 energy = 2.8
 shadow = true
+shadow_radius = 2.4
+shadow_intensity = 0.9
 shadow_size = 4096
 shadow_extent = 14
 shadow_far = 60
@@ -72,6 +74,11 @@ near = 0.1
 far = 60
 
 [node name="Post" parent="." type="PostProcess"]
+contact_light = "../Sun"
+contact_length = 0.16
+contact_thickness = 0.035
+contact_strength = 0.37
+contact_steps = 8
 tonemap = NEUTRAL
 exposure = 1.05
 bloom = true

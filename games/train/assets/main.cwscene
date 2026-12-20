@@ -11,6 +11,10 @@ north = 200
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
 shadow = true
+shadow_radius = 3.5
+shadow_intensity = 0.94
+shadow_light_slope = 0.018
+shadow_filter_samples = 9
 energy = 4.6
 shadow_size = 4096
 shadow_cascades = 3
@@ -31,6 +35,11 @@ use_sky_color = true
 sky_distance = 700
 
 [node name="Post" parent="." type="PostProcess"]
+contact_light = "../Sun"
+contact_length = 0.28
+contact_thickness = 0.06
+contact_strength = 0.36
+contact_steps = 8
 tonemap = AGX
 bloom = true
 bloom_intensity = 0.06

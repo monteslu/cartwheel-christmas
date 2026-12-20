@@ -56,7 +56,7 @@ bool bw_power_sweet(float power);
 /* The touch pull. A drag is a screen vector (dx, dy in 1920x1080 pixels from where the finger landed); zx, zy is the
  * unit screen direction of down-the-lane (+z) at the ball, ax, ay that of across-the-lane (+x). Solves the 2x2 basis
  * (the axes are skewed on screen), so a straight-back drag aims straight. The meter shows the pull's power from floor. */
-void bw_shot_drag(bw_shot *s, float dx, float dy, float zx, float zy, float ax, float ay, float floor);
+void bw_shot_drag(bw_shot *s, float span, float dx, float dy, float zx, float zy, float ax, float ay, float floor);
 /* the finger came up: locks the power when it pulled back at all (a release with no pull is not a shot) */
 bool bw_shot_release(bw_shot *s);
 

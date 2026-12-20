@@ -1073,8 +1073,11 @@ void scene_draw(const orn_night *n, float alpha, float dt) {
     for (int k = 0; k < TL_BULBS; k++) {
       int st = (int)TL_BULB[k][3];
       float sk = T->stage_k[st];
-      t3_color c = BC[k % 5];
-      float breathe = 1 + 0.18f * sinf(V.t * (0.8f + 0.13f * (float)(k % 7)) + (float)k * 1.3f);
+      /* Each string has its own colour order and slow pulse. */
+      unsigned seed = ((unsigned)k + 331u * (unsigned)i + 17u) * 2654435761u;
+      seed = (seed ^ (seed >> 15)) * 2246822519u;
+      t3_color c = BC[(seed >> 12) % 5];
+      float breathe = 1 + 0.21f * sinf(V.t * (0.72f + 0.003f * (seed & 255)) + (seed >> 24) * 0.025f);
       float b = 0.18f + sk * (4.5f + 2.0f * T->done_k) * breathe; /* (unlit: coloured glass in the dark) */
       t3_instanced_mesh_set_color_at(T->bulbs, k, (t3_color){ c.r * b + 0.012f, c.g * b + 0.012f, c.b * b + 0.014f });
       float h = sk * (0.2f + 0.12f * T->done_k) * breathe;

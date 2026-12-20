@@ -303,7 +303,10 @@ static void fir_at(float x, float z, float s, float yaw, bool full) {
   float y = fminf(world_ground(x, z), fminf(world_ground(x + 0.5f, z), world_ground(x - 0.5f, z))) - 0.15f;
   t3_mat4 m;
   t3_quat q = t3_quat_from_axis_angle((t3_vec3){ 0, 1, 0 }, yaw);
-  t3_mat4_compose(&m, (t3_vec3){ x, y, z }, q, (t3_vec3){ s, s * (0.9f + 0.2f * hash2((int)(x * 7), (int)(z * 5))), s });
+  float crown = s * (0.76f + 0.46f * hash2((int)(z * 9), (int)(x * 13)));
+  float height = s * (0.83f + 0.34f * hash2((int)(x * 7), (int)(z * 5)));
+  float depth = crown * (0.85f + 0.3f * hash2((int)(x * 3), (int)(z * 17)));
+  t3_mat4_compose(&m, (t3_vec3){ x, y, z }, q, (t3_vec3){ crown, height, depth });
   if (full && n_fir < MAX_FIRS) fir_m[n_fir++] = m;
   else if (n_firlo < MAX_FIRS * 2) firlo_m[n_firlo++] = m;
   g_props_placed++;

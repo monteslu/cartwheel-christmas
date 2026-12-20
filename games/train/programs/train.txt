@@ -61,3 +61,6 @@ standard+senv+l0001+xcsm_plain
 standard+senv+l0001+xcsm
 # closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
 standard+senv+l0001
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+depth+instbig+map+atest+xcsm
+depth+instbig+map+atest+xcsm_plain

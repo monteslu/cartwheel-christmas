@@ -130,6 +130,8 @@ static cw_node spot(cw_node parent, const char *name, t3_vec3 at, t3_vec3 aim, t
   if (shadow) {
     cw_node_set(l, "shadow", cw_val_bool(true));
     cw_node_set(l, "shadow_size", cw_val_int(2048));
+    cw_node_set(l, "shadow_radius", cw_val_float(1.8f));
+    cw_node_set(l, "shadow_intensity", cw_val_float(0.91f));
     cw_node_set(l, "shadow_bias", cw_val_float(getenv("ELFBOWL_SHADOW_BIAS") ? (float)atof(getenv("ELFBOWL_SHADOW_BIAS")) : 0.0f));
     cw_node_set(l, "shadow_normal_bias", cw_val_float(getenv("ELFBOWL_SHADOW_NORMAL_BIAS") ? (float)atof(getenv("ELFBOWL_SHADOW_NORMAL_BIAS")) : 0.0f));
   }
@@ -558,7 +560,8 @@ void view_camera_update(cw_node camera, const bw_sim *s, float dt) {
   bw_sim_ball_pos(s, &bx, &by, &bz);
   if (!CAM.set) CAM.now = aim_shot(0), CAM.set = true;
   shot want = aim_shot(s->rolling ? 0 : bx);
-  float rate = 3.2f;
+  /* Bring the ornament clear of the hints by the time the player starts pulling. */
+  float rate = 7.5f;
   if (CAM.party) {
     want = PARTY_SHOT, rate = 1.6f;
   } else if (s->rolling) {

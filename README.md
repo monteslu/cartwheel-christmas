@@ -5,6 +5,9 @@ Christmas games for kids and families, made with
 [wasmcart](https://github.com/wasmcart) cart: one shared screen, up to four players on gamepads, computer players
 for empty seats.
 
+All nine games use Cartwheel Engine 0.280.0. Look for the changing lights in Twinkle Tree,
+powder that follows each turn in Sled Dash and reflections on the Jingle Pins lane.
+
 ## Building
 
 ```sh
@@ -70,8 +73,9 @@ hurry its ball along.
   always reaches the elves. On by default.
 - **Grown-ups**: turn the bumpers off for the real game: step across the approach, pick the power and steer the hook.
   Real pin action, real scoring.
-- A short game of 5 frames or a full game of 10; a pad, or a touch screen (pull back from the ball and let go, hold a side of the screen to steer). At the
-  end every bowler's whole card shows beside the elves cheering under the winner's ornament.
+- Choose 5 or 10 frames. With a mouse or touch screen, drag down anywhere on the lane and release to roll.
+  The meter accounts for the space below your starting point, so you can reach the gold band from the ball.
+  Hold either side of the screen to steer. At the end every bowler’s whole card shows beside the cheering elves.
 
 ![A strike: the elves fly and the crowd cheers](docs/screenshots/elfbowl-2.jpg)
 ![The results: every frame of each card, and the elves cheering under the winner's ornament](docs/screenshots/elfbowl-3.jpg)
