@@ -2,6 +2,13 @@
 
 Releases of cartwheel-christmas. Each version's section is its GitHub release notes.
 
+## 0.23.1
+
+- Jingle Pins spends less time rendering the lane. Auto uses the two room
+  reflections and single-sample HDR. Manual graphics presets retain the
+  full post-processing options. The deck reuses its static reflection and
+  only the pin light needs a 2048-pixel shadow map.
+
 ## 0.23.0
 
 - All nine games use Cartwheel Engine 0.280.0 with refreshed GL and WebGPU shaders and new gameplay screenshots.

@@ -64,6 +64,10 @@ wears the gold star hat and hops along the back row while you aim: knock it down
 turns on one lane, with computer bowlers (Easy, Normal, Hard) for empty seats; press throw while a computer bowls to
 hurry its ball along.
 
+On integrated graphics, choose **Auto** for a lighter reflection pass and
+a 16.7 ms frame budget. High and Ultra keep screen-space reflections and
+multisampling available. The deck keeps the largest shadow map for the pins.
+
 - **The throw**: aim the line, then hold the throw button: a big power meter beside the ball fills from a soft blue to a
   hot red and back down again. Let go and the ball rolls with the power it shows; let go in the gold band near the top
   for the best ball. While it rolls, push left or right to put spin on it and hook it into the pocket: a swirl on the

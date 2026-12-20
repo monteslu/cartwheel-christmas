@@ -764,6 +764,18 @@ static void render(void *u, double alpha) {
     hud_draw();
     cw_r2d_end();
   }
+  /* The probes already reflect the room. Auto avoids a second full-screen
+   * ray march and multisampled HDR while keeping the UI at native resolution. */
+  static int auto_post = -1;
+  int automatic = cw_quality_is_auto();
+  if (auto_post != automatic) {
+    cw_node post = cw_node_get(cw_tree_root(cw_scene_app_tree()), "Main/Post");
+    if (cw_node_valid(post)) {
+      cw_node_set(post, "ssr", cw_val_bool(!automatic));
+      cw_node_set(post, "msaa", cw_val_int(automatic ? 1 : 4));
+      auto_post = automatic;
+    }
+  }
   cw_quality_auto_measure(cw_shell_screen_now() == CW_SHELL_PLAY);
   cw_shell_draw();
 }
@@ -831,7 +843,7 @@ static void init(void *u) {
                       .font = G.font, .accent = (cw_color){ 0.98f, 0.80f, 0.30f, 1 } };
   for (int s = 0; s < 4; s++) d.seat_names[s] = seat_name(s), d.seat_colors[s] = seat_color(s);
   /* graphics start on Auto (at the host's preferred preset's rung, else High's); a saved choice wins */
-  cw_quality_auto(true, 0);
+  cw_quality_auto(true, 16.7f);
   cw_shell_init(&d);
   UI_UP = cw_action_find("ui_up"), UI_DOWN = cw_action_find("ui_down"), UI_LEFT = cw_action_find("ui_left"), UI_RIGHT = cw_action_find("ui_right");
   UI_OK = cw_action_find("ui_accept"), UI_BACK = cw_action_find("ui_back");

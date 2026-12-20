@@ -129,7 +129,7 @@ static cw_node spot(cw_node parent, const char *name, t3_vec3 at, t3_vec3 aim, t
   cw_node_set(l, "range", cw_val_float(VW(3600)));
   if (shadow) {
     cw_node_set(l, "shadow", cw_val_bool(true));
-    cw_node_set(l, "shadow_size", cw_val_int(2048));
+    cw_node_set(l, "shadow_size", cw_val_int(!strcmp(name, "DeckLamp") ? 2048 : 1024));
     cw_node_set(l, "shadow_radius", cw_val_float(1.8f));
     cw_node_set(l, "shadow_intensity", cw_val_float(0.91f));
     cw_node_set(l, "shadow_bias", cw_val_float(getenv("ELFBOWL_SHADOW_BIAS") ? (float)atof(getenv("ELFBOWL_SHADOW_BIAS")) : 0.0f));
